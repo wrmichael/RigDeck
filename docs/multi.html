@@ -167,6 +167,58 @@ function probe(){
   layout();
 }
 function reprobe(){st.forEach((s,i)=>probeOne(i));}
+function listUi(){
+  const l=$("lst");l.innerHTML="";
+  st.forEach((s,i)=>{const li=document.createElement("li");
+    li.innerHTML=`<span><b>${esc(s.name||s.addr)}</b> ${s.name?'<span class="hint">'+esc(s.addr)+'</span>':""}</span><button data-r="${i}">Remove</button>`;
+    li.querySelector("button").onclick=()=>{st.splice(i,1);save();build();listUi();};l.appendChild(li);});
+  $("txt").value=st.map(s=>s.addr+(s.name?" "+s.name:"")).join("\n");
+  $("nOk").disabled=st.length>=MAX;$("nMsg").textContent=st.length>=MAX?"10 stations is the most this page shows.":"";
+}
+function addOne(addr,name){
+  const a=clean(addr);if(!a){$("nMsg").textContent="That does not look like an address (e.g. 192.168.68.95).";return false;}
+  if(st.some(s=>s.addr===a)){$("nMsg").textContent=a+" is already in the list.";return false;}
+  if(st.length>=MAX)return false;
+  st.push({addr:a,name:(name||"").trim().slice(0,32)});save();build();listUi();return true;
+}
+$("bAdd").onclick=$("bList").onclick=()=>{listUi();$("dlg").showModal();$("nAddr").focus();};
+$("dClose").onclick=()=>$("dlg").close();
+$("nOk").onclick=()=>{if(addOne($("nAddr").value,$("nName").value)){$("nAddr").value="";$("nName").value="";$("nAddr").focus();}};
+$("nAddr").onkeydown=$("nName").onkeydown=e=>{if(e.key==="Enter")$("nOk").click();};
+$("tApply").onclick=()=>{
+  const out=[];for(const line of $("txt").value.split(/\n/)){const m=line.trim().match(/^(\S+)\s*(.*)$/);if(!m)continue;const a=clean(m[1]);if(a&&!out.some(s=>s.addr===a)&&out.length<MAX)out.push({addr:a,name:m[2].slice(0,32)});}
+  st=out;save();build();listUi();
+};
+$("tLink").onclick=async()=>{
+  const u=location.origin+location.pathname+"?s="+st.map(s=>encodeURIComponent(s.addr+(s.name?"~"+s.name:""))).join(",");
+  try{await navigator.clipboard.writeText(u);$("nMsg").textContent="Link copied.";}catch(e){$("txt").value=u;$("nMsg").textContent="Copy the link from the box.";}
+};
+$("cols").onchange=()=>{view.cols=+$("cols").value;save();layout();};
+$("zoom").onchange=()=>{view.zoom=+$("zoom").value;save();layout();};
+$("bReload").onclick=()=>{document.querySelectorAll("iframe").forEach(f=>f.src=f.src);probe();};
+// Find stations: a RigDeck lists itself and the RigDecks it heard on the home network (/api/peers).
+async function peersFrom(base){
+  const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),4000);
+  try{const r=await fetch(base+"/api/peers",{cache:"no-store",signal:ac.signal});clearTimeout(tm);return r.ok?await r.json():null;}catch(e){clearTimeout(tm);return null;}
+}
+async function find(auto){
+  const f=$("found");f.innerHTML='<p class="hint">Looking …</p>';
+  const bases=[];if(location.protocol==="http:")bases.push("");
+  st.forEach(s=>bases.push("http://"+s.addr));
+  const seen=new Map();
+  for(const b of bases){const j=await peersFrom(b);if(!j)continue;
+    for(const p of [j.me,...(j.peers||[])])if(p&&p.ip&&!seen.has(p.ip))seen.set(p.ip,p);
+    if(seen.size&&b==="")break;}
+  const fresh=[...seen.values()].filter(p=>!st.some(s=>s.addr===p.ip));
+  if(auto){fresh.slice(0,MAX-st.length).forEach(p=>st.push({addr:p.ip,name:(p.name||p.call||"").slice(0,32)}));if(fresh.length){save();build();}f.innerHTML="";return;}
+  if(!seen.size){f.innerHTML=`<p class="hint">${bases.length?"No RigDeck answered. They find each other only on the home network (not the hotspot), from version 1.1.6.":"Open this page from a RigDeck (http://its address/multi), or add one station by hand first: the others are found through it."}</p>`;return;}
+  if(!fresh.length){f.innerHTML='<p class="hint">All the RigDecks found are already in the list.</p>';return;}
+  f.innerHTML='<p><b>Found:</b></p><ul class="lst" id="fl"></ul><div class="row"><button class="pri" id="fAll">Add all</button></div>';
+  fresh.forEach(p=>{const li=document.createElement("li");
+    li.innerHTML=`<span><b>${esc(p.name||p.call||p.ip)}</b> <span class="hint">${esc(p.ip)}${p.call?" · "+esc(p.call):""}${p.ver?" · "+esc(p.ver):""}</span></span><button>Add</button>`;
+    li.querySelector("button").onclick=()=>{if(addOne(p.ip,p.name||p.call||""))li.remove();};$("fl").appendChild(li);});
+  $("fAll").onclick=()=>{fresh.forEach(p=>{if(st.length<MAX&&!st.some(s=>s.addr===p.ip))st.push({addr:p.ip,name:(p.name||p.call||"").slice(0,32)});});save();build();listUi();f.innerHTML="";};
+}
 $("bFind").onclick=()=>{listUi();$("dlg").showModal();find(false);};
 addEventListener("resize",layout);
 addEventListener("keydown",e=>{if(e.key==="Escape"&&view.max>=0&&!$("dlg").open){view.max=-1;layout();}});

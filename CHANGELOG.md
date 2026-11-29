@@ -7,6 +7,10 @@
   (pitch follows the waterfall tap); on the web page on the Operate (FT-CW) and SSB/CW log tabs. Its author tested it
   with an IC-7100. Integration here: the decoder's readings are copied under the app lock for the screens and the
   web page.
+- **Xiegu in Settings, Radio**: CI-V like the Icoms, tried at the configured address and rate, then 0x70 and 0x88
+  at the configured rate, 19200 and 9600. The X5105 (through a Digirig) works; other Xiegu models not tried yet.
+- **All stations page: Add, Find stations, the station list, columns, zoom and Reload work again.** The status-row
+  change of 1.1.12 had removed their code from the page by mistake.
 - Reports from the air (2026-11-28): FX-4CR works (CAT, FT8); Xiegu X5105 with a Digirig works (CAT, FT8); FTX-1
   works with FT8 and the CW macros; SSB/CW logging works. README and guide radio tables updated.
 

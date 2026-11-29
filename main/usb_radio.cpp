@@ -232,6 +232,19 @@ static int buildProbes(uint8_t protos, Probe* out) {
         static const uint8_t kAddrs[] = {0x88, 0xA4, 0x94, 0xA2, 0x98, 0xAC};
         for (uint8_t a : kAddrs) if (a != configured) out[n++] = {RP_CIV, a, baud};
     }
+    // Xiegu (Settings, Radio): CI-V as the Icoms, at the configured address and rate first, then 0x70 (taken to be
+    // the Xiegu default; not confirmed on a radio yet) and the IC-7100's 0x88, each at the configured rate, 19200 and 9600.
+    if ((protos & (1 << RP_CIV)) && type == 7) {
+        const uint8_t addrs[3] = {configured, 0x70, 0x88};
+        const uint32_t rates[3] = {(uint32_t)s_app->cfg.civBaud, 19200, 9600};
+        for (int r = 0; r < 3; r++) {
+            if (r > 0 && rates[r] == rates[0]) continue;
+            for (int i = 0; i < 3; i++) {
+                if (i > 0 && addrs[i] == configured) continue;
+                out[n++] = {RP_CIV, addrs[i], rates[r]};
+            }
+        }
+    }
     // Text CAT over a CP210x: the configured rate first, then the usual ones (FTDX10 / FT-991A /
     // K2 default 4800, TS-2000 9600, FTX-1 38400, FX-4CR 115200). A USB-native port has no rate: one try.
     // FX-4CR (Settings, Radio): Kenwood CAT, its 115200 tried first.
