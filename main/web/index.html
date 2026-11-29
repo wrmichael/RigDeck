@@ -94,6 +94,8 @@ table.log td,table.log th{padding:3px 8px;text-align:left;border-bottom:1px soli
 table.log th{color:var(--dim);font-weight:500}
 .form{display:grid;grid-template-columns:minmax(120px,200px) minmax(0,1fr);gap:8px 12px;align-items:center;max-width:620px}
 .form label{color:var(--dim)}
+.subnav{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
+.savebar{position:sticky;bottom:0;background:var(--pan);padding:10px 0;margin-top:14px;border-top:1px solid var(--line);z-index:2}
 .prio{list-style:none;margin:6px 0 0;padding:0;max-width:620px;display:flex;flex-direction:column;gap:6px}
 .prio li{display:flex;align-items:center;gap:8px;background:#0b1014;border:1px solid var(--line);border-radius:6px;padding:6px 8px}
 .prio li span{flex:1;min-width:0}.prio li.off span{color:var(--dim)}
@@ -401,9 +403,11 @@ table.imp th{color:var(--dim);font-weight:500}
   </div>
 </section>
 <section id="tab-set" class="hide">
+  <div class="subnav" id="setNav"><button type="button" data-st="station">Station</button><button type="button" data-st="radio">Radio</button><button type="button" data-st="ft8">FT8</button><button type="button" data-st="cw">CW</button><button type="button" data-st="aprs">APRS / Packet</button><button type="button" data-st="log">Logging</button><button type="button" data-st="gps">GPS / Clock</button><button type="button" data-st="net">Network</button><button type="button" data-st="dev">Device</button><button type="button" data-st="diag">Diagnostics</button></div>
   <div class="pan">
+  <div class="setsub hide" data-st="station">
     <h3>Station</h3>
-    <div class="form" id="form">
+    <div class="form">
       <label for="s_rigName">RigDeck name</label><input id="s_rigName" maxlength="24" placeholder="optional, e.g. Shack or Mobile">
       <label for="s_call">Callsign</label><input id="s_call" maxlength="11">
       <label for="s_grid">Grid locator</label><input id="s_grid" maxlength="6">
@@ -411,15 +415,34 @@ table.imp th{color:var(--dim);font-weight:500}
       <label for="s_mySigInfo">Park / reference (ADIF MY_SIG_INFO)</label><input id="s_mySigInfo" maxlength="40" placeholder="e.g. US-1234, empty = none">
       <label for="s_mySig">Programme (ADIF MY_SIG)</label><input id="s_mySig" maxlength="12" placeholder="optional, e.g. WWFF">
       <label for="s_cqTag">Call CQ as</label><input id="s_cqTag" maxlength="4" size="6" list="cqTags" placeholder="plain CQ"><datalist id="cqTags"><option value="DX"><option value="POTA"><option value="SOTA"><option value="WWFF"><option value="NA"><option value="EU"><option value="TEST"></datalist>
+    </div>
+    <p class="hint">The callsign and grid go into every message and log entry. Operator, park reference and programme go into the ADIF log; "Call CQ as" adds a tag to your CQ (CQ POTA, CQ DX).</p>
+  </div>
+  <div class="setsub hide" data-st="radio">
+    <h3>Radio</h3>
+    <div class="form">
+      <label for="s_radioType">Radio</label><select id="s_radioType"><option value="0">Find automatically</option><option value="1">Icom (CI-V): IC-7100, IC-705, IC-7300, IC-9700, IC-7610, IC-905</option><option value="2">Yaesu: FTX-1, FTDX10, FT-991A, FT-710, FTDX101</option><option value="3">QRP Labs QMX / QMX+</option><option value="4">Kenwood / Elecraft: TS-2000, TS-480, TS-590, K2, K3, KX2, KX3</option><option value="6">FX-4CR (BG2FX, F5BUD firmware): radio in DIG-U</option><option value="7">Xiegu (CI-V; X5105 tested)</option><option value="5">No CAT: SignaLink or other sound card</option></select>
+      <label for="s_pttMethod">PTT</label><select id="s_pttMethod"><option value="0">CAT command</option><option value="1">Serial port RTS (Digirig)</option><option value="2">Serial port DTR</option><option value="3">VOX (the sound card keys the radio)</option></select>
+      <label for="s_catBaud">CAT rate tried first (4800, 9600, 19200, 38400, 115200 are tried too)</label><select id="s_catBaud"><option>4800</option><option>9600</option><option>19200</option><option>38400</option><option>115200</option></select>
+      <label for="s_civAddr">CI-V address (88 = IC-7100, A4 = IC-705; found automatically)</label><input id="s_civAddr">
+      <label for="s_civBaud">CI-V baud</label><select id="s_civBaud"><option>4800</option><option>9600</option><option>19200</option><option>38400</option><option>57600</option><option>115200</option></select>
       <label for="s_txLevel">TX audio level % (maximum)</label><input id="s_txLevel" inputmode="numeric">
-      <label for="s_tuneRadio">Tune button (Yaesu)</label><select id="s_tuneRadio"><option value="0">Sends a carrier for 10 s</option><option value="1">Starts the radio's tuner or ATAS</option></select>
       <label for="s_autoAlc">Lower the audio automatically when the radio shows ALC</label><select id="s_autoAlc"><option value="1">On (recommended)</option><option value="0">Off</option></select>
       <label for="s_rfPower">RF power % (-1 = leave)</label><input id="s_rfPower" inputmode="numeric">
+      <label for="s_tuneRadio">Tune button (Yaesu)</label><select id="s_tuneRadio"><option value="0">Sends a carrier for 10 s</option><option value="1">Starts the radio's tuner or ATAS</option></select>
+    </div>
+    <p class="hint">"Find automatically" tries every kind of radio on the USB port. Choosing your radio makes the search shorter. The TX audio level is the most RigDeck sends; with the ALC option on, it turns the audio down a step after a transmission that went into the ALC zone.</p>
+  </div>
+  <div class="setsub hide" data-st="ft8">
+    <h3>FT8 contacts</h3>
+    <div class="form">
       <label for="s_useRR73">Sign off with</label><select id="s_useRR73"><option value="1">RR73</option><option value="0">RRR, then 73</option></select>
       <label for="s_maxRetries">Repeats before giving up</label><input id="s_maxRetries" inputmode="numeric">
       <label for="s_watchdogMin">TX watchdog, minutes</label><input id="s_watchdogMin" inputmode="numeric">
       <label for="s_confirmQso">POTA mode: confirm each QSO</label><select id="s_confirmQso"><option value="0">Off</option><option value="1">On: Auto CQ / Auto hunt wait for Next QSO after each contact</option></select>
-      <h4 style="grid-column:1/-1;margin:10px 0 0">Choosing stations</h4>
+    </div>
+    <h4 style="margin:16px 0 4px">Choosing stations</h4>
+    <div class="form">
       <label for="s_dnw">Do-not-work list</label><input id="s_dnw" maxlength="600" placeholder="e.g. W1ABC, K2XYZ, XX9*" autocomplete="off" style="text-transform:uppercase">
       <p class="hint" style="grid-column:1/-1;margin:0">Never answered or called, in any mode; a listed station that answers your CQ is ignored. W1ABC also covers W1ABC/P and VE3/W1ABC; XX9* covers every call that starts with XX9. Commas or spaces between calls.</p>
       <label for="s_prioOn">Answer priority</label><select id="s_prioOn"><option value="0">Off: the strongest signal first</option><option value="1">On: use the order below</option></select>
@@ -427,7 +450,26 @@ table.imp th{color:var(--dim);font-weight:500}
       <div style="grid-column:1/-1"><ol id="prioList" class="prio"></ol>
         <p class="hint" style="margin:4px 0 0">When several stations call you (Auto CQ) or call CQ (Auto hunt), the first rule that tells them apart decides; ties go to the next rule, then to the first one heard. The do-not-work list is applied first.</p></div>
       <label for="s_dxKm">DX means farther than, km</label><input id="s_dxKm" inputmode="numeric">
-      <h4 style="grid-column:1/-1;margin:10px 0 0">APRS</h4>
+    </div>
+  </div>
+  <div class="setsub hide" data-st="cw">
+    <h3>CW</h3>
+    <div class="form">
+      <label for="s_keyWpm">Keyer speed for the logger, wpm (0 = leave the radio's)</label><input id="s_keyWpm" inputmode="numeric">
+      <label for="s_cwDecFreq">CW decoder pitch, Hz (the radio's CW pitch)</label><input id="s_cwDecFreq" inputmode="numeric" placeholder="700">
+      <label for="s_macro1">CW macro 1 (Label|text)</label><input id="s_macro1" maxlength="90">
+      <label for="s_macro2">CW macro 2</label><input id="s_macro2" maxlength="90">
+      <label for="s_macro3">CW macro 3</label><input id="s_macro3" maxlength="90">
+      <label for="s_macro4">CW macro 4</label><input id="s_macro4" maxlength="90">
+      <label for="s_macro5">CW macro 5</label><input id="s_macro5" maxlength="90">
+      <label for="s_macro6">CW macro 6</label><input id="s_macro6" maxlength="90">
+      <label for="s_cwWpm">FT-CW speed, wpm (same at both stations)</label><input id="s_cwWpm" inputmode="numeric">
+    </div>
+    <p class="hint">The keyer speed and macros are for the SSB/CW logger (radio in CW). Macros are <code>Label|text</code>; {CALL}, {RST}, {MYCALL}, {GRID} and {REF} are filled in. FT-CW speed must be the same at both stations.</p>
+  </div>
+  <div class="setsub hide" data-st="aprs">
+    <h3>APRS</h3>
+    <div class="form">
       <label for="s_aprsCall">APRS call-SSID</label><input id="s_aprsCall" maxlength="9" placeholder="e.g. AC9HP-9 (empty = callsign)" style="text-transform:uppercase">
       <label for="s_aprsFreq">APRS frequency, MHz</label><input id="s_aprsFreq" inputmode="decimal" placeholder="144.390">
       <label for="s_aprsBeaconMin">Beacon interval, minutes (0 = none)</label><input id="s_aprsBeaconMin" inputmode="numeric">
@@ -437,6 +479,12 @@ table.imp th{color:var(--dim);font-weight:500}
       <label for="s_aprsLat">Fixed position: latitude</label><input id="s_aprsLat" inputmode="decimal" placeholder="e.g. 39.7686 (empty = GPS or grid)">
       <label for="s_aprsLon">Fixed position: longitude</label><input id="s_aprsLon" inputmode="decimal" placeholder="e.g. -86.1581 (west is minus)">
       <label for="s_aprsLevel">APRS audio level % (FM deviation)</label><input id="s_aprsLevel" inputmode="numeric">
+    </div>
+    <div style="margin-top:12px"><b>Map on the touch screen:</b> <span id="mapInfo">…</span>
+        <div class="row" style="margin-top:4px"><button type="button" id="mapGet">Get the map from the RigDeck site</button><button type="button" id="mapFileBtn">Load a map file …</button><input type="file" id="mapFile" accept=".rdm" hidden><button type="button" id="mapDel">Remove map</button><span id="mapMsg" class="hint"></span></div>
+        <p class="hint" style="margin:4px 0 0">The APRS map (countries, states, lakes, US counties and highways; Natural Earth 1:10m, about 3.5 MB) is kept on the microSD card, once. Ways to get it there: the <b>Get map</b> button on the APRS screen when RigDeck is on a home network with internet; <b>Get the map from the RigDeck site</b> here, when this browser has internet; <b>Load a map file</b> with <a href="https://wrmichael.github.io/RigDeck/map/rigdeck-map.rdm" target="_blank" rel="noopener">rigdeck-map.rdm</a> downloaded earlier; or copy that file into the <code>RigDeck</code> folder on the card and restart. Without it the APRS screen shows rings and stations only.</p></div>
+    <h3 style="margin-top:18px">Packet radio</h3>
+    <div class="form">
       <label for="s_pktCall">Packet call-SSID (empty = callsign)</label><input id="s_pktCall" maxlength="9" style="text-transform:uppercase" placeholder="AC9HP">
       <label for="s_pktFreq">Packet frequency, MHz</label><input id="s_pktFreq" inputmode="decimal" placeholder="145.010">
       <label for="s_pktAccept">Take incoming packet connections</label><select id="s_pktAccept"><option value="1">Yes (with Enable TX on)</option><option value="0">No</option></select>
@@ -444,26 +492,20 @@ table.imp th{color:var(--dim);font-weight:500}
       <label for="s_kissPort">KISS TNC TCP port (0 = off)</label><input id="s_kissPort" inputmode="numeric" placeholder="8001">
       <label for="s_bbsOn">Packet BBS (mailbox on the microSD card)</label><select id="s_bbsOn"><option value="0">Off</option><option value="1">On (answers with Enable TX on)</option></select>
       <label for="s_bbsCall">BBS call-SSID (empty = packet call with -1)</label><input id="s_bbsCall" maxlength="9" style="text-transform:uppercase" placeholder="AC9HP-1">
-      <div style="grid-column:1/-1"><b>Map on the touch screen:</b> <span id="mapInfo">…</span>
-        <div class="row" style="margin-top:4px"><button type="button" id="mapGet">Get the map from the RigDeck site</button><button type="button" id="mapFileBtn">Load a map file …</button><input type="file" id="mapFile" accept=".rdm" hidden><button type="button" id="mapDel">Remove map</button><span id="mapMsg" class="hint"></span></div>
-        <p class="hint" style="margin:4px 0 0">The APRS map (countries, states, lakes, US counties and highways; Natural Earth 1:10m, about 3.5 MB) is kept on the microSD card, once. Ways to get it there: the <b>Get map</b> button on the APRS screen when RigDeck is on a home network with internet; <b>Get the map from the RigDeck site</b> here, when this browser has internet; <b>Load a map file</b> with <a href="https://wrmichael.github.io/RigDeck/map/rigdeck-map.rdm" target="_blank" rel="noopener">rigdeck-map.rdm</a> downloaded earlier; or copy that file into the <code>RigDeck</code> folder on the card and restart. Without it the APRS screen shows rings and stations only.</p></div>
-      <label for="s_radioType">Radio</label><select id="s_radioType"><option value="0">Find automatically</option><option value="1">Icom (CI-V): IC-7100, IC-705, IC-7300, IC-9700, IC-7610, IC-905</option><option value="2">Yaesu: FTX-1, FTDX10, FT-991A, FT-710, FTDX101</option><option value="3">QRP Labs QMX / QMX+</option><option value="4">Kenwood / Elecraft: TS-2000, TS-480, TS-590, K2, K3, KX2, KX3</option><option value="6">FX-4CR (BG2FX, F5BUD firmware): radio in DIG-U</option><option value="7">Xiegu (CI-V; X5105 tested)</option><option value="5">No CAT: SignaLink or other sound card</option></select>
-      <label for="s_pttMethod">PTT</label><select id="s_pttMethod"><option value="0">CAT command</option><option value="1">Serial port RTS (Digirig)</option><option value="2">Serial port DTR</option><option value="3">VOX (the sound card keys the radio)</option></select>
-      <label for="s_catBaud">CAT rate tried first (4800, 9600, 19200, 38400, 115200 are tried too)</label><select id="s_catBaud"><option>4800</option><option>9600</option><option>19200</option><option>38400</option><option>115200</option></select>
-      <label for="s_keyWpm">Keyer speed for the logger, wpm (0 = leave the radio's)</label><input id="s_keyWpm" inputmode="numeric">
-      <label for="s_cwDecFreq">CW decoder pitch, Hz (the radio's CW pitch)</label><input id="s_cwDecFreq" inputmode="numeric" placeholder="700">
-      <label for="s_macro1">CW macro 1 (Label|text)</label><input id="s_macro1" maxlength="90">
-      <label for="s_macro2">CW macro 2</label><input id="s_macro2" maxlength="90">
-      <label for="s_macro3">CW macro 3</label><input id="s_macro3" maxlength="90">
-      <label for="s_macro4">CW macro 4</label><input id="s_macro4" maxlength="90">
-      <label for="s_macro5">CW macro 5</label><input id="s_macro5" maxlength="90">
-      <label for="s_macro6">CW macro 6</label><input id="s_macro6" maxlength="90">
-      <label for="s_civAddr">CI-V address (88 = IC-7100, A4 = IC-705; found automatically)</label><input id="s_civAddr">
-      <label for="s_civBaud">CI-V baud</label><select id="s_civBaud"><option>4800</option><option>9600</option><option>19200</option><option>38400</option><option>57600</option><option>115200</option></select>
+    </div>
+  </div>
+  <div class="setsub hide" data-st="log">
+    <h3>Sending the log</h3>
+    <div class="form">
       <label for="s_logProto">Send log to</label><select id="s_logProto"><option value="0">Nowhere (file only)</option><option value="1">TCP, ADIF text</option><option value="2">UDP, ADIF text</option><option value="3">UDP, WSJT-X format</option></select>
       <label for="s_logHost">Logger address</label><input id="s_logHost" placeholder="192.168.4.2">
       <label for="s_logPort">Logger port</label><input id="s_logPort" inputmode="numeric">
-      <label for="s_cwWpm">FT-CW speed, wpm (same at both stations)</label><input id="s_cwWpm" inputmode="numeric">
+    </div>
+    <p class="hint">Each logged contact can also go to a logging program on your network, as ADIF text over TCP or UDP, or in the WSJT-X format. The log files on the device and the downloads on the Log tab are kept either way.</p>
+  </div>
+  <div class="setsub hide" data-st="gps">
+    <h3>GPS</h3>
+    <div class="form">
       <label for="s_gpsClock">Clock from radio's GPS</label><select id="s_gpsClock"><option value="0">Off</option><option value="1">On (GPS on DATA1, GPS Out to USB2)</option></select>
       <label for="s_gpsBaud">GPS Out baud</label><select id="s_gpsBaud"><option>4800</option><option>9600</option></select>
       <label for="s_gpsDelayMs">GPS sentence delay, ms (used without PPS)</label><input id="s_gpsDelayMs" inputmode="numeric">
@@ -471,6 +513,14 @@ table.imp th{color:var(--dim);font-weight:500}
       <label for="s_gpsModBaud">GPS module baud</label><select id="s_gpsModBaud"><option>4800</option><option>9600</option><option>38400</option><option>115200</option></select>
       <label for="s_gpsRxPin">Module TX to board GPIO</label><input id="s_gpsRxPin" inputmode="numeric">
       <label for="s_gpsPpsPin">Module PPS to board GPIO (-1 = not wired)</label><input id="s_gpsPpsPin" inputmode="numeric">
+    </div>
+    <h3 style="margin-top:18px">Clock</h3>
+    <div class="row"><span id="clkinfo"></span><button data-trim="-100">-0.1 s</button><button data-trim="-20">-20 ms</button><button data-trim="20">+20 ms</button><button data-trim="100">+0.1 s</button></div>
+    <p class="hint">Without internet or GPS the clock follows this browser's clock each time the page is open. If most stations show the same DT offset, nudge the clock until DT is near zero. With GPS on, change "GPS sentence delay" instead: lower it if DT values are mostly negative, raise it if they are mostly positive.</p>
+  </div>
+  <div class="setsub hide" data-st="net">
+    <h3>Network</h3>
+    <div class="form">
       <label for="s_apSsid">Hotspot name</label><input id="s_apSsid" maxlength="32" title="More than one RigDeck? Give each its own hotspot name, or a phone may join the other unit.">
       <p class="hint" style="grid-column:1/-1;margin:0">More than one RigDeck? Give each its own hotspot name (e.g. RigDeck-Shack, RigDeck-Mobile); with the same name a phone joins whichever it finds first.</p>
       <label for="s_apPass">Hotspot password</label><input id="s_apPass" type="password" placeholder="unchanged" autocomplete="new-password">
@@ -478,42 +528,33 @@ table.imp th{color:var(--dim);font-weight:500}
       <label for="s_staPass">Home network password</label><input id="s_staPass" type="password" placeholder="unchanged" autocomplete="new-password">
       <label for="s_deadman">Dead man's switch</label><select id="s_deadman"><option value="0">Off</option><option value="1">On: no internet = finish the QSO, then stop Auto CQ / hunt</option></select>
       <label for="s_deadmanHost">Internet check address (host or IP, :port)</label><input id="s_deadmanHost" placeholder="1.1.1.1:53">
-      <div style="grid-column:1/-1"><span id="staInfo">Home network: …</span> <button type="button" id="staCon" class="on">Save + connect</button> <button type="button" id="staDis">Disconnect</button><br><span class="hint">The home network must be 2.4 GHz. It is joined right away; no restart needed.</span></div>
     </div>
-    <div class="row" style="margin-top:12px"><button id="save" class="on">Save settings</button><button id="reboot">Restart device</button><span id="saveinfo" class="hint"></span></div>
-    <p class="hint">Hotspot name/password, CI-V baud and GPS changes take effect after a restart; the home network is joined right away.</p>
-    <h3 style="margin-top:16px">Wi-Fi chip</h3>
-    <div class="row"><span id="wcVer">Firmware: …</span></div>
-    <div class="row"><input type="file" id="wcFile" accept=".bin"><button id="wcGo">Update Wi-Fi chip</button><span id="wcMsg" class="hint"></span></div>
-    <p class="hint">Updates the firmware of the board's Wi-Fi chip with <b>rigdeck-wifi-chip.bin</b> (from the RigDeck release, or build it with build_wifi_chip.bat). Join the RigDeck hotspot and use 192.168.4.1 for this, keep the board powered, and allow about a minute. The chip keeps its old firmware unless the new one arrives complete, and RigDeck restarts when it is done.</p>
-    <h3 style="margin-top:16px">Update RigDeck</h3>
+      <div style="margin-top:10px"><span id="staInfo">Home network: …</span> <button type="button" id="staCon" class="on">Save + connect</button> <button type="button" id="staDis">Disconnect</button><br><span class="hint">The home network must be 2.4 GHz. It is joined right away; no restart needed.</span></div>
+    <div id="netinfo" class="hint"></div>
+  </div>
+  <div class="setsub hide" data-st="dev">
+    <h3>Update RigDeck</h3>
     <div id="otaInfo" class="hint"></div>
     <div class="row"><button id="otaStable">Install latest Stable from the internet</button><button id="otaBeta">Install latest Beta</button></div>
     <div class="row"><input type="file" id="otaFile" accept=".bin"><button id="otaGo">Install this file</button></div>
     <div id="otaMsg" class="hint"></div>
     <p class="hint">Updates RigDeck over Wi-Fi, no USB cable needed. The internet buttons need this browser to be online (the board on your home network). Or download <b>rigdeck-x.y.z.bin</b> from the <a href="https://wrmichael.github.io/RigDeck/" target="_blank" rel="noopener">flasher page</a> and install the file. RigDeck stops transmitting, keeps its settings and logs, and restarts when done (about a minute). If the new version does not start properly, the board goes back to the one it had.</p>
-    <h3 style="margin-top:16px">Device</h3>
+    <h3>Wi-Fi chip</h3>
+    <div class="row"><span id="wcVer">Firmware: …</span></div>
+    <div class="row"><input type="file" id="wcFile" accept=".bin"><button id="wcGo">Update Wi-Fi chip</button><span id="wcMsg" class="hint"></span></div>
+    <p class="hint">Updates the firmware of the board's Wi-Fi chip with <b>rigdeck-wifi-chip.bin</b> (from the RigDeck release, or build it with build_wifi_chip.bat). Join the RigDeck hotspot and use 192.168.4.1 for this, keep the board powered, and allow about a minute. The chip keeps its old firmware unless the new one arrives complete, and RigDeck restarts when it is done.</p>
+    <h3>Device</h3>
     <div id="dvAbout" class="form" style="margin-bottom:8px"></div>
     <div class="form">
       <label for="dvBright">Screen brightness</label><span><input type="range" id="dvBright" min="5" max="100" style="width:220px;vertical-align:middle"> <span id="dvBrightV"></span></span>
       <label for="dvContrast">Screen contrast</label><span><input type="range" id="dvContrast" min="50" max="150" style="width:220px;vertical-align:middle"> <span id="dvContrastV"></span></span>
     </div>
     <p class="hint">Brightness changes at once. Contrast (100 % = normal) applies after a restart.</p>
-    <h4 style="margin:14px 0 4px">Logbook (contacts) and storage</h4>
+    <h4 style="margin:16px 0 4px">Logbook (contacts) and storage</h4>
     <div id="dvStor" style="white-space:pre-line"></div>
     <div class="row" style="margin-top:8px"><button id="eraseall" class="danger">Erase all contact logs (every station)</button> <button id="sdformat" class="danger">Format microSD card</button></div>
     <p class="hint">With a microSD card (FAT32) in at start-up the logs live on the card, in the RigDeck folder, one set of files per station callsign (e.g. AC9HP_log.adi, AC9HP_archive.adi). Contacts logged in the board's memory move onto the card at that start. On the card, deleted contacts are kept for good in AC9HP_deleted.adi and a cleared current log is kept as AC9HP_deleted_<i>date</i>_<i>time</i>.adi. Insert or remove the card with the power off.</p>
-    <h4 style="margin:14px 0 4px">Console logs (for troubleshooting)</h4>
-    <label><input type="checkbox" id="dvBetaN"> Beta release notice: say "update available" for new Beta releases too, not only Stable ones. Unless you change it, this is on in Beta versions and off in Stable ones.</label>
-    <label><input type="checkbox" id="dvConsole"> Copy the console log to the microSD card (RigDeck/logs/console_<i>date</i>_<i>time</i>.txt, a new file each start and each day, kept 7 days). Unless you change it, this is on in Beta versions and off in Stable ones.</label>
-    <div id="dvLogs" class="hint"></div>
-    <h4 style="margin:14px 0 4px">Radio diagnostics</h4>
-    <div class="row"><button type="button" id="dgRecent">Download recent log (memory)</button> <button type="button" id="dgUsb">USB report</button> <button type="button" id="dgTrace">Trace CAT for 2 min</button></div>
-    <div class="row" style="margin-top:6px"><input id="dgCat" placeholder="CAT command, e.g. IF; or DA1;" style="width:230px"> <button type="button" id="dgCatB">Send to radio</button></div>
-    <div class="row" style="margin-top:6px"><input id="dgUac" placeholder="sound chip: unit cs ch [value]" style="width:230px"> <button type="button" id="dgUacB">Read / set</button></div>
-    <pre id="dgOut" class="hint" style="white-space:pre-wrap;max-height:300px;overflow:auto;margin:6px 0"></pre>
-    <p class="hint">The recent log is the last 128 kB of the console, kept in memory even without a microSD card. The USB report lists every USB device with its descriptors and the radio sound chip's volume, mute and mixer controls. CAT messages are logged around every transmission; the trace button logs all of them for two minutes. "Send to radio" sends one CAT command (CI-V radios: hex bytes) and shows what came back. The sound chip line reads a control, or sets it when a value is given: unit and channel as in the USB report; cs 1 = mute (0/1), cs 2 = volume in 1/256 dB (0 = 0 dB, -2560 = -10 dB); for a mixer unit (MU), cs = input channel and ch = output channel.</p>
-    <h4 style="margin:14px 0 4px">Settings file</h4>
+    <h4 style="margin:16px 0 4px">Settings file</h4>
     <div class="row"><button type="button" id="setExp">Export settings</button><label class="btnlike"><input type="file" id="setImp" accept=".txt,text/plain" style="display:none"><span role="button" tabindex="0" id="setImpB">Import settings…</span></label></div>
     <div id="impBox" hidden>
       <p class="hint" style="margin:6px 0">Changes in the file. Ticked ones are applied; things that belong to this unit (its name, hotspot, home network, TX levels, offsets, screen) start unticked.</p>
@@ -521,10 +562,22 @@ table.imp th{color:var(--dim);font-weight:500}
       <div class="row" style="margin-top:8px"><button type="button" id="impApply" class="on">Apply ticked settings</button><button type="button" id="impCancel">Cancel</button><span id="impInfo" class="hint"></span></div>
     </div>
     <p class="hint">Export saves every setting except passwords as a text file named after this RigDeck. Import it on another RigDeck to copy the station setup; you see each change before it is applied.</p>
-    <h3 style="margin-top:16px">Clock</h3>
-    <div class="row"><span id="clkinfo"></span><button data-trim="-100">-0.1 s</button><button data-trim="-20">-20 ms</button><button data-trim="20">+20 ms</button><button data-trim="100">+0.1 s</button></div>
-    <p class="hint">Without internet or GPS the clock follows this browser's clock each time the page is open. If most stations show the same DT offset, nudge the clock until DT is near zero. With GPS on, change "GPS sentence delay" instead: lower it if DT values are mostly negative, raise it if they are mostly positive.</p>
-    <div id="netinfo" class="hint"></div>
+  </div>
+  <div class="setsub hide" data-st="diag">
+    <h3>Diagnostics</h3>
+    <h4 style="margin:8px 0 4px">Console logs</h4>
+    <label><input type="checkbox" id="dvBetaN"> Beta release notice: say "update available" for new Beta releases too, not only Stable ones. Unless you change it, this is on in Beta versions and off in Stable ones.</label>
+    <label><input type="checkbox" id="dvConsole"> Copy the console log to the microSD card (RigDeck/logs/console_<i>date</i>_<i>time</i>.txt, a new file each start and each day, kept 7 days). Unless you change it, this is on in Beta versions and off in Stable ones.</label>
+    <div id="dvLogs" class="hint"></div>
+    <h4 style="margin:16px 0 4px">Radio diagnostics</h4>
+    <div class="row"><button type="button" id="dgRecent">Download recent log (memory)</button> <button type="button" id="dgUsb">USB report</button> <button type="button" id="dgTrace">Trace CAT for 2 min</button></div>
+    <div class="row" style="margin-top:6px"><input id="dgCat" placeholder="CAT command, e.g. IF; or DA1;" style="width:230px"> <button type="button" id="dgCatB">Send to radio</button></div>
+    <div class="row" style="margin-top:6px"><input id="dgUac" placeholder="sound chip: unit cs ch [value]" style="width:230px"> <button type="button" id="dgUacB">Read / set</button></div>
+    <pre id="dgOut" class="hint" style="white-space:pre-wrap;max-height:300px;overflow:auto;margin:6px 0"></pre>
+    <p class="hint">The recent log is the last 128 kB of the console, kept in memory even without a microSD card. The USB report lists every USB device with its descriptors and the radio sound chip's volume, mute and mixer controls. CAT messages are logged around every transmission; the trace button logs all of them for two minutes. "Send to radio" sends one CAT command (CI-V radios: hex bytes) and shows what came back. The sound chip line reads a control, or sets it when a value is given: unit and channel as in the USB report; cs 1 = mute (0/1), cs 2 = volume in 1/256 dB (0 = 0 dB, -2560 = -10 dB); for a mixer unit (MU), cs = input channel and ch = output channel.</p>
+  </div>
+    <div class="row savebar"><button id="save" class="on">Save settings</button><button id="reboot">Restart device</button><span id="saveinfo" class="hint"></span></div>
+    <p class="hint">Hotspot name/password, CI-V baud and GPS changes take effect after a restart; the home network is joined right away.</p>
   </div>
 </section>
 </main>
@@ -1294,6 +1347,15 @@ $("dgTrace").onclick=()=>dgPost({c:"trace",s:"120"});
 $("dgCatB").onclick=()=>{const t=$("dgCat").value.trim();if(t)dgPost({c:"cat",t});};
 $("dgUacB").onclick=()=>{const f=$("dgUac").value.trim().split(/\s+/);if(f.length<3){$("dgOut").textContent="Give: unit cs ch [value], e.g. 9 2 1  or  9 2 1 0";return;}
   const b={c:"uac",unit:f[0],cs:f[1],ch:f[2]};if(f.length>3)b.set=f[3];dgPost(b);};
+// Settings sections (sub-tabs). All fields stay in the page: Save settings saves every section at once.
+function setSub(k){
+  if(!document.querySelector(`.setsub[data-st="${k}"]`))k="station";
+  document.querySelectorAll(".setsub").forEach(d=>d.classList.toggle("hide",d.dataset.st!==k));
+  document.querySelectorAll("#setNav button").forEach(b=>b.className=b.dataset.st===k?"on":"");
+  try{localStorage.setItem("rd_setSub",k);}catch(e){}
+}
+document.querySelectorAll("#setNav button").forEach(b=>b.onclick=()=>setSub(b.dataset.st));
+{let k="station";try{k=localStorage.getItem("rd_setSub")||k;}catch(e){}setSub(k);}
 $("sdformat").onclick=async()=>{
   if(prompt("Erase EVERYTHING on the microSD card and format it (FAT32, whole card)?\n\nThis station's log is kept: it waits in the board's memory and goes back on the card. Other stations' logs and the kept deleted/cleared logs on the card are lost. Copy the RigDeck folder to a PC first if you want them.\n\nType FORMAT to go ahead:")!=="FORMAT") return;
   banner("Formatting the card: up to a minute…");
@@ -1489,13 +1551,13 @@ async function updCheck(){
   if(!o||o.v===seen||otaBusy||(updInst.v===o.v&&now-updInst.t<15*60e3)){box.hidden=true;return;}
   const ch=o.ch==="beta"?"Beta":"Stable";
   $("updTxt").innerHTML=`<b>Update available: RigDeck ${esc(o.v)}</b> (${ch})<br>You have ${esc(S.ver)}.`;
-  $("updGo").textContent="Install "+ch;$("updGo").onclick=()=>{box.hidden=true;updInst={v:o.v,t:Date.now()};const nb=document.querySelector('nav button[data-tab="set"]');if(nb)nb.click();otaNet(o.ch);};
+  $("updGo").textContent="Install "+ch;$("updGo").onclick=()=>{box.hidden=true;updInst={v:o.v,t:Date.now()};const nb=document.querySelector('nav button[data-tab="set"]');if(nb)nb.click();setSub("dev");otaNet(o.ch);};
   $("updLater").onclick=()=>{box.hidden=true;try{localStorage.setItem("rd_updSeen",o.v);}catch(e){}};
   box.hidden=false;
 }
 $("save").onclick=async()=>{
   const a={};
-  document.querySelectorAll("#form input[id^=\"s_\"],#form select[id^=\"s_\"]").forEach(e=>{const k=e.id.slice(2);if(e.type==="password"&&!e.value)return;a[k]=(k==="aprsFreq"||k==="pktFreq")&&e.value?String(Math.round(parseFloat(e.value)*1e6)):e.value;});
+  document.querySelectorAll("#tab-set input[id^=\"s_\"],#tab-set select[id^=\"s_\"]").forEach(e=>{const k=e.id.slice(2);if(e.type==="password"&&!e.value)return;a[k]=(k==="aprsFreq"||k==="pktFreq")&&e.value?String(Math.round(parseFloat(e.value)*1e6)):e.value;});
   const j=await cmd("set",a);
   if(j.ok){$("saveinfo").textContent=j.restart?"Saved. Restart the device to apply the hotspot changes.":"Saved.";cfgLoaded=false;render.call=undefined;}
 };

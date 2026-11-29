@@ -11,6 +11,9 @@
   at the configured rate, 19200 and 9600. The X5105 (through a Digirig) works; other Xiegu models not tried yet.
 - **All stations page: Add, Find stations, the station list, columns, zoom and Reload work again.** The status-row
   change of 1.1.12 had removed their code from the page by mistake.
+- **Web page Settings in sections**: Station, Radio, FT8, CW, APRS / Packet, Logging, GPS / Clock, Network, Device,
+  Diagnostics, as tabs under Settings (the last one used is remembered). Save settings stays at the bottom of every
+  section and saves all of them. "Install" in an update notice opens the Device section.
 - Reports from the air (2026-11-28): FX-4CR works (CAT, FT8); Xiegu X5105 with a Digirig works (CAT, FT8); FTX-1
   works with FT8 and the CW macros; SSB/CW logging works. README and guide radio tables updated.
 
