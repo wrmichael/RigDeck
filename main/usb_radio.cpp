@@ -75,6 +75,7 @@ static uint16_t s_civVid = 0;
 static SemaphoreHandle_t s_cdcMtx;
 
 static void wireNote(char dir, const uint8_t* d, size_t n);
+static std::atomic<int> s_txTraceLeft{3};             // transmissions still to trace in full (diagnostics, below)
 
 static bool cdcRx(const uint8_t* data, size_t len, void*) {
     wireNote('<', data, len);
@@ -464,6 +465,7 @@ static void serialTask(void*) {
                                 s_app->cfg.civAddr = pr.addr;              // remembered until restart; Settings can save it
                             } else {
                                 ESP_LOGI(TAG, "CAT port found: USB address %d, interface %d (%s)", addrs[i], iface, radio.modelName());
+                                s_txTraceLeft = 3;   // trace this radio's first transmissions
                             }
                             s_civDev = addrs[i];
                             s_civIface = iface;
@@ -656,9 +658,9 @@ static int rawControl(RawCtl& c, usb_device_handle_t dev, uint8_t reqType, uint8
 
 // ============================================================================ diagnostics
 // Kept in every build, for bringing up radios: no new firmware needed to look at what goes on.
-//  - CAT trace: the last 96 CAT messages (sent '>', not sent 'x', received '<') stay in memory. At each TX start
-//    those of the last 3 s go to the log, and everything sent or received is logged live from TX start + 4 s and
-//    for 2 s after TX ends (or for as long as the "trace" lab command asks).
+//  - CAT trace: the last 96 CAT messages (sent '>', not sent 'x', received '<') stay in memory. For the first three
+//    transmissions after a radio's CAT port is found, those of the 3 s before TX go to the log, and everything sent
+//    or received is logged live for 4 s from TX start and 2 s after TX ends (any time: the "trace" lab command).
 //  - TX start / end lines: radio, PTT method, dial, mode, data flag, sound chip.
 //  - USB report (/api/usbreport, and in the log when the radio's sound chip connects): every USB device, its
 //    configuration descriptor in hex, and the sound chip's audio controls (volume / mute / mixer) with their
@@ -716,16 +718,26 @@ static int wireSince(int64_t sinceMs, WireEnt* out, int max) {
     return n;
 }
 
+// The first transmissions after a radio's CAT port is found are traced in full; later ones are not (an FT8 station
+// transmits every 30 s, and the trace of each would push everything else out of the recent log).
+
 static void pttTraceHook(bool on) {
     static int last = -1;
+    static bool traced = false;
     if ((int)on == last) return;
     last = on;
+    if (on) {
+        traced = s_txTraceLeft.load() > 0;
+        if (traced) s_txTraceLeft--;
+    }
+    if (!traced) return;
     Radio& r = s_app->radio;
     static const char* pm[] = {"CAT command", "serial RTS", "serial DTR", "VOX"};
     const int m = r.pttMethod.load();
-    ESP_LOGI(TAG, "TX %s: radio %s (protocol %d), PTT by %s, dial %llu Hz, mode %d, data %d, sound chip %s",
+    ESP_LOGI(TAG, "TX %s: radio %s (protocol %d), PTT by %s, dial %llu Hz, mode %d, data %d, sound chip %s%s",
              on ? "start" : "end", r.modelName(), r.proto.load(), m >= 0 && m < 4 ? pm[m] : "?",
-             (unsigned long long)r.freq.load(), r.mode.load(), r.dataMode.load(), s_spk ? "open" : "none");
+             (unsigned long long)r.freq.load(), r.mode.load(), r.dataMode.load(), s_spk ? "open" : "none",
+             on && s_txTraceLeft.load() == 0 ? " (last traced transmission until the radio reconnects)" : "");
     if (on) {
         static WireEnt before[40];
         const int64_t t0 = nowMs();

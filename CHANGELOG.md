@@ -14,6 +14,9 @@
 - **Web page Settings in sections**: Station, Radio, FT8, CW, APRS / Packet, Logging, GPS / Clock, Network, Device,
   Diagnostics, as tabs under Settings (the last one used is remembered). Save settings stays at the bottom of every
   section and saves all of them. "Install" in an update notice opens the Device section.
+- CAT trace in the log: only around the first three transmissions after a radio connects (was every
+  transmission, which filled the 128 kB recent log in about 8 minutes of FT8). The Trace button still logs all CAT
+  traffic for two minutes at any time.
 - Reports from the air (2026-11-28): FX-4CR works (CAT, FT8); Xiegu X5105 with a Digirig works (CAT, FT8); FTX-1
   works with FT8 and the CW macros; SSB/CW logging works. README and guide radio tables updated.
 
