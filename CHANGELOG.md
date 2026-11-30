@@ -17,6 +17,9 @@
 - CAT trace in the log: only around the first three transmissions after a radio connects (was every
   transmission, which filled the 128 kB recent log in about 8 minutes of FT8). The Trace button still logs all CAT
   traffic for two minutes at any time.
+- NANO: works on the air with an IC-705 (FT8). A new NANO's Wi-Fi chip runs older firmware (the hotspot worked, the
+  web page over the home network timed out); after the Wi-Fi chip update to 3.1.0 from its hotspot it works. The
+  guide says so in the NANO paragraph.
 - Reports from the air (2026-11-28): FX-4CR works (CAT, FT8); Xiegu X5105 with a Digirig works (CAT, FT8); FTX-1
   works with FT8 and the CW macros; SSB/CW logging works. README and guide radio tables updated.
 
