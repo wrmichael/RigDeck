@@ -1,5 +1,10 @@
 # Changes
 
+## 1.1.27-beta
+- SSB / CW page **Listen**: no sound on 1.1.26 (the board did send: "listener connected"). The page now starts the
+  browser's audio explicitly and plays at 24 kHz (it handed the browser 8 kHz pieces, which some browsers will not
+  play), as the Operate page's Listen does; the note beside the button shows the audio level (dBFS, or "silent").
+
 ## 1.1.26-beta
 - **Remote CW / SSB on the web page** (SSB / CW log tab, Radio panel), step 1:
   - **Listen**: the radio's receive audio in the browser, about 0.3-0.5 s behind (8 kHz, 16-bit, from TCP port

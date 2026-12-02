@@ -1439,9 +1439,11 @@ async function listenStart(){
   const AC=window.AudioContext||window.webkitAudioContext;
   if(!AC){$("rcLsnInfo").textContent="This browser cannot play audio.";return;}
   const ctx=new AC(), gain=ctx.createGain();gain.gain.value=+$("rcVol").value/100;gain.connect(ctx.destination);
-  const me={ctx,gain,ac:new AbortController(),next:0,carry:null,q:[],qn:0,skip:0};lsn=me;
+  const me={ctx,gain,ac:new AbortController(),next:0,carry:null,q:[],qn:0,skip:0,last:0,bytes:0};lsn=me;
   $("rcListen").classList.add("on");$("rcListen").innerHTML="&#9632; Stop";$("rcLsnInfo").textContent="connecting…";
   try{
+    await ctx.resume();                                              // some browsers start it paused
+    if(ctx.state!=="running")throw new Error("the browser did not start its audio ("+ctx.state+")");
     const r=await fetch(`http://${location.hostname}:8002/audio`,{signal:me.ac.signal,cache:"no-store"});
     if(!r.ok||!r.body)throw new Error("HTTP "+r.status);
     const rd=r.body.getReader();
@@ -1453,13 +1455,18 @@ async function listenStart(){
       const s=new Int16Array(b.slice().buffer);
       me.q.push(s);me.qn+=s.length;
       if(me.qn<800)continue;                                         // 100 ms per piece
-      const f=new Float32Array(me.qn);let k=0;for(const a of me.q)for(let i=0;i<a.length;i++)f[k++]=a[i]/32768;me.q=[];me.qn=0;
+      // 8 kHz -> 24 kHz (linear), a rate every browser plays
+      const f=new Float32Array(me.qn*3);let k=0,pk=0,prev=me.last;
+      for(const a of me.q)for(let i=0;i<a.length;i++){const v=a[i]/32768,av=v<0?-v:v;if(av>pk)pk=av;
+        f[k++]=prev+(v-prev)/3;f[k++]=prev+2*(v-prev)/3;f[k++]=v;prev=v;}
+      me.last=prev;me.q=[];me.qn=0;
       const now=ctx.currentTime;
       if(me.next>now+0.7){me.skip++;continue;}                         // too far behind: drop a piece
       if(me.next<now+0.05)me.next=now+0.3;                              // start, or after a gap
-      const buf=ctx.createBuffer(1,f.length,8000);buf.getChannelData(0).set(f);
-      const src=ctx.createBufferSource();src.buffer=buf;src.connect(gain);src.start(me.next);me.next+=f.length/8000;
-      $("rcLsnInfo").textContent=`listening, ${Math.round((me.next-now)*1000)} ms behind`;
+      const buf=ctx.createBuffer(1,f.length,24000);buf.getChannelData(0).set(f);
+      const src=ctx.createBufferSource();src.buffer=buf;src.connect(gain);src.start(me.next);me.next+=f.length/24000;
+      const db=pk>0?Math.round(20*Math.log10(pk)):-99;
+      $("rcLsnInfo").textContent=`listening, ${Math.round((me.next-now)*1000)} ms behind, level ${db>-90?db+" dBFS":"silent"}`;
     }
     if(lsn===me)$("rcLsnInfo").textContent="Audio stopped (the board closed the stream).";
   }catch(e){if(lsn===me)$("rcLsnInfo").textContent=e.name==="AbortError"?"":"No audio from the board (port 8002): "+e.message;}
