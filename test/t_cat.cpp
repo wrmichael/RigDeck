@@ -172,6 +172,49 @@ int main() {
         CHECK(r.gpsPos(la, lo, m) && fabs(la - 37.8718833) < 1e-5 && r.gpsState == 1);
     }
 
+    {   // ---------------- CI-V filter width, CW pitch, RIT (web radio panel)
+        CHECK(civWidthHz(0, 3) == 50 && civWidthHz(9, 3) == 500 && civWidthHz(10, 3) == 600 && civWidthHz(40, 3) == 3600 && civWidthHz(0, 2) == 200);
+        CHECK(civWidthIdx(500, 3) == 9 && civWidthIdx(250, 3) == 4 && civWidthIdx(2400, 1) == 28 && civWidthIdx(9000, 1) == 40 && civWidthIdx(20, 3) == 0);
+        Radio r;
+        std::vector<std::vector<uint8_t>> sent;
+        r.write = [&sent](const uint8_t* d, size_t n) { sent.emplace_back(d, d + n); return true; };
+        r.setProto(RP_CIV);
+        r.addr = 0xA4;
+        auto from = [&r](uint8_t cmd, std::vector<uint8_t> d) { auto f = civBuild(Radio::CTRL, 0xA4, cmd, d); r.onRx(f.data(), f.size()); };
+        from(0x04, {0x03, 0x01});                                        // CW, FIL1
+        r.setWidth(500);
+        for (int i = 0; i < 10; i++) { simMs += 50; r.poll(); }
+        bool w = false;
+        for (auto& f : sent) if (f.size() == 8 && f[4] == 0x1A && f[5] == 0x03 && f[6] == 0x09) w = true;
+        CHECK(w);
+        from(0x1A, {0x03, 0x09});
+        CHECK(r.widthHz == 500);
+        from(0x1A, {0x03, 0x24});                                        // index 24 = 2000 Hz
+        CHECK(r.widthHz == 2000);
+        sent.clear();
+        r.setPitch(600);
+        for (int i = 0; i < 10; i++) { simMs += 50; r.poll(); }
+        bool p = false;
+        for (auto& f : sent) if (f.size() == 9 && f[4] == 0x14 && f[5] == 0x09 && f[6] == 0x01 && f[7] == 0x28) p = true;   // 128
+        CHECK(p);
+        from(0x14, {0x09, 0x01, 0x28});
+        CHECK(r.pitchHz == 600);
+        sent.clear();
+        r.setRit(-1234);
+        for (int i = 0; i < 10; i++) { simMs += 50; r.poll(); }
+        bool rr = false;
+        for (auto& f : sent) if (f.size() == 10 && f[4] == 0x21 && f[5] == 0x00 && f[6] == 0x34 && f[7] == 0x12 && f[8] == 0x01) rr = true;
+        CHECK(rr);
+        from(0x21, {0x00, 0x34, 0x12, 0x01});
+        from(0x21, {0x01, 0x01});
+        CHECK(r.ritHz == -1234 && r.ritOn == 1);
+        Radio y;                                                         // not CI-V: refused, counted as ng
+        y.setProto(RP_YAESU);
+        int ng0 = y.ng;
+        y.setWidth(500);
+        CHECK(y.ng == ng0 + 1);
+    }
+
     {   // ---------------- Yaesu FTX-1
         Radio r; FakeText f; f.r = &r; f.yaesu = true;
         r.write = [&f](const uint8_t* d, size_t n) { f.rx(d, n); return true; };

@@ -47,6 +47,9 @@ private:
 enum RadioProto { RP_CIV = 0, RP_YAESU = 1, RP_QMX = 2, RP_NONE = 3, RP_KENWOOD = 4 };
 enum PttMethod { PTT_CAT = 0, PTT_RTS = 1, PTT_DTR = 2, PTT_VOX = 3 };
 
+int civWidthHz(int idx, int mode);                   // Icom filter width index <-> Hz (see civ.cpp)
+int civWidthIdx(int hz, int mode);
+
 class Radio {
 public:
     std::atomic<int> proto{RP_CIV};
@@ -94,6 +97,13 @@ public:
     void setAtt(uint8_t bcdDb);                        // command 11: 00 off, 12 or 20 = dB
     bool startTuner();                                 // Yaesu: AC002 (the radio's tuner or ATAS tunes); false = not supported
     void vfo(uint8_t sub);                             // command 07: 00 A, 01 B, B0 exchange
+    // Filter width and CW pitch in Hz, RIT offset in Hz and on/off: set, then read back; also read while extPoll is set.
+    // CI-V radios (command 1A 03, 14 09, 21 00 / 21 01); others report ng.
+    void setWidth(int hz);
+    void setPitch(int hz);                             // 300..900 Hz
+    void setRit(int hz);                               // -9999..9999 Hz
+    void setRitOn(bool on);
+    std::atomic<int> widthHz{-1}, pitchHz{-1}, ritHz{0}, ritOn{-1};
     std::atomic<bool> extPoll{false};
     std::atomic<int> filter{-1}, att{-1};
     std::atomic<int> level[16];                        // by command-14 sub-code (0..0F), percent

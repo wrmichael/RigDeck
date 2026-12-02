@@ -1,5 +1,16 @@
 # Changes
 
+## 1.1.26-beta
+- **Remote CW / SSB on the web page** (SSB / CW log tab, Radio panel), step 1:
+  - **Listen**: the radio's receive audio in the browser, about 0.3-0.5 s behind (8 kHz, 16-bit, from TCP port
+    8002; one listener at a time). Tested end to end in a browser with a test tone (about 0.35-0.4 s behind, no
+    gaps); not yet with a radio.
+  - **Tuning** buttons, frequency entry and mouse wheel; **filter width**, **CW pitch**, **break-in**, **preamp**,
+    **ATT**, **NB**, **NR**, **AGC** and **RIT**, showing the radio's settings (the board reads them while the page
+    is open). New for CI-V radios: filter width (1A 03), CW pitch (14 09), RIT (21 00 / 21 01).
+  - **Send as I type**: each word goes to the radio's keyer as soon as it is typed.
+  - Next (step 2): the same controls for Yaesu and Kenwood-style radios, and a USB key or paddle on the computer.
+
 ## 1.1.25-beta
 - **CW decoder** (contributed by dbjones59, from github.com/dbjones59/RigDeck): plain Morse copy of one tone, with
   pitch tracking (200 Hz either way) and the sender's speed followed by itself. On the SSB/CW logger while the radio

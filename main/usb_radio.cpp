@@ -14,6 +14,7 @@
 // Endpoint budget: an ESP32-S3 has only 8 host channels. Hub (2) + three control pipes (3) + CI-V
 // bulk in/out (2) leaves exactly one for audio, so the receive and transmit audio streams are never
 // open at the same time. FT8 is half duplex anyway. ESP32-P4 (16 channels) has room to spare.
+#include "rxstream.h"
 #include "platform.h"
 #include "clock.h"
 #include <cstdint>
@@ -1152,6 +1153,7 @@ static void audioTask(void*) {
                 mono[i] = (int16_t)(in[0] | (in[1] << 8));
             }
             if (!s_app->txActive()) s_app->rxAudio48k(mono, frames);
+            rxstream_push48k(mono, frames);              // web pages listening (Listen on the SSB / CW page)
         }
         // ... and 10 ms to it: the transmit signal, or silence
         const int frames = 480;

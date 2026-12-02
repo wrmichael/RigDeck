@@ -995,6 +995,7 @@ void App::tick() {
     radio.poll();
     int64_t mono = clk::monoMs();
     std::lock_guard<std::mutex> lk(mtx_);
+    if (!touchExt_ && radio.extPoll.load() && mono >= webExtUntil_) radio.extPoll = false;   // the web page stopped asking
     {                                                              // the radio's firmware version, once per connection
         std::string fw = radio.firmware();
         if (fw != radioFw_) { radioFw_ = fw; if (!fw.empty()) logLine(std::string("radio firmware: ") + radio.modelName() + " " + fw); }
@@ -1833,7 +1834,22 @@ std::string App::command(const std::string& c, const std::map<std::string, std::
         return ok();
     }
     // ---- front-panel style radio control (the "radio" screen) ----
-    if (c == "rext") { radio.extPoll = arg(a, "v") == "1"; return ok(); }
+    // The front-panel settings are polled while the touch screen's radio page is open, or while a web page asked
+    // within the last 15 s (it repeats the ask while its radio panel is shown).
+    if (c == "rext") {
+        if (arg(a, "src") == "web") webExtUntil_ = clk::monoMs() + 15000;
+        else touchExt_ = arg(a, "v") == "1";
+        radio.extPoll = touchExt_ || clk::monoMs() < webExtUntil_;
+        return ok();
+    }
+    if (c == "rwidth" || c == "rpitch" || c == "rrit" || c == "rriton") {
+        int v = atoi(arg(a, "v").c_str());
+        if (c == "rwidth") { if (v < 50 || v > 10000) return err("bad width"); radio.setWidth(v); }
+        else if (c == "rpitch") { if (v < 300 || v > 900) return err("pitch 300..900 Hz"); radio.setPitch(v); }
+        else if (c == "rrit") { if (v < -9999 || v > 9999) return err("RIT -9999..9999 Hz"); radio.setRit(v); }
+        else radio.setRitOn(v != 0);
+        return ok();
+    }
     if (c == "qsy" || c == "rstep") {                                // change frequency only; mode is left alone
         long long hz = c == "qsy" ? atoll(arg(a, "hz").c_str()) : (long long)radio.freq.load() + atoll(arg(a, "d").c_str());
         if (hz < 30000 || hz > 470000000LL) return err("frequency out of range");
@@ -2652,7 +2668,14 @@ std::string App::stateJson(uint32_t sinceDecode, uint32_t sincePsk, bool withCfg
     o += std::string(",\"ptt\":") + jbool(radio.pttState) + ",\"s\":" + jnum(radio.smeter.load()) + ",\"po\":" + jnum(radio.po.load());
     o += ",\"swr\":" + jnum(radio.swr.load()) + ",\"alc\":" + jnum(radio.alc.load()) + ",\"ng\":" + jnum(radio.ng.load());
     o += ",\"proto\":" + jnum(radio.proto.load()) + ",\"wpm\":" + jnum(radio.keySpeed.load()) + ",\"bk\":" + jnum(radio.breakIn()) +
-         ",\"cwp\":" + jnum(radio.canPracticeCw() ? 1 : 0) + "}";
+         ",\"cwp\":" + jnum(radio.canPracticeCw() ? 1 : 0);
+    if (radio.extPoll.load()) {                                        // front-panel settings, while a radio page is open
+        o += ",\"rc\":{\"w\":" + jnum(radio.widthHz.load()) + ",\"p\":" + jnum(radio.pitchHz.load()) + ",\"rit\":" + jnum(radio.ritHz.load()) +
+             ",\"ritOn\":" + jnum(radio.ritOn.load()) + ",\"pre\":" + jnum(radio.func[0x02].load()) + ",\"agc\":" + jnum(radio.func[0x12].load()) +
+             ",\"nb\":" + jnum(radio.func[0x22].load()) + ",\"nr\":" + jnum(radio.func[0x40].load()) + ",\"att\":" + jnum(radio.att.load()) +
+             ",\"fil\":" + jnum(radio.filter.load()) + "}";
+    }
+    o += "}";
     o += ",\"slot\":{\"len\":" + jnum(L) + ",\"t\":" + jnum(now % L) + ",\"par\":" + jnum((now / L) & 1) + "}";
     o += std::string(",\"tx\":{\"en\":") + jbool(seq.txEnabled) + ",\"wait\":" + jbool(seq.waitNext) + ",\"on\":" + jbool(txState_ == ST_TX) + ",\"msg\":" + jnum(seq.txMsg) + ",\"par\":" + jnum(seq.txParity);
     o += ",\"text\":" + jstr(txState_ == ST_TX ? (gen_ == GEN_TUNE ? "TUNE" : (gen_ == GEN_PSK ? "PSK31" : (gen_ == GEN_APRS ? "APRS" : txText_))) : "") + ",\"last\":" + jstr(lastTx_);

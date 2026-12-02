@@ -299,6 +299,13 @@ footer{margin-top:56px;color:var(--dim);font-size:14px}
   <li>The frequency follows the radio until you type one; SSB / CW choose the logged mode until the contact is logged.</li>
   <li>Type the call, reports, name and a note, and press <b>LOG</b>. Empty reports are logged as 59 or 599. A call already worked on this band is flagged in red.</li>
   <li><b>CW decoder</b> <span class="pill">BETA</span>: with the radio in CW, the logger shows plain Morse copy of the signal at the radio's CW pitch (Settings, <b>CW decoder pitch</b>, default 700 Hz; the web page has a pitch box too). It tracks the tone up to 200 Hz either way and follows the sender's speed by itself. Tap the text to clear it. SK and CT print as <code>&lt;SK&gt;</code> and <code>&lt;CT&gt;</code>; AR, BT and KN share their code with <code>+</code>, <code>=</code> and <code>(</code> and print as those. An unknown pattern prints as <code>#</code>. Farnsworth spacing can add extra spaces, and at the slowest speeds the first word may garble while it finds the speed.</li>
+  <li><b>Remote operating</b> <span class="pill">BETA 1.1.26</span> (web page, SSB / CW log tab, Radio panel):
+    <ul>
+      <li><b>Listen</b> plays the radio's receive audio in the browser, about 0.3 to 0.5 s behind, with a volume slider. It comes from the board's TCP port 8002 (8 kHz audio, about 128 kbit/s); one browser listens at a time, a new one takes over.</li>
+      <li><b>Tuning</b>: step buttons (10 Hz to 1 kHz), type a frequency in MHz and press Enter, or turn the mouse wheel over the frequency (10 Hz; Shift 100 Hz; Ctrl 1 kHz).</li>
+      <li><b>Filter</b> width, CW <b>pitch</b>, <b>break-in</b> (off / semi / full), <b>preamp</b>, <b>ATT</b>, <b>NB</b>, <b>NR</b>, <b>AGC</b> and <b>RIT</b>, showing the radio's own settings. Filter width, pitch and RIT work with Icom-style (CI-V) radios so far (IC-705, IC-7100, Xiegu); the other buttons work where the radio has them (Icom, Yaesu).</li>
+      <li><b>Send as I type</b> (next to Send CW): each word goes to the radio's keyer when you type the space after it.</li>
+    </ul></li>
   <li>Six <b>CW macro</b> buttons send through the radio's keyer (radio in CW). Edit them in Settings as <code>Label|text</code>; <code>{CALL}</code>, <code>{RST}</code>, <code>{MYCALL}</code>, <code>{GRID}</code> and <code>{REF}</code> are filled in.</li>
 </ul>
 

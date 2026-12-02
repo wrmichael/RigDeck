@@ -1,6 +1,7 @@
 #include <string>
 #include <atomic>
 // RigDeck - ESP-IDF entry point.
+#include "rxstream.h"
 #include "platform.h"
 #include "crashinfo.h"
 #include "peers_net.h"
@@ -225,6 +226,7 @@ extern "C" void app_main(void) {
     web_start(s_app);
     peers_start(s_app);
     kiss_start(s_app);
+    rxstream_start();
 #if CONFIG_IDF_TARGET_ESP32P4
     wifichip_start(s_app);
     mapfile_start(s_app, !logDir.empty());

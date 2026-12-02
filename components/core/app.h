@@ -225,6 +225,8 @@ private:
     CwDecRx cwDec_;                                   // plain CW decoder (CW page / FT-CW mode)
     std::string cwDecText_;
     uint32_t cwDecSeq_ = 0, cwDecClr_ = 0;
+    bool touchExt_ = false;                          // the touch screen's radio page is open
+    int64_t webExtUntil_ = 0;                        // a web page's radio panel asked for front-panel polling until then
     int cwDecWpm_ = 0;                               // the decoder's readings, under mtx_ (see feed)
     float cwDecAfc_ = 700, cwDecQ_ = 0;
     bool cwDecKey_ = false;

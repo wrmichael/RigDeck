@@ -181,6 +181,49 @@ void Radio::vfo(uint8_t sub) {
     send(0x04, {});
 }
 
+// Icom filter width (command 1A 03): an index. SSB, CW, RTTY and data: 0..9 = 50..500 Hz in 50 Hz steps,
+// 10..40 = 600..3600 Hz in 100 Hz steps; AM: 0..49 = 200..10000 Hz in 200 Hz steps.
+int civWidthHz(int idx, int mode) {
+    if (mode == 0x02) return 200 * (idx + 1);
+    return idx <= 9 ? 50 * (idx + 1) : 600 + 100 * (idx - 10);
+}
+int civWidthIdx(int hz, int mode) {
+    if (mode == 0x02) { int i = (hz + 100) / 200 - 1; return i < 0 ? 0 : i > 49 ? 49 : i; }
+    if (hz <= 500) { int i = (hz + 25) / 50 - 1; return i < 0 ? 0 : i; }
+    int i = 10 + (hz - 600 + 50) / 100;
+    return i < 10 ? 10 : i > 40 ? 40 : i;
+}
+
+void Radio::setWidth(int hz) {
+    if (proto.load() != RP_CIV) { ng++; return; }
+    int i = civWidthIdx(hz, mode.load());
+    send(0x1A, {0x03, (uint8_t)(((i / 10) << 4) | (i % 10))});
+    send(0x1A, {0x03});
+}
+
+void Radio::setPitch(int hz) {                        // command 14 09: 0000..0255 = 300..900 Hz
+    if (proto.load() != RP_CIV) { ng++; return; }
+    if (hz < 300) hz = 300;
+    if (hz > 900) hz = 900;
+    int v = ((hz - 300) * 255 + 300) / 600;
+    send(0x14, {0x09, (uint8_t)(((v / 1000) << 4) | ((v / 100) % 10)), (uint8_t)((((v / 10) % 10) << 4) | (v % 10))});
+    send(0x14, {0x09});
+}
+
+void Radio::setRit(int hz) {                          // command 21 00: 10/1 Hz, 1000/100 Hz (BCD), sign 00 + / 01 -
+    if (proto.load() != RP_CIV) { ng++; return; }
+    int a = hz < 0 ? -hz : hz;
+    if (a > 9999) a = 9999;
+    send(0x21, {0x00, (uint8_t)((((a / 10) % 10) << 4) | (a % 10)), (uint8_t)(((a / 1000) << 4) | ((a / 100) % 10)), (uint8_t)(hz < 0 ? 1 : 0)});
+    send(0x21, {0x00});
+}
+
+void Radio::setRitOn(bool on) {
+    if (proto.load() != RP_CIV) { ng++; return; }
+    send(0x21, {0x01, (uint8_t)(on ? 1 : 0)});
+    send(0x21, {0x01});
+}
+
 bool Radio::connected() const { return proto.load() == RP_NONE || clk::monoMs() - lastRxMono.load() < 3000; }
 
 static bool isBcd(uint8_t b) { return (b >> 4) <= 9 && (b & 0x0F) <= 9; }
@@ -236,8 +279,9 @@ void Radio::poll() {
             if (extPoll && !pttWanted && (pollStep_ & 1)) {       // every other poll, one front-panel setting
                 static const uint8_t ext[][2] = {{0x14, 0x01}, {0x14, 0x02}, {0x14, 0x03}, {0x14, 0x0A}, {0x14, 0x0B}, {0x14, 0x06},
                                                  {0x16, 0x02}, {0x16, 0x12}, {0x16, 0x22}, {0x16, 0x40}, {0x16, 0x41}, {0x16, 0x44},
-                                                 {0x16, 0x46}, {0x11, 0xFF}, {0x14, 0x0C}, {0x16, 0x47}};
-                const uint8_t* e = ext[extStep_++ % 16];
+                                                 {0x16, 0x46}, {0x11, 0xFF}, {0x14, 0x0C}, {0x16, 0x47}, {0x1A, 0x03}, {0x14, 0x09},
+                                                 {0x21, 0x00}, {0x21, 0x01}};
+                const uint8_t* e = ext[extStep_++ % 20];
                 std::vector<uint8_t> ed;
                 if (e[1] != 0xFF) ed.push_back(e[1]);
                 q_.push_back(civBuild(addr, CTRL, e[0], ed));
@@ -278,10 +322,18 @@ void Radio::handle(const CivFrame& f) {
     case 0x14:
         if (d.size() >= 3 && d[0] < 16) level[d[0]] = (civBcdToInt(d.data() + 1, 2) * 100 + 127) / 255;
         if (d.size() >= 3 && d[0] == 0x0C) keySpeed = 6 + (civBcdToInt(d.data() + 1, 2) * 42 + 127) / 255;
+        if (d.size() >= 3 && d[0] == 0x09) pitchHz = 300 + ((civBcdToInt(d.data() + 1, 2) * 600 + 127) / 255 + 2) / 5 * 5;
+        break;
+    case 0x21:
+        if (d.size() >= 4 && d[0] == 0x00) { int v = civBcdToInt(d.data() + 2, 1) * 100 + civBcdToInt(d.data() + 1, 1); ritHz = d[3] ? -v : v; }
+        if (d.size() >= 2 && d[0] == 0x01) ritOn = d[1] ? 1 : 0;
         break;
     case 0x16: if (d.size() >= 2 && d[0] < 0x50) func[d[0]] = d[1]; break;
     case 0x11: if (d.size() >= 1) att = (d[0] >> 4) * 10 + (d[0] & 0x0F); break;
-    case 0x1A: if (d.size() >= 2 && d[0] == 0x06) dataMode = d[1]; break;
+    case 0x1A:
+        if (d.size() >= 2 && d[0] == 0x06) dataMode = d[1];
+        if (d.size() >= 2 && d[0] == 0x03) widthHz = civWidthHz(civBcdToInt(d.data() + 1, 1), mode.load());
+        break;
     case 0x1C: if (d.size() >= 2 && d[0] == 0x00) pttState = d[1] != 0; break;
     case 0x15:
         if (d.size() >= 3) {
@@ -316,7 +368,7 @@ void Radio::setProto(int p) {
     parser_ = CivParser();
     gpsState = 0; gpsUnanswered_ = 0; gpsAskMono_ = 0; gpsMono_ = 0;
     pcHead_ = 0; yMode_ = 0; textId_ = 0; ecModel_ = -1; omAsked_ = false; vnAsked_ = false; fw_.clear(); pollStep_ = 0; extStep_ = 0;
-    freq = 0; mode = -1; dataMode = -1; filter = -1; att = -1; keySpeed = -1;
+    freq = 0; mode = -1; dataMode = -1; filter = -1; att = -1; keySpeed = -1; widthHz = -1; pitchHz = -1; ritHz = 0; ritOn = -1;
     smeter = 0; po = 0; swr = 0; alc = 0; pttState = false;
     for (auto& l : level) l = -1;
     for (auto& f : func) f = -1;

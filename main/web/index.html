@@ -94,6 +94,8 @@ table.log td,table.log th{padding:3px 8px;text-align:left;border-bottom:1px soli
 table.log th{color:var(--dim);font-weight:500}
 .form{display:grid;grid-template-columns:minmax(120px,200px) minmax(0,1fr);gap:8px 12px;align-items:center;max-width:620px}
 .form label{color:var(--dim)}
+.rcrow{margin-top:8px;gap:6px;flex-wrap:wrap;align-items:center}
+.rcrow label{color:var(--dim);margin-left:6px}
 .subnav{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
 .savebar{position:sticky;bottom:0;background:var(--pan);padding:10px 0;margin-top:14px;border-top:1px solid var(--line);z-index:2}
 .prio{list-style:none;margin:6px 0 0;padding:0;max-width:620px;display:flex;flex-direction:column;gap:6px}
@@ -223,6 +225,24 @@ table.imp th{color:var(--dim);font-weight:500}
       <label>Keyer</label><button data-wpm="-1">&minus;</button><span id="qlWpm" style="min-width:64px;text-align:center">-- wpm</span><button data-wpm="1">+</button>
       <button id="qlStop" class="danger">Stop CW</button>
     </div>
+    <div class="row rcrow">
+      <button data-step="-1000">&minus;1k</button><button data-step="-100">&minus;100</button><button data-step="-10">&minus;10</button>
+      <input id="rcFreq" size="11" inputmode="decimal" title="Type a frequency in MHz and press Enter. Mouse wheel here: 10 Hz steps (Shift 100 Hz, Ctrl 1 kHz)" style="font:600 22px var(--mono);color:var(--amb);text-align:center" autocomplete="off">
+      <button data-step="10">+10</button><button data-step="100">+100</button><button data-step="1000">+1k</button>
+      <button id="rcListen" title="Hear the radio's receive audio in this browser (about half a second behind)">&#9654; Listen</button>
+      <input type="range" id="rcVol" min="0" max="200" value="100" title="Volume" style="width:110px"><span id="rcLsnInfo" class="hint"></span>
+    </div>
+    <div class="row rcrow">
+      <label>Filter</label><select id="rcWidth" title="The radio's IF filter width"></select>
+      <label>Pitch</label><input id="rcPitch" size="4" inputmode="numeric" title="The radio's CW pitch, Hz (Enter to set)">
+      <label>Break-in</label><button data-bk="0">Off</button><button data-bk="1">Semi</button><button data-bk="2">Full</button>
+    </div>
+    <div class="row rcrow">
+      <button id="rcPre" title="Preamp: off, P1, P2">Preamp</button><button id="rcAtt">ATT</button><button id="rcNb">NB</button><button id="rcNr">NR</button>
+      <label>AGC</label><button data-agc="1">Fast</button><button data-agc="2">Mid</button><button data-agc="3">Slow</button>
+      <label>RIT</label><button id="rcRit">Off</button><button data-rit="-10">&minus;10</button><input id="rcRitHz" size="5" inputmode="numeric" title="RIT offset, Hz (Enter to set)"><button data-rit="10">+10</button><button id="rcRit0">0</button>
+    </div>
+    <p class="hint" id="rcNote" style="margin:4px 0 0"></p>
   </div>
   <div class="pan" style="margin-bottom:12px">
     <h3>CW decoder <span id="cwinfo2" style="text-transform:none;letter-spacing:0"></span></h3>
@@ -243,7 +263,7 @@ table.imp th{color:var(--dim);font-weight:500}
     </div>
     <div id="qlDupe" style="color:var(--tx);min-height:18px"></div>
     <div class="row" id="qlMacros"></div>
-    <div class="row"><input id="qlText" style="flex:1" maxlength="90" placeholder="Type CW to send through the radio's keyer, press Enter" autocomplete="off"><button id="qlSend">Send CW</button></div>
+    <div class="row"><input id="qlText" style="flex:1" maxlength="90" placeholder="Type CW to send through the radio's keyer, press Enter" autocomplete="off"><button id="qlSend">Send CW</button><label title="Each word goes to the radio's keyer when you type the space after it; Backspace works until then"><input type="checkbox" id="qlLive"> Send as I type</label></div>
     <p class="hint">Frequency and mode follow the radio until you type a frequency or press SSB / CW; your choice is kept until the contact is logged. Frequency in MHz (14.250), kHz (14250) or Hz. Empty reports log as 59 (voice) or 599 (CW). Macros need the radio in CW mode; edit them in Settings. {CALL} is the callsign box, {RST} the Sent box (599 is sent as 5NN), {MYCALL}, {GRID} and {REF} (park reference) come from Settings.</p>
   </div>
 </section>
@@ -749,6 +769,7 @@ function render(){
    const lcw=qlMode?qlMode==="CW":cw, lssb=qlMode?qlMode==="SSB":(r.rmode===0||r.rmode===1)&&r.data!==1;
    $("qlCw").classList.toggle("on",lcw);$("qlSsb").classList.toggle("on",lssb);
    $("qlWpm").textContent=r.wpm>0?r.wpm+" wpm":"-- wpm";
+   rcShow(r);
    const d=(qlMode?qlMode==="CW":cw||r.rmode===4||r.rmode===8)?"599":"59";$("qlRs").placeholder=$("qlRr").placeholder=d;}
   if(S.cfg){const h=[1,2,3,4,5,6].map(i=>S.cfg["macro"+i]||"").join("\n");
     if(h!==render.mac){render.mac=h;$("qlMacros").innerHTML=h.split("\n").map((m,i)=>`<button data-macro="${i+1}" title="${esc(m.slice(m.indexOf("|")+1))}">${esc(m.split("|")[0])}</button>`).join("");}}
@@ -1372,6 +1393,82 @@ for(const [id,key] of [["dvBright","bright"],["dvContrast","contrast"]]){
 var qlManual=false, qlMode="";
 $("qlFreq").oninput=()=>{qlManual=true;};
 function qlTypedHz(){const t=$("qlFreq").value.trim();if(!t)return 0;const n=parseFloat(t);return t.includes(".")?n*1e6:n<2000?n*1e6:n<2e6?n*1e3:n;}
+// ---- radio controls on the SSB / CW page: tuning, filter, pitch, break-in, preamp / ATT / NB / NR / AGC, RIT, listening.
+// The board reads these settings from the radio while this page asks (rext, every 10 s while the tab is shown).
+const RC_W=[50,100,150,200,250,300,350,400,450,500,600,800,1000,1200,1500,1800,2100,2400,2700,3000,3600];
+$("rcWidth").innerHTML='<option value="">--</option>'+RC_W.map(w=>`<option value="${w}">${w} Hz</option>`).join("");
+function rcOn(){return !$("tab-qlog").classList.contains("hide")&&!demo;}
+function rcAsk(){if(rcOn())cmd("rext",{src:"web",v:"1"});}
+setInterval(rcAsk,10000);
+document.querySelectorAll('nav button[data-tab="qlog"]').forEach(b=>b.addEventListener("click",()=>setTimeout(rcAsk,50)));
+function rcShow(r){
+  const f=$("rcFreq");
+  if(document.activeElement!==f){const v=r.civ&&r.freq?(r.freq/1e6).toFixed(5):"";if(f.value!==v)f.value=v;}
+  const c=r.rc||{}, tog=(id,on,txt)=>{const b=$(id);b.classList.toggle("on",!!on);if(txt!==undefined)b.textContent=txt;};
+  const w=$("rcWidth");
+  if(document.activeElement!==w){const v=c.w>0?(RC_W.includes(c.w)?String(c.w):""):"";if(c.w>0&&!RC_W.includes(c.w)&&!w.querySelector(`option[value="${c.w}"]`)){w.insertAdjacentHTML("beforeend",`<option value="${c.w}">${c.w} Hz</option>`);}w.value=c.w>0?String(c.w):v;}
+  const p=$("rcPitch");if(document.activeElement!==p)p.value=c.p>0?c.p:"";
+  document.querySelectorAll("[data-bk]").forEach(b=>b.classList.toggle("on",r.bk===+b.dataset.bk));
+  tog("rcPre",c.pre>0,c.pre>0?"Preamp P"+c.pre:"Preamp");
+  tog("rcAtt",c.att>0,c.att>0?"ATT "+c.att+" dB":"ATT");tog("rcNb",c.nb>0);tog("rcNr",c.nr>0);
+  document.querySelectorAll("[data-agc]").forEach(b=>b.classList.toggle("on",c.agc===+b.dataset.agc));
+  tog("rcRit",c.ritOn>0,c.ritOn>0?"On":"Off");
+  const rh=$("rcRitHz");if(document.activeElement!==rh)rh.value=c.ritOn>=0?c.rit:"";
+  $("rcNote").textContent=!r.civ?"Radio not connected.":(!r.rc?"Reading the radio's settings…":
+    (r.proto!==0?"Filter width, pitch and RIT are for Icom-style (CI-V) radios so far; the other buttons work where the radio has them.":""));
+}
+document.querySelectorAll("[data-step]").forEach(b=>b.onclick=()=>cmd("rstep",{d:b.dataset.step}));
+$("rcFreq").onkeydown=e=>{if(e.key==="Enter"){const hz=Math.round(parseFloat($("rcFreq").value)*1e6);if(hz>0)cmd("qsy",{hz});$("rcFreq").blur();}};
+{let acc=0,t=null;$("rcFreq").addEventListener("wheel",e=>{e.preventDefault();const st=e.ctrlKey?1000:e.shiftKey?100:10;acc+=e.deltaY<0?st:-st;
+  if(!t)t=setTimeout(()=>{const d=acc;acc=0;t=null;if(d)cmd("rstep",{d});},120);},{passive:false});}
+$("rcWidth").onchange=()=>{const v=$("rcWidth").value;if(v)cmd("rwidth",{v});};
+$("rcPitch").onkeydown=e=>{if(e.key==="Enter"){cmd("rpitch",{v:$("rcPitch").value});$("rcPitch").blur();}};
+document.querySelectorAll("[data-bk]").forEach(b=>b.onclick=()=>cmd("rfunc",{sub:"47",v:b.dataset.bk}));
+$("rcPre").onclick=()=>{const c=(S&&S.radio.rc)||{};cmd("rfunc",{sub:"02",v:String(((c.pre>0?c.pre:0)+1)%3)});};
+$("rcAtt").onclick=()=>{const c=(S&&S.radio.rc)||{};cmd("ratt",{v:c.att>0?"00":(S&&S.radio.model==="IC-7100"?"12":"20")});};
+$("rcNb").onclick=()=>{const c=(S&&S.radio.rc)||{};cmd("rfunc",{sub:"22",v:c.nb>0?"0":"1"});};
+$("rcNr").onclick=()=>{const c=(S&&S.radio.rc)||{};cmd("rfunc",{sub:"40",v:c.nr>0?"0":"1"});};
+document.querySelectorAll("[data-agc]").forEach(b=>b.onclick=()=>cmd("rfunc",{sub:"12",v:b.dataset.agc}));
+$("rcRit").onclick=()=>{const c=(S&&S.radio.rc)||{};cmd("rriton",{v:c.ritOn>0?"0":"1"});};
+document.querySelectorAll("[data-rit]").forEach(b=>b.onclick=()=>{const c=(S&&S.radio.rc)||{};cmd("rrit",{v:String(Math.max(-9999,Math.min(9999,(c.rit||0)+(+b.dataset.rit))))});});
+$("rcRit0").onclick=()=>cmd("rrit",{v:"0"});
+$("rcRitHz").onkeydown=e=>{if(e.key==="Enter"){cmd("rrit",{v:String(parseInt($("rcRitHz").value)||0)});$("rcRitHz").blur();}};
+// Listening: the board streams 8 kHz 16-bit mono on port 8002; played with about 0.3 s of buffer, kept under 0.7 s.
+let lsn=null;
+async function listenStart(){
+  const AC=window.AudioContext||window.webkitAudioContext;
+  if(!AC){$("rcLsnInfo").textContent="This browser cannot play audio.";return;}
+  const ctx=new AC(), gain=ctx.createGain();gain.gain.value=+$("rcVol").value/100;gain.connect(ctx.destination);
+  const me={ctx,gain,ac:new AbortController(),next:0,carry:null,q:[],qn:0,skip:0};lsn=me;
+  $("rcListen").classList.add("on");$("rcListen").innerHTML="&#9632; Stop";$("rcLsnInfo").textContent="connecting…";
+  try{
+    const r=await fetch(`http://${location.hostname}:8002/audio`,{signal:me.ac.signal,cache:"no-store"});
+    if(!r.ok||!r.body)throw new Error("HTTP "+r.status);
+    const rd=r.body.getReader();
+    for(;;){
+      const {value,done}=await rd.read();if(done||lsn!==me)break;
+      let b=value;
+      if(me.carry){const t=new Uint8Array(me.carry.length+b.length);t.set(me.carry);t.set(b,me.carry.length);b=t;me.carry=null;}
+      if(b.length&1){me.carry=b.slice(b.length-1);b=b.subarray(0,b.length-1);}
+      const s=new Int16Array(b.slice().buffer);
+      me.q.push(s);me.qn+=s.length;
+      if(me.qn<800)continue;                                         // 100 ms per piece
+      const f=new Float32Array(me.qn);let k=0;for(const a of me.q)for(let i=0;i<a.length;i++)f[k++]=a[i]/32768;me.q=[];me.qn=0;
+      const now=ctx.currentTime;
+      if(me.next>now+0.7){me.skip++;continue;}                         // too far behind: drop a piece
+      if(me.next<now+0.05)me.next=now+0.3;                              // start, or after a gap
+      const buf=ctx.createBuffer(1,f.length,8000);buf.getChannelData(0).set(f);
+      const src=ctx.createBufferSource();src.buffer=buf;src.connect(gain);src.start(me.next);me.next+=f.length/8000;
+      $("rcLsnInfo").textContent=`listening, ${Math.round((me.next-now)*1000)} ms behind`;
+    }
+    if(lsn===me)$("rcLsnInfo").textContent="Audio stopped (the board closed the stream).";
+  }catch(e){if(lsn===me)$("rcLsnInfo").textContent=e.name==="AbortError"?"":"No audio from the board (port 8002): "+e.message;}
+  if(lsn===me)listenStop(true);
+}
+function listenStop(keepMsg){const me=lsn;lsn=null;if(me){try{me.ac.abort();}catch(e){}try{me.ctx.close();}catch(e){}}
+  $("rcListen").classList.remove("on");$("rcListen").innerHTML="&#9654; Listen";if(!keepMsg)$("rcLsnInfo").textContent="";}
+$("rcListen").onclick=()=>{if(lsn)listenStop();else listenStart();};
+$("rcVol").oninput=()=>{if(lsn)lsn.gain.gain.value=+$("rcVol").value/100;};
 $("qlSsb").onclick=()=>{qlMode="SSB";render();if(!S||!S.radio.civ)return;const f=qlManual&&qlTypedHz()||S.radio.freq, lsb=f<10e6&&!(f>=5e6&&f<5.6e6);cmd("rmode",{m:lsb?"00":"01",fil:1});};
 $("qlCw").onclick=()=>{qlMode="CW";render();if(S&&S.radio.civ)cmd("rmode",{m:"03",fil:1});};
 document.querySelectorAll("[data-wpm]").forEach(b=>b.onclick=()=>{const w=(S&&S.radio.wpm>0?S.radio.wpm:20)+(+b.dataset.wpm);cmd("cwspeed",{wpm:w});});
@@ -1379,6 +1476,15 @@ $("qlStop").onclick=()=>cmd("cwstop");
 $("qlMacros").onclick=e=>{const b=e.target.closest("[data-macro]");if(b)cmd("macro",{n:b.dataset.macro,call:$("qlCall").value,rs:$("qlRs").value||"599"});};
 function qlSend(){const t=$("qlText").value.trim();if(t)cmd("cwsend",{text:t}).then(j=>{if(j.ok)$("qlText").value="";});}
 $("qlSend").onclick=qlSend;$("qlText").onkeydown=e=>{if(e.key==="Enter")qlSend();};
+// Send as I type: each finished word (and the space after it) goes to the radio's keyer; the rest stays editable.
+$("qlText").addEventListener("input",()=>{
+  if(!$("qlLive").checked)return;
+  const v=$("qlText").value, i=v.lastIndexOf(" ");
+  if(i<0)return;
+  const word=v.slice(0,i+1);
+  $("qlText").value=v.slice(i+1);
+  if(word.trim())cmd("cwsend",{text:word});
+});
 function qlLog(){cmd("logqso",{call:$("qlCall").value,mode:qlMode||"AUTO",freq:qlManual||!(S&&S.radio.civ)?$("qlFreq").value:"",rs:$("qlRs").value,rr:$("qlRr").value,name:$("qlName").value,comment:$("qlNote").value}).then(j=>{
   if(!j.ok)return;banner("Logged "+$("qlCall").value.toUpperCase());["qlCall","qlRs","qlRr","qlName","qlNote"].forEach(id=>$(id).value="");$("qlDupe").textContent="";qlManual=false;qlMode="";render();$("qlCall").focus();});}
 $("qlLog").onclick=qlLog;
