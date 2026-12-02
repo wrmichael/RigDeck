@@ -306,7 +306,7 @@ void Radio::textAnswer(const std::string& a) {
     if (c == "KS") { keySpeed = num(a, 2); return; }
     if (y) {
         if (c == "MD" && a.size() >= 4 && a[2] == '0') { yMode_ = a[3]; fromYaesuMode(a[3], mode, dataMode); }
-        else if (c == "TX") pttState = a[2] != '0';
+        else if (c == "TX") { pttState = a[2] != '0'; txReport(a[2] != '0'); }
         else if (c == "SM" && a[2] == '0') smeter = num(a, 3, 3);
         else if (c == "RM" && a.size() >= 6) {
             int v = num(a, 3, 3);
@@ -344,12 +344,13 @@ void Radio::textAnswer(const std::string& a) {
     if (c == "IF" && a.size() >= 30) {
         freq = strtoull(a.substr(2, 11).c_str(), nullptr, 10);
         if (pttMethod.load() == PTT_CAT) pttState = a[28] == '1';
+        txReport(a[28] == '1');
         if (ken && ecModel_ >= 0) ecMode(a[29]); else if (ken) fromKenwoodMode(a[29], mode, dataMode); else fromQmxMode(a[29], mode, dataMode);
     }
     else if (c == "MD") { if (ken && ecModel_ >= 0) ecMode(a[2]); else if (ken) fromKenwoodMode(a[2], mode, dataMode); else fromQmxMode(a[2], mode, dataMode); }
     else if (ken && ecModel_ >= 0 && c == "PC" && a.size() >= 5) level[0x0A] = num(a, 2, 3) * 100 / ecMaxW();
     else if (ken) return;                                                // the rest is the QMX's
-    else if (c == "TQ") pttState = a[2] == '1';
+    else if (c == "TQ") { pttState = a[2] == '1'; txReport(a[2] == '1'); }
     else if (c == "SM") { int v = num(a, 2) * 120 / 54; smeter = v < 0 ? 0 : v > 255 ? 255 : v; }   // dB -> Icom scale, S9 = 120
     else if (c == "PC") { int v = num(a, 2) * 213 / 50; po = v > 255 ? 255 : v; }                    // tenths of a watt; 5 W = full scale
     else if (c == "SW") {                                                                           // hundredths -> Icom's SWR scale

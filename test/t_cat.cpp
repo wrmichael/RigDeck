@@ -208,6 +208,18 @@ int main() {
         from(0x21, {0x00, 0x34, 0x12, 0x01});
         from(0x21, {0x01, 0x01});
         CHECK(r.ritHz == -1234 && r.ritOn == 1);
+        r.pttMethod = PTT_RTS;                                          // keyed by RTS, the radio says it is receiving
+        r.ptt(true);
+        from(0x1C, {0x00, 0x00});
+        from(0x1C, {0x00, 0x00});
+        CHECK(r.txSaidOff == 2 && r.txSaidOn == 0);
+        r.ptt(false);
+        from(0x1C, {0x00, 0x00});                                        // not counted while not transmitting
+        CHECK(r.txSaidOff == 2);
+        r.ptt(true);                                                     // a new transmission starts the count again
+        from(0x1C, {0x00, 0x01});
+        CHECK(r.txSaidOff == 0 && r.txSaidOn == 1);
+        r.ptt(false);
         Radio y;                                                         // not CI-V: refused, counted as ng
         y.setProto(RP_YAESU);
         int ng0 = y.ng;

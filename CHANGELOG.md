@@ -4,6 +4,9 @@
 - SSB / CW page **Listen**: no sound on 1.1.26 (the board did send: "listener connected"). The page now starts the
   browser's audio explicitly and plays at 24 kHz (it handed the browser 8 kHz pieces, which some browsers will not
   play), as the Operate page's Listen does; the note beside the button shows the audio level (dBFS, or "silent").
+- **Warning when the radio does not key up**: PTT set to serial RTS / DTR (or VOX) while the radio kept answering
+  that it was receiving during the whole transmission: "The radio did not transmit: PTT is set to serial RTS. Check
+  Settings, Radio, PTT". Seen with an IC-705 on a unit whose PTT was left on RTS after testing another radio.
 
 ## 1.1.26-beta
 - **Remote CW / SSB on the web page** (SSB / CW log tab, Radio panel), step 1:

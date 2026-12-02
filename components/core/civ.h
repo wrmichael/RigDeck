@@ -115,6 +115,10 @@ public:
     std::atomic<int> mode{-1}, dataMode{-1}, smeter{0}, po{0}, swr{0}, alc{0};
     std::atomic<uint32_t> alcSeq{0};                   // +1 for every ALC reading received
     std::atomic<bool> pttState{false};                 // what the radio last reported
+    // While RigDeck transmits: how often the radio's own TX state was read back as transmitting / receiving
+    // (CI-V 1C 00, Yaesu / Kenwood TX, IF, QMX TQ). Shows a radio that stays in receive (wrong PTT method).
+    std::atomic<int> txSaidOn{0}, txSaidOff{0};
+    void txReport(bool on) { if (pttWanted.load()) (on ? txSaidOn : txSaidOff)++; }
     std::atomic<bool> pttWanted{false};
     std::atomic<int64_t> lastRxMono{-100000};
     std::atomic<int> ng{0};                            // count of FA (rejected) replies

@@ -94,6 +94,7 @@ void Radio::setUsbData() {
 
 void Radio::ptt(bool on) {
     if (pttTrace) pttTrace(on);
+    if (on && !pttWanted.load()) { txSaidOn = 0; txSaidOff = 0; }
     pttWanted = on;
     int m = pttMethod.load();
     if (m == PTT_RTS || m == PTT_DTR) {                    // a serial port's line keys the radio
@@ -334,7 +335,7 @@ void Radio::handle(const CivFrame& f) {
         if (d.size() >= 2 && d[0] == 0x06) dataMode = d[1];
         if (d.size() >= 2 && d[0] == 0x03) widthHz = civWidthHz(civBcdToInt(d.data() + 1, 1), mode.load());
         break;
-    case 0x1C: if (d.size() >= 2 && d[0] == 0x00) pttState = d[1] != 0; break;
+    case 0x1C: if (d.size() >= 2 && d[0] == 0x00) { pttState = d[1] != 0; txReport(d[1] != 0); } break;
     case 0x15:
         if (d.size() >= 3) {
             int v = civBcdToInt(d.data() + 1, 2);

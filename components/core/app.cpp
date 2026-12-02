@@ -886,6 +886,16 @@ void App::alcEndTx() {
                      alcBand_.c_str(), txLevelNow(), cfg.txLevel, alcAdjusts() ? "on" : "off", alcMax_, q75, alcReads_, poMax_);
         logFn(b);
     }
+    // PTT by a serial line (or VOX) while the radio kept answering that it was receiving: wrong PTT method,
+    // e.g. an IC-705 left on "serial RTS" after another radio.
+    const int pm = radio.pttMethod.load();
+    if (pm != PTT_CAT && radio.txSaidOff.load() >= 2 && radio.txSaidOn.load() == 0) {
+        static const char* nm[] = {"CAT command", "serial RTS", "serial DTR", "VOX"};
+        std::string m = std::string("The radio did not transmit: PTT is set to ") + (pm >= 0 && pm < 4 ? nm[pm] : "?") +
+                        ". Check Settings, Radio, PTT (CAT command for most radios).";
+        status(m);
+        if (logFn) logFn(m.c_str());
+    }
     if (!alcAdjusts() || alcBand_.empty() || !genStarted_ || r.size() < 5) return;
     auto& L = alcLevel_[alcBand_];
     float mx = (float)cfg.txLevel;
