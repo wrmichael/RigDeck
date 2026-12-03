@@ -400,6 +400,16 @@ int main() {
         CHECK(app2.cfg.radioType == 7);
         app2.command("set", {{"radioType", "8"}});                                 // no such radio: refused
         CHECK(app2.cfg.radioType == 7);
+        app2.command("set", {{"catRts", "1"}, {"catBaud", "57600"}});             // TS-2000: RTS handshake, 57600
+        CHECK(app2.cfg.catRts == 1 && app2.cfg.catBaud == 57600);
+        {
+            App app3;
+            app3.begin(dir);                                                       // both kept in settings.txt
+            CHECK(app3.cfg.catRts == 1 && app3.cfg.catBaud == 57600);
+        }
+        app2.command("set", {{"catRts", "2"}});                                    // out of range: refused
+        CHECK(app2.cfg.catRts == 1);
+        app2.command("set", {{"catRts", "0"}});
         app2.fwVersion = "1.1.27-beta";                                          // health: newer release offered
         app2.setReleases("1.0.0", "1.1.28-beta");
         std::string hj = app2.healthJson();

@@ -224,7 +224,7 @@ Radios and interfaces:
 | FTX-1 | one USB cable | tested on the air (CAT, FT8, CW macros, switching radios on the fly) |
 | IC-7300, IC-7610, IC-9700, IC-905 | one USB cable (CI-V + sound card) | should work, untested |
 | FTDX10, FT-991A, FT-710, FTDX101 | one USB cable (CAT at the radio's rate + sound card) | should work, untested |
-| TS-2000, TS-480, TS-590, K2, K3 | Digirig with the radio's CAT cable (or a CP2102 / CH340 USB-RS232 cable + sound card on a hub) | should work, untested |
+| TS-2000, TS-480, TS-590, K2, K3 | Digirig with the radio's CAT cable (or a CP2102 / CH340 / FTDI USB-RS232 cable + sound card on a hub; TS-2000: CAT cable RTS On) | should work, untested |
 | FX-4CR | one USB cable (CH340 serial + USB audio); Settings, Radio "FX-4CR"; radio in DIG-U, Aux-Input-Level set for Level 100 % (see the user guide) | tested on the air (CAT, FT8; 1.1.24-beta) |
 | Xiegu X5105 | Digirig (CAT and audio); Settings, Radio "Xiegu" (or Find out) | tested on the air (CAT, FT8) |
 | Elecraft KX2, KX3 | Digirig with the Elecraft (ACC1, 3.5 mm) CAT cable; audio to the mic and phones jacks; PTT "CAT command" | should work, untested |
@@ -243,8 +243,11 @@ Radios and interfaces:
   rate is the radio's RS232 menu setting (38400 by default, which RigDeck tries).
 - **PTT** (Settings > Radio): CAT command (default), the serial port's **RTS** (Digirig) or **DTR**
   line, or **VOX**. RTS / DTR work with CAT on the same port too.
-- Silicon Labs CP210x (Digirig, most radios) and WCH CH340 / CH341 USB-serial chips are driven; FTDI
-  and Prolific cables are not yet. CH340 support is new and untested on hardware.
+- Silicon Labs CP210x (Digirig, most radios), WCH CH340 / CH341 and FTDI FT232R / FT231X USB-serial chips
+  are driven (FTDI also with RT Systems' vendor ID 2100); Prolific cables are not yet. FTDI support is new and
+  untested on hardware.
+- **CAT cable RTS** (Settings > Radio): keeps the CAT port's RTS line on, for radios with a hardware handshake
+  (Kenwood TS-2000 answers only while RTS is on). Not used when RTS is the PTT line.
 - The board has one USB-A port: two USB devices (a SignaLink and a separate CAT cable) need a
   powered USB hub. A Digirig is one device (it has a hub inside).
 

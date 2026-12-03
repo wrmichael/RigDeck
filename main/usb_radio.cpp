@@ -52,19 +52,30 @@ static App* s_app;
 #define CH34X_REQ_WRITE_REG 0x9A
 #define CH34X_REQ_SERIAL_INIT 0xA1
 #define CH34X_REQ_MODEM_CTRL 0xA4      // value = inverted bits: 0x20 DTR, 0x40 RTS (lines are active low)
+#define FTDI_VID 0x0403               // FTDI FT232R / FT231X serial chips: many CAT and programming cables
+#define RTSYS_VID 0x2100              // RT Systems cables: FTDI chips with RT Systems' own vendor ID
+#define FTDI_REQ_OUT 0x40              // vendor, host-to-device, recipient device
+#define FTDI_RESET 0x00
+#define FTDI_MODEM_CTRL 0x01           // value: bit 0 DTR, bit 1 RTS, bits 8/9 = write those two
+#define FTDI_SET_FLOW 0x02
+#define FTDI_SET_BAUD 0x03
+#define FTDI_SET_DATA 0x04
+#define FTDI_SET_LATENCY 0x09
 #define CP210X_REQ_OUT 0x41            // vendor, host-to-device, recipient interface
 #define CP210X_IFC_ENABLE 0x00
 #define CP210X_SET_LINE_CTL 0x03
 #define CP210X_SET_MHS 0x07
 #define CP210X_SET_BAUDRATE 0x1E
 
-enum PortKind { PK_CP210X, PK_CDC, PK_CH34X };
+enum PortKind { PK_CP210X, PK_CDC, PK_CH34X, PK_FTDI };
 // Which radios can be behind each kind of port (bit per RadioProto).
 static const struct { uint16_t vid; PortKind kind; uint8_t ifaces; uint8_t protos; } kPortTypes[] = {
     {SILABS_VID, PK_CP210X, 2, (1 << RP_CIV) | (1 << RP_YAESU) | (1 << RP_KENWOOD)},
     {ICOM_VID, PK_CDC, 8, 1 << RP_CIV},
     {STM_VID, PK_CDC, 8, 1 << RP_QMX},
     {WCH_VID, PK_CH34X, 1, (1 << RP_CIV) | (1 << RP_YAESU) | (1 << RP_KENWOOD)},
+    {FTDI_VID, PK_FTDI, 1, (1 << RP_CIV) | (1 << RP_YAESU) | (1 << RP_KENWOOD)},
+    {RTSYS_VID, PK_FTDI, 1, (1 << RP_CIV) | (1 << RP_YAESU) | (1 << RP_KENWOOD)},
 };
 
 static cdc_acm_dev_hdl_t s_cdc = nullptr;
@@ -93,6 +104,17 @@ static bool gpsRx(const uint8_t* data, size_t len, void*) {
 
 static bool usbGpsRx(const uint8_t* data, size_t len, void*) {
     s_app->usbGpsRx(data, len);
+    return true;
+}
+
+// FTDI chips start every 64-byte packet from the device with 2 status bytes (modem and line status): strip them
+// and hand the rest to the port's own receive function (user_arg).
+static bool ftdiRx(const uint8_t* data, size_t len, void* arg) {
+    auto cb = (cdc_acm_data_callback_t)arg;
+    for (size_t off = 0; off < len; off += 64) {
+        size_t n = len - off < 64 ? len - off : 64;
+        if (n > 2 && cb) cb(data + off + 2, n - 2, nullptr);
+    }
     return true;
 }
 
@@ -143,19 +165,46 @@ static bool ch34xSetup(cdc_acm_dev_hdl_t h, uint32_t baud) {
     return true;
 }
 
+// FTDI FT232R / FT231X: reset, no flow control, baud divisor (3 MHz base, eighths as the Linux ftdi_sio driver
+// encodes them), 8N1, 4 ms latency (the chip sends what it has after that long), DTR and RTS low.
+static bool ftdiSetup(cdc_acm_dev_hdl_t h, uint32_t baud) {
+    static const uint8_t kFrac[8] = {0, 3, 2, 4, 1, 5, 6, 7};
+    if (baud < 300) baud = 300;
+    uint32_t d8 = (24000000u + baud / 2) / baud;                  // divisor in eighths
+    uint32_t div = (d8 >> 3) | ((uint32_t)kFrac[d8 & 7] << 14);
+    if (div == 1) div = 0;                                         // 3 Mbaud
+    else if (div == 0x4001) div = 1;                               // 2 Mbaud
+    if (cdc_acm_host_send_custom_request(h, FTDI_REQ_OUT, FTDI_RESET, 0, 0, 0, nullptr) != ESP_OK) return false;
+    cdc_acm_host_send_custom_request(h, FTDI_REQ_OUT, FTDI_SET_FLOW, 0, 0, 0, nullptr);
+    if (cdc_acm_host_send_custom_request(h, FTDI_REQ_OUT, FTDI_SET_BAUD, (uint16_t)div, (uint16_t)(div >> 16), 0, nullptr) != ESP_OK) return false;
+    if (cdc_acm_host_send_custom_request(h, FTDI_REQ_OUT, FTDI_SET_DATA, 0x0008, 0, 0, nullptr) != ESP_OK) return false;   // 8N1
+    cdc_acm_host_send_custom_request(h, FTDI_REQ_OUT, FTDI_SET_LATENCY, 4, 0, 0, nullptr);
+    cdc_acm_host_send_custom_request(h, FTDI_REQ_OUT, FTDI_MODEM_CTRL, 0x0300, 0, 0, nullptr);
+    return true;
+}
+
+// Sets a serial port's DTR and RTS lines.
+static esp_err_t setLines(cdc_acm_dev_hdl_t h, PortKind kind, uint8_t iface, bool dtr, bool rts) {
+    if (kind == PK_CP210X)       // SET_MHS: bit 0 DTR, bit 1 RTS, bits 8/9 = write those two
+        return cdc_acm_host_send_custom_request(h, CP210X_REQ_OUT, CP210X_SET_MHS, (uint16_t)(0x0300 | (dtr ? 1 : 0) | (rts ? 2 : 0)), iface, 0, nullptr);
+    if (kind == PK_CH34X)
+        return cdc_acm_host_send_custom_request(h, CH34X_REQ_OUT, CH34X_REQ_MODEM_CTRL, (uint16_t)(~((dtr ? 0x20 : 0) | (rts ? 0x40 : 0)) & 0xFF), 0, 0, nullptr);
+    if (kind == PK_FTDI)
+        return cdc_acm_host_send_custom_request(h, FTDI_REQ_OUT, FTDI_MODEM_CTRL, (uint16_t)(0x0300 | (dtr ? 1 : 0) | (rts ? 2 : 0)), 0, 0, nullptr);
+    return cdc_acm_host_set_control_line_state(h, dtr, rts);
+}
+
+// RTS held on for the hardware handshake some radios want (Settings, Radio, "CAT cable RTS": Kenwood TS-2000 only
+// sends while its CTS input, our RTS, is on); never when RTS is the PTT line.
+static bool rtsHandshake() { return s_app->cfg.catRts && s_app->radio.pttMethod.load() != PTT_RTS; }
+
 // PTT on a serial port's RTS or DTR line (Settings > PTT), e.g. a Digirig: RTS keys the radio.
 static void setPttLine(bool on) {
     const int m = s_app->radio.pttMethod.load();
-    const bool rts = m == PTT_RTS && on, dtr = m == PTT_DTR && on;
+    const bool rts = (m == PTT_RTS && on) || rtsHandshake(), dtr = m == PTT_DTR && on;
     xSemaphoreTake(s_cdcMtx, portMAX_DELAY);
     if (s_cdc) {
-        esp_err_t e;
-        if (s_civKind == PK_CP210X)       // SET_MHS: bit 0 DTR, bit 1 RTS, bits 8/9 = write those two
-            e = cdc_acm_host_send_custom_request(s_cdc, CP210X_REQ_OUT, CP210X_SET_MHS, (uint16_t)(0x0300 | (dtr ? 1 : 0) | (rts ? 2 : 0)), s_civIface, 0, nullptr);
-        else if (s_civKind == PK_CH34X)
-            e = cdc_acm_host_send_custom_request(s_cdc, CH34X_REQ_OUT, CH34X_REQ_MODEM_CTRL, (uint16_t)(~((dtr ? 0x20 : 0) | (rts ? 0x40 : 0)) & 0xFF), 0, 0, nullptr);
-        else
-            e = cdc_acm_host_set_control_line_state(s_cdc, dtr, rts);
+        esp_err_t e = setLines(s_cdc, s_civKind, s_civIface, dtr, rts);
         if (e != ESP_OK) ESP_LOGW(TAG, "PTT line could not be set (%s)", esp_err_to_name(e));
     } else if (on) ESP_LOGW(TAG, "PTT by %s, but no serial port is connected", m == PTT_RTS ? "RTS" : "DTR");
     xSemaphoreGive(s_cdcMtx);
@@ -174,12 +223,15 @@ static cdc_acm_dev_hdl_t openPort(uint16_t vid, PortKind kind, uint8_t dev, uint
     oc.in_buffer_size = 64;
     oc.event_cb = cdcEvent;
     oc.data_cb = cb;
+    if (kind == PK_FTDI) { oc.data_cb = ftdiRx; oc.user_arg = (void*)cb; }
     cdc_acm_dev_hdl_t h = nullptr;
     if (cdc_acm_host_open(&oc, &h) != ESP_OK) return nullptr;
     if (kind == PK_CP210X) {
         if (!cp210xSetup(h, iface, baud)) { cdc_acm_host_close(h); return nullptr; }
     } else if (kind == PK_CH34X) {
         if (!ch34xSetup(h, baud)) { cdc_acm_host_close(h); return nullptr; }
+    } else if (kind == PK_FTDI) {
+        if (!ftdiSetup(h, baud)) { cdc_acm_host_close(h); return nullptr; }
     } else {
         // A USB-native port has no real baud rate, but set the line state anyway. Errors are not
         // fatal: some devices do not implement these requests.
@@ -199,7 +251,7 @@ static cdc_acm_dev_hdl_t openPort(uint16_t vid, PortKind kind, uint8_t dev, uint
 //  IC-705:  port "B" of the same device, from the radio's built-in GPS.
 static void openGpsPort(const uint8_t* addrs, int n) {
     if (s_app->radio.proto != RP_CIV) return;                    // only the Icoms pass GPS data to USB
-    if (s_civKind == PK_CH34X) return;                           // a CI-V cable: no GPS port
+    if (s_civKind == PK_CH34X || s_civKind == PK_FTDI) return;   // a CAT / CI-V cable: no GPS port
     if (s_civKind == PK_CP210X) {
         for (int i = 0; i < n && !s_gps; i++) {
             if (addrs[i] == s_civDev) continue;
@@ -250,9 +302,9 @@ static int buildProbes(uint8_t protos, Probe* out) {
     // Text CAT over a CP210x: the configured rate first, then the usual ones (FTDX10 / FT-991A /
     // K2 default 4800, TS-2000 9600, FTX-1 38400, FX-4CR 115200). A USB-native port has no rate: one try.
     // FX-4CR (Settings, Radio): Kenwood CAT, its 115200 tried first.
-    uint32_t bauds[6] = {type == 6 ? 115200u : (uint32_t)s_app->cfg.catBaud, 4800, 9600, 19200, 38400, 115200};
+    uint32_t bauds[7] = {type == 6 ? 115200u : (uint32_t)s_app->cfg.catBaud, 4800, 9600, 19200, 38400, 57600, 115200};
     int nb = 1;
-    for (int i = 1; i < 6; i++) if (bauds[i] != bauds[0]) bauds[nb++] = bauds[i];
+    for (int i = 1; i < 7; i++) if (bauds[i] != bauds[0]) bauds[nb++] = bauds[i];
     if ((protos & (1 << RP_YAESU)) && (type == 0 || type == 2)) for (int i = 0; i < nb; i++) out[n++] = {RP_YAESU, 0, bauds[i]};
     if ((protos & (1 << RP_KENWOOD)) && (type == 0 || type == 4 || type == 6)) for (int i = 0; i < nb; i++) out[n++] = {RP_KENWOOD, 0, bauds[i]};
     if ((protos & (1 << RP_QMX)) && (type == 0 || type == 3)) out[n++] = {RP_QMX, 0, 115200};
@@ -447,6 +499,9 @@ static void serialTask(void*) {
                 for (uint8_t iface = 0; np && iface < pt.ifaces && !s_app->usbSerial; iface++) {
                     cdc_acm_dev_hdl_t h = openPort(pt.vid, pt.kind, addrs[i], iface, probes[0].baud, cdcRx);
                     if (!h) continue;
+                    if (pt.kind == PK_FTDI) ESP_LOGI(TAG, "FTDI serial cable at USB address %d (%04X)%s", addrs[i], pt.vid,
+                                                     pt.vid == RTSYS_VID ? ", RT Systems" : "");
+                    if (rtsHandshake()) setLines(h, pt.kind, iface, false, true);
                     xSemaphoreTake(s_cdcMtx, portMAX_DELAY);
                     s_cdc = h;
                     xSemaphoreGive(s_cdcMtx);
@@ -454,6 +509,8 @@ static void serialTask(void*) {
                         const Probe& pr = probes[k];
                         if (k > 0 && pr.baud != probes[k - 1].baud && pt.kind == PK_CP210X) cp210xSetup(h, iface, pr.baud);
                         if (k > 0 && pr.baud != probes[k - 1].baud && pt.kind == PK_CH34X) ch34xSetup(h, pr.baud);
+                        if (k > 0 && pr.baud != probes[k - 1].baud && pt.kind == PK_FTDI) ftdiSetup(h, pr.baud);
+                        if (k > 0 && pr.baud != probes[k - 1].baud && rtsHandshake()) setLines(h, pt.kind, iface, false, true);
                         radio.setProto(pr.proto);
                         radio.addr = pr.addr ? pr.addr : (uint8_t)s_app->cfg.civAddr;
                         radio.lastRxMono = -100000;

@@ -138,7 +138,7 @@ footer{margin-top:56px;color:var(--dim);font-size:14px}
     <tr><td>Yaesu FTX-1</td><td>one USB cable</td><td class="st ok">tested on the air (FT8, CW macros)</td></tr>
     <tr><td>IC-7300, IC-7610, IC-9700, IC-905</td><td>one USB cable</td><td class="st dim">untested</td></tr>
     <tr><td>FTDX10, FT-991A, FT-710, FTDX101</td><td>one USB cable</td><td class="st dim">untested</td></tr>
-    <tr><td>TS-2000, TS-480, TS-590, K2, K3</td><td>Digirig with the radio's CAT cable, or a CP2102 or CH340 USB-RS232 cable plus a sound card on a powered hub</td><td class="st dim">untested</td></tr>
+    <tr><td>TS-2000, TS-480, TS-590, K2, K3</td><td>Digirig with the radio's CAT cable, or a CP2102, CH340 or FTDI USB-RS232 cable plus a sound card on a powered hub (TS-2000: see below)</td><td class="st dim">untested</td></tr>
     <tr><td>FX-4CR <span class="pill">BETA 1.1.24</span></td><td>one USB cable; Settings, Radio: <b>FX-4CR</b>; radio in DIG-U (see below)</td><td class="st ok">tested on the air (FT8)</td></tr>
     <tr><td>Xiegu X5105</td><td>Digirig (CAT and audio); Settings, Radio: <b>Xiegu</b> (or Find out)</td><td class="st ok">tested on the air (CAT, FT8)</td></tr>
     <tr><td>Elecraft KX2, KX3</td><td>Digirig with the Elecraft CAT cable</td><td class="st dim">untested</td></tr>
@@ -177,7 +177,15 @@ footer{margin-top:56px;color:var(--dim);font-size:14px}
 <ul>
   <li>Settings, Radio: <b>No CAT</b>. PTT is VOX (the SignaLink keys on the audio) unless you choose RTS or DTR.</li>
   <li>A sound card cannot tell RigDeck the band or frequency, so you tell it: press the FT8 band button for the band the radio is on, or tap the frequency and enter it (web page: type e.g. <code>7.030 CW</code> or <code>14.250 USB</code>). That frequency goes into the log and is remembered across restarts.</li>
-  <li>Want CAT as well? The board has one USB-A port: use a <b>powered USB hub</b> with the sound card and a <b>CP210x</b> or <b>CH340</b> USB-serial cable (CH340 from 1.1.0). FTDI and Prolific cables are not supported yet. The board's USB-C port cannot be used for a radio.</li>
+  <li>Want CAT as well? The board has one USB-A port: use a <b>powered USB hub</b> with the sound card and a <b>CP210x</b>, <b>CH340</b> (from 1.1.0) or <b>FTDI</b> (from 1.1.30, including RT Systems cables) USB-serial cable, and choose the radio's family in Settings, Radio instead of No CAT. Prolific cables are not supported yet. The board's USB-C port cannot be used for a radio.</li>
+</ul>
+
+<h3>Kenwood TS-2000 with a SignaLink and a CAT cable</h3>
+<ul>
+  <li>A powered USB hub on the board's USB-A port, with the SignaLink USB and the USB-serial CAT cable (CP210x, CH340 or FTDI, e.g. RT Systems) both in it.</li>
+  <li>Settings, Radio: radio <b>Kenwood</b> (or Find out), <b>CAT cable RTS: On</b>. The TS-2000 uses a hardware handshake on its serial port and sends its answers only while the cable's RTS line is on. CAT rate: the one set in the radio's menu (RigDeck tries 4800 to 115200).</li>
+  <li>PTT: VOX (the SignaLink keys the radio) or CAT command. Not RTS: with the handshake on, RTS is busy.</li>
+  <li>Not yet tried on a TS-2000: the console log shows "FTDI serial cable at USB address …" and "CAT port found" when the cable is found and the radio answers.</li>
 </ul>
 <div class="note">A clip-on ferrite (mix 31 for HF) at each end of every USB cable is cheap insurance against RF getting into the USB link. Dropouts on only some bands usually mean RF in the cabling.</div>
 
@@ -453,7 +461,7 @@ footer{margin-top:56px;color:var(--dim);font-size:14px}
     <tr><td>Transmits but no power out</td><td>Radio menu <b>DATA MOD: USB</b> (Icom). Raise TX audio level or USB MOD level. On No CAT, check VOX on the sound card.</td></tr>
     <tr><td>Radio disconnects when transmitting, only on some bands</td><td>Most likely RF on the cables: ferrites (mix 31) on the USB cable at both ends, a choke on the coax, a shorter USB cable away from the coax; try lower power. RigDeck reconnects by itself.</td></tr>
     <tr><td>IC-705: screen dims, board restarts</td><td>Turn off the radio's charging and USB power input (see <a href="#radio">IC-705</a>).</td></tr>
-    <tr><td>Radio not found</td><td>Wait up to a minute, or choose the radio's family in Settings, Radio. USB-serial cables must use a CP210x or (from 1.1.0) CH340 chip.</td></tr>
+    <tr><td>Radio not found</td><td>Wait up to a minute, or choose the radio's family in Settings, Radio. USB-serial cables must use a CP210x, CH340 (from 1.1.0) or FTDI (from 1.1.30) chip. A Kenwood TS-2000 on its serial port also needs Settings, Radio, CAT cable RTS: On.</td></tr>
     <tr><td>"Set your callsign and grid"</td><td>Settings, Station: both are needed before RigDeck transmits.</td></tr>
     <tr><td>microSD card not used</td><td>It must be FAT32 and in at start-up. Use Format microSD card in Settings, Device.</td></tr>
     <tr><td>Asked for a log by the developer</td><td>Turn on Settings, Device, <b>Copy the console log to the microSD card</b> (on by default in Beta versions, off in Stable ones); the files are listed there for download.</td></tr>

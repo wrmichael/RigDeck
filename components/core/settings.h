@@ -25,6 +25,7 @@ struct Settings {
                                          // 6 = FX-4CR (Kenwood CAT, tried at 115200 first),
                                          // 7 = Xiegu (CI-V; X5105 reported working through a Digirig)
     int pttMethod = 0;                   // 0 = CAT command, 1 = serial RTS line (Digirig), 2 = DTR, 3 = VOX
+    int catRts = 0;                      // 1 = keep the CAT port's RTS line on (hardware handshake: Kenwood TS-2000)
     long long dialHz = 14074000;         // no CAT: the dial frequency the band buttons (or typed) last set
     int dialMode = 1, dialData = 1;      // no CAT: mode (Icom numbering: 0 LSB 1 USB 3 CW ...) and DATA on/off
     int catBaud = 38400;                 // text CAT rate tried first (FTX-1 "CAT-1 RATE"; others are searched)
