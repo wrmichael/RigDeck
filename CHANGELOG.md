@@ -8,6 +8,8 @@
 - **Warning when the radio does not key up**: PTT set to serial RTS / DTR (or VOX) while the radio kept answering
   that it was receiving during the whole transmission: "The radio did not transmit: PTT is set to serial RTS. Check
   Settings, Radio, PTT". Seen with an IC-705 on a unit whose PTT was left on RTS after testing another radio.
+- Console log: a line longer than 255 characters (the RAM low-point note) is cut with a line end, so it no longer
+  runs into the next line in the downloaded log.
 
 ## 1.1.27-beta
 - SSB / CW page **Listen**: no sound on 1.1.26 (the board did send: "listener connected"). The page now starts the

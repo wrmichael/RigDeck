@@ -51,16 +51,18 @@ static int teeVprintf(const char* fmt, va_list ap) {
     char line[256];
     int n = vsnprintf(line, sizeof line, fmt, ap2);
     va_end(ap2);
+    if (n > (int)sizeof line - 1) {                // cut long line: end it with a newline so it does not run into the next
+        n = sizeof line - 1;
+        line[n - 1] = '\n';
+    }
     if (n > 8 && line[0] == 'E' && strstr(line, "ENUM:")) g_usbEnumErrors++;
     if (n > 0 && s_recent) {
-        int m = n > (int)sizeof line - 1 ? (int)sizeof line - 1 : n;
         portENTER_CRITICAL_SAFE(&s_mux);
-        for (int i = 0; i < m; i++) s_recent[(s_rHead + i) % RECENT] = line[i];
-        s_rHead += m;
+        for (int i = 0; i < n; i++) s_recent[(s_rHead + i) % RECENT] = line[i];
+        s_rHead += n;
         portEXIT_CRITICAL_SAFE(&s_mux);
     }
     if (n > 0 && s_ring && !s_off && s_enabled) {
-        if (n > (int)sizeof line - 1) n = sizeof line - 1;
         portENTER_CRITICAL_SAFE(&s_mux);
         size_t used = s_head - s_tail;
         if (used + n <= RING) {
