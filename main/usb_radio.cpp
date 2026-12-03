@@ -139,10 +139,13 @@ static bool civWrite(const uint8_t* d, size_t n) {
     return ok;
 }
 
+// Two stop bits: the Kenwood TS-2000 (Settings, Radio) at 4800 baud, as its manual gives (other rates: one).
+static bool twoStop(uint32_t baud) { return s_app && s_app->cfg.radioType == 8 && baud == 4800; }
+
 static bool cp210xSetup(cdc_acm_dev_hdl_t h, uint8_t iface, uint32_t baud) {
     if (cdc_acm_host_send_custom_request(h, CP210X_REQ_OUT, CP210X_IFC_ENABLE, 1, iface, 0, nullptr) != ESP_OK) return false;
     if (cdc_acm_host_send_custom_request(h, CP210X_REQ_OUT, CP210X_SET_BAUDRATE, 0, iface, 4, (uint8_t*)&baud) != ESP_OK) return false;
-    if (cdc_acm_host_send_custom_request(h, CP210X_REQ_OUT, CP210X_SET_LINE_CTL, 0x0800, iface, 0, nullptr) != ESP_OK) return false;   // 8N1
+    if (cdc_acm_host_send_custom_request(h, CP210X_REQ_OUT, CP210X_SET_LINE_CTL, twoStop(baud) ? 0x0802 : 0x0800, iface, 0, nullptr) != ESP_OK) return false;   // 8N1 / 8N2
     // DTR and RTS held low: on Icom radios these lines can be mapped to PTT / CW keying.
     cdc_acm_host_send_custom_request(h, CP210X_REQ_OUT, CP210X_SET_MHS, 0x0300, iface, 0, nullptr);
     return true;
@@ -160,7 +163,7 @@ static bool ch34xSetup(cdc_acm_dev_hdl_t h, uint32_t baud) {
     uint16_t a = (uint16_t)((factor & 0xFF00) | divisor | 0x80);
     if (cdc_acm_host_send_custom_request(h, CH34X_REQ_OUT, CH34X_REQ_SERIAL_INIT, 0, 0, 0, nullptr) != ESP_OK) return false;
     if (cdc_acm_host_send_custom_request(h, CH34X_REQ_OUT, CH34X_REQ_WRITE_REG, 0x1312, a, 0, nullptr) != ESP_OK) return false;
-    if (cdc_acm_host_send_custom_request(h, CH34X_REQ_OUT, CH34X_REQ_WRITE_REG, 0x2518, 0x00C3, 0, nullptr) != ESP_OK) return false;
+    if (cdc_acm_host_send_custom_request(h, CH34X_REQ_OUT, CH34X_REQ_WRITE_REG, 0x2518, twoStop(baud) ? 0x00C7 : 0x00C3, 0, nullptr) != ESP_OK) return false;   // 8N1 / 8N2
     cdc_acm_host_send_custom_request(h, CH34X_REQ_OUT, CH34X_REQ_MODEM_CTRL, 0xFF, 0, 0, nullptr);
     return true;
 }
@@ -177,7 +180,7 @@ static bool ftdiSetup(cdc_acm_dev_hdl_t h, uint32_t baud) {
     if (cdc_acm_host_send_custom_request(h, FTDI_REQ_OUT, FTDI_RESET, 0, 0, 0, nullptr) != ESP_OK) return false;
     cdc_acm_host_send_custom_request(h, FTDI_REQ_OUT, FTDI_SET_FLOW, 0, 0, 0, nullptr);
     if (cdc_acm_host_send_custom_request(h, FTDI_REQ_OUT, FTDI_SET_BAUD, (uint16_t)div, (uint16_t)(div >> 16), 0, nullptr) != ESP_OK) return false;
-    if (cdc_acm_host_send_custom_request(h, FTDI_REQ_OUT, FTDI_SET_DATA, 0x0008, 0, 0, nullptr) != ESP_OK) return false;   // 8N1
+    if (cdc_acm_host_send_custom_request(h, FTDI_REQ_OUT, FTDI_SET_DATA, twoStop(baud) ? 0x1008 : 0x0008, 0, 0, nullptr) != ESP_OK) return false;   // 8N1 / 8N2
     cdc_acm_host_send_custom_request(h, FTDI_REQ_OUT, FTDI_SET_LATENCY, 4, 0, 0, nullptr);
     cdc_acm_host_send_custom_request(h, FTDI_REQ_OUT, FTDI_MODEM_CTRL, 0x0300, 0, 0, nullptr);
     return true;
@@ -196,7 +199,7 @@ static esp_err_t setLines(cdc_acm_dev_hdl_t h, PortKind kind, uint8_t iface, boo
 
 // RTS held on for the hardware handshake some radios want (Settings, Radio, "CAT cable RTS": Kenwood TS-2000 only
 // sends while its CTS input, our RTS, is on); never when RTS is the PTT line.
-static bool rtsHandshake() { return s_app->cfg.catRts && s_app->radio.pttMethod.load() != PTT_RTS; }
+static bool rtsHandshake() { return (s_app->cfg.catRts || s_app->cfg.radioType == 8) && s_app->radio.pttMethod.load() != PTT_RTS; }
 
 // PTT on a serial port's RTS or DTR line (Settings > PTT), e.g. a Digirig: RTS keys the radio.
 static void setPttLine(bool on) {
@@ -237,7 +240,7 @@ static cdc_acm_dev_hdl_t openPort(uint16_t vid, PortKind kind, uint8_t dev, uint
         // fatal: some devices do not implement these requests.
         cdc_acm_line_coding_t lc = {};
         lc.dwDTERate = baud;
-        lc.bCharFormat = 0;        // 1 stop bit
+        lc.bCharFormat = twoStop(baud) ? 2 : 0;   // 1 stop bit (2: TS-2000 at 4800)
         lc.bParityType = 0;        // none
         lc.bDataBits = 8;
         cdc_acm_host_line_coding_set(h, &lc);
@@ -308,6 +311,11 @@ static int buildProbes(uint8_t protos, Probe* out) {
     if ((protos & (1 << RP_YAESU)) && (type == 0 || type == 2)) for (int i = 0; i < nb; i++) out[n++] = {RP_YAESU, 0, bauds[i]};
     if ((protos & (1 << RP_KENWOOD)) && (type == 0 || type == 4 || type == 6)) for (int i = 0; i < nb; i++) out[n++] = {RP_KENWOOD, 0, bauds[i]};
     if ((protos & (1 << RP_QMX)) && (type == 0 || type == 3)) out[n++] = {RP_QMX, 0, 115200};
+    // Kenwood TS-2000 (Settings, Radio): Kenwood CAT only, the configured rate first, then its menu 56 rates.
+    if ((protos & (1 << RP_KENWOOD)) && type == 8) {
+        const uint32_t ts[6] = {(uint32_t)s_app->cfg.catBaud, 9600, 57600, 38400, 19200, 4800};
+        for (int i = 0; i < 6; i++) if (i == 0 || ts[i] != ts[0]) out[n++] = {RP_KENWOOD, 0, ts[i]};
+    }
     return n;
 }
 

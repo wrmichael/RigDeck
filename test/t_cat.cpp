@@ -293,7 +293,7 @@ int main() {
         r.setFreq(14074000); r.setUsbData(); run(r, 1500);
         CHECK(f.freq == 14074000 && f.mode == '2' && sent(f, "FA14074000") && !sent(f, "MD6") && !sent(f, "Q90"));
         r.ptt(true); run(r, 1000);
-        CHECK(f.tx && r.pttState && sent(f, "TX") && !sent(f, "TQ1"));
+        CHECK(f.tx && r.pttState && sent(f, "TX") && !sent(f, "TQ1") && !sent(f, "TX1") && !sent(f, "DA1"));   // plain TX;, no DA
         r.ptt(false); run(r, 1000);
         CHECK(!f.tx && !r.pttState && sent(f, "RX"));
         r.setMode(0x05, 1); run(r, 1000);
@@ -398,7 +398,11 @@ int main() {
         CHECK(app2.cfg.radioType == 6 && app2.radio.pttMethod == PTT_CAT);
         app2.command("set", {{"radioType", "7"}});                                 // Xiegu
         CHECK(app2.cfg.radioType == 7);
-        app2.command("set", {{"radioType", "8"}});                                 // no such radio: refused
+        app2.command("set", {{"radioType", "8"}});                                 // Kenwood TS-2000
+        CHECK(app2.cfg.radioType == 8);
+        app2.command("set", {{"radioType", "9"}});                                 // no such radio: refused
+        CHECK(app2.cfg.radioType == 8);
+        app2.command("set", {{"radioType", "7"}});
         CHECK(app2.cfg.radioType == 7);
         app2.command("set", {{"catRts", "1"}, {"catBaud", "57600"}});             // TS-2000: RTS handshake, 57600
         CHECK(app2.cfg.catRts == 1 && app2.cfg.catBaud == 57600);

@@ -183,7 +183,7 @@ footer{margin-top:56px;color:var(--dim);font-size:14px}
 <h3>Kenwood TS-2000 with a SignaLink and a CAT cable</h3>
 <ul>
   <li>A powered USB hub on the board's USB-A port, with the SignaLink USB and the USB-serial CAT cable (CP210x, CH340 or FTDI, e.g. RT Systems) both in it.</li>
-  <li>Settings, Radio: radio <b>Kenwood</b> (or Find out), <b>CAT cable RTS: On</b>. The TS-2000 uses a hardware handshake on its serial port and sends its answers only while the cable's RTS line is on. CAT rate: the one set in the radio's menu (RigDeck tries 4800 to 115200).</li>
+  <li>Settings, Radio: radio <b>Kenwood TS-2000</b> (from 1.1.30). It turns the RTS handshake on by itself: the TS-2000 sends its answers on its serial port only while the cable's RTS line is on. RigDeck tries the rate set in the radio's menu 56: "CAT rate tried first", then 9600, 57600, 38400, 19200 and 4800 (with 2 stop bits at 4800, as the TS-2000 manual gives). With the radio set to Kenwood or Find out instead, turn <b>CAT cable RTS</b> on.</li>
   <li>PTT: VOX (the SignaLink keys the radio) or CAT command. Not RTS: with the handshake on, RTS is busy.</li>
   <li>Not yet tried on a TS-2000: the console log shows "FTDI serial cable at USB address …" and "CAT port found" when the cable is found and the radio answers.</li>
 </ul>

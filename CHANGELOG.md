@@ -6,6 +6,9 @@
 - Settings, Radio, **CAT cable RTS**: On keeps the CAT port's RTS line on, for a radio with a hardware handshake.
   The Kenwood TS-2000 answers on its serial port only while RTS is on. Not used when PTT is on RTS.
 - 57600 baud added to the CAT rates RigDeck tries (and to "CAT rate tried first").
+- Settings, Radio, **Kenwood TS-2000**: Kenwood CAT only, the RTS handshake on by itself, rates tried in the order
+  "CAT rate tried first", 9600, 57600, 38400, 19200, 4800, with 2 stop bits at 4800 (the TS-2000 manual: 8N2 at
+  4800, 8N1 at the other rates). Keyed with plain TX; as before (no DA command). Not yet tried on a TS-2000.
 - SSB / CW page **Listen** takes the best path that works and remembers it (in the browser): a WebSocket on port
   8002 first (new), then the plain stream, then polls of /api/audio. On a computer with Sophos the plain stream
   never reached the page; a WebSocket usually passes such scanners. Each is given up after 3 s without audio. The

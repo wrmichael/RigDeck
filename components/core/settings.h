@@ -23,7 +23,9 @@ struct Settings {
     int radioType = 0;                   // 0 = find out, 1 = Icom, 2 = Yaesu, 3 = QRP Labs QMX / QMX+,
                                          // 4 = Kenwood / Elecraft, 5 = no CAT (SignaLink or other sound card),
                                          // 6 = FX-4CR (Kenwood CAT, tried at 115200 first),
-                                         // 7 = Xiegu (CI-V; X5105 reported working through a Digirig)
+                                         // 7 = Xiegu (CI-V; X5105 reported working through a Digirig),
+                                         // 8 = Kenwood TS-2000 (Kenwood CAT on its serial port: RTS handshake on,
+                                         //     2 stop bits at 4800 as its manual gives)
     int pttMethod = 0;                   // 0 = CAT command, 1 = serial RTS line (Digirig), 2 = DTR, 3 = VOX
     int catRts = 0;                      // 1 = keep the CAT port's RTS line on (hardware handshake: Kenwood TS-2000)
     long long dialHz = 14074000;         // no CAT: the dial frequency the band buttons (or typed) last set
