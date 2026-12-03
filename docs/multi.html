@@ -31,6 +31,7 @@ label{color:var(--dim);display:flex;gap:6px;align-items:center}
 .chip b{color:var(--txt)}.chip .bd{color:var(--dim);font-size:12px}
 .chip.up{border-color:#2f8f66;background:#123326}.chip.warn{border-color:#a07a22;background:#33290f}.chip.down{border-color:#a03c3c;background:#3a1d1d}
 .chip .tx{color:#fff;background:var(--bad);border-radius:4px;padding:0 4px;font-size:11px;font-weight:700}
+.upd{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:50%;background:#2a7fd4;color:#fff;font-size:13px;font-weight:700;line-height:1}
 #sum{color:var(--dim);font-size:13px}
 .bar .ver{color:var(--dim);font-size:12px;white-space:nowrap}
 #empty,#warn{padding:30px;max-width:760px;margin:0 auto;color:var(--dim)}
@@ -139,7 +140,7 @@ async function probeOne(i){
     try{return await fetch(url(s)+path,Object.assign({cache:"no-store",signal:ac.signal},opt));}finally{clearTimeout(tm);}};
   let h;
   try{const j=await (await get("api/health")).json();
-    h={lvl:j.ok?"up":"warn",why:j.ok?"all OK":j.why,ver:j.ver,band:j.band,tx:j.txon};}
+    h={lvl:j.ok?"up":"warn",why:j.ok?"all OK":j.why,ver:j.ver,band:j.band,tx:j.txon,upd:j.upd||""};}
   catch(e){
     try{await get("api/state",{mode:"no-cors"});h={lvl:"old",why:"answering (update it to see its status here)",ver:"",band:"",tx:false};}
     catch(e2){h={lvl:"down",why:"not answering",ver:"",band:"",tx:false};}
@@ -149,16 +150,17 @@ async function probeOne(i){
 function show(i){
   const s=st[i],h=H[i]||{lvl:"",why:"checking"},t=document.querySelector(`.tile[data-i="${i}"]`);
   if(t){const d=t.querySelector(".dot");d.className="dot "+h.lvl;d.title=h.why;
-    t.querySelector(".ver").textContent=h.ver?"· "+h.ver:"";}
+    t.querySelector(".ver").innerHTML=(h.ver?"· "+esc(h.ver):"")+(h.upd?` <span class="upd" title="Update available: RigDeck ${esc(h.upd)}">&#8593;</span>`:"");}
   let c=document.querySelector(`.chip[data-i="${i}"]`);
   if(!c){c=document.createElement("span");c.dataset.i=i;$("stat").insertBefore(c,$("sum"));
     c.onclick=()=>{const tl=document.querySelector(`.tile[data-i="${i}"]`);if(tl)tl.scrollIntoView({behavior:"smooth",block:"nearest"});};
     c.ondblclick=()=>act(i,"max");}
   c.className="chip "+(h.lvl==="old"?"up":h.lvl);
-  c.title=(s.name||s.addr)+": "+h.why+(h.ver?" ("+h.ver+")":"")+". Click to find it, double-click to fill the window.";
-  c.innerHTML=`<span class="dot ${h.lvl}"></span><b>${esc(s.name||s.addr)}</b>${h.band?`<span class="bd">${esc(h.band)}</span>`:""}${h.tx?'<span class="tx">TX</span>':""}`;
+  c.title=(s.name||s.addr)+": "+h.why+(h.ver?" ("+h.ver+")":"")+(h.upd?". Update available: RigDeck "+h.upd:"")+". Click to find it, double-click to fill the window.";
+  c.innerHTML=`<span class="dot ${h.lvl}"></span><b>${esc(s.name||s.addr)}</b>${h.band?`<span class="bd">${esc(h.band)}</span>`:""}${h.tx?'<span class="tx">TX</span>':""}${h.upd?'<span class="upd">&#8593;</span>':""}`;
   const v=Object.values(H),n=st.length,ok=v.filter(x=>x.lvl==="up"||x.lvl==="old").length,bad=v.filter(x=>x.lvl==="down").length;
-  $("sum").textContent=v.length<n?"checking …":ok===n?"all "+n+" OK":`${ok} of ${n} OK`+(bad?`, ${bad} not answering`:"");
+  const nu=v.filter(x=>x.upd).length;
+  $("sum").textContent=(v.length<n?"checking …":ok===n?"all "+n+" OK":`${ok} of ${n} OK`+(bad?`, ${bad} not answering`:""))+(nu?` · ${nu} with an update`:"");
 }
 function probe(){
   const sb=$("stat");sb.innerHTML='<span id="sum" class="hint"></span>';

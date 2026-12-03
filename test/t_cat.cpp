@@ -400,6 +400,12 @@ int main() {
         CHECK(app2.cfg.radioType == 7);
         app2.command("set", {{"radioType", "8"}});                                 // no such radio: refused
         CHECK(app2.cfg.radioType == 7);
+        app2.fwVersion = "1.1.27-beta";                                          // health: newer release offered
+        app2.setReleases("1.0.0", "1.1.28-beta");
+        std::string hj = app2.healthJson();
+        CHECK(hj.find("\"upd\":\"1.1.28-beta\"") != std::string::npos);
+        app2.setReleases("1.0.0", "1.1.27-beta");                                // up to date: no offer
+        CHECK(app2.healthJson().find("\"upd\":\"\"") != std::string::npos);
     }
     {   // ---------------- a CI-V port echoes: it must not pass for a text radio
         Radio r;

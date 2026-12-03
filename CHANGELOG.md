@@ -1,6 +1,10 @@
 # Changes
 
 ## 1.1.28-beta
+- **Update arrow**: a unit with a newer release shows a blue up arrow on the All stations page, on its status chip
+  and in its tile's title bar (the summary counts them: "· 2 with an update"), and a pulsing up arrow in the header
+  of its own web page; clicking that opens Settings, Device. It stays while the update exists ("Later" only hides
+  the update notice). /api/health has "upd" (the version offered; empty when up to date).
 - **Warning when the radio does not key up**: PTT set to serial RTS / DTR (or VOX) while the radio kept answering
   that it was receiving during the whole transmission: "The radio did not transmit: PTT is set to serial RTS. Check
   Settings, Radio, PTT". Seen with an IC-705 on a unit whose PTT was left on RTS after testing another radio.

@@ -8,6 +8,10 @@
 <title>RigDeck</title>
 <style>
 #updBox[hidden]{display:none!important}
+#hdrUpd{width:30px;height:30px;padding:0;border-radius:50%;background:#2a7fd4;border:2px solid #8cc8ff;color:#fff;font-size:18px;font-weight:700;line-height:1;cursor:pointer;animation:updPulse 1.6s ease-in-out infinite}
+#hdrUpd[hidden]{display:none!important}
+@keyframes updPulse{0%,100%{opacity:1;box-shadow:0 0 0 0 #2a7fd4aa}50%{opacity:.45;box-shadow:0 0 0 6px #2a7fd400}}
+@media (prefers-reduced-motion:reduce){#hdrUpd{animation:none}}
 :root{--bg:#0d1317;--pan:#151e25;--pan2:#1c2831;--line:#2a3944;--tx:#ff5b5b;--rx:#3fcf8e;--amb:#f6b93b;--txt:#dce5ea;--dim:#8498a5;--cq:#7fd0ff;--me:#ff9d9d;
 --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace}
 *{box-sizing:border-box}
@@ -142,6 +146,7 @@ table.imp th{color:var(--dim);font-weight:500}
   </div>
   <div class="dots"><span class="dot" id="dUsb">USB</span><span class="dot" id="dCiv">CI-V</span><span class="dot" id="dAud">Audio</span><span class="dot" id="dClk">Clock</span></div>
   <div id="clock">--:--:--</div>
+  <button id="hdrUpd" type="button" hidden title="Update available">&#8593;</button>
   <div id="mycall"></div>
   <div id="rigname" hidden></div>
 </header>
@@ -1658,6 +1663,10 @@ async function updCheck(){
   }
   const rel=S.rel&&(S.rel.stable||S.rel.beta)?S.rel:updRel;
   const o=vOffer(S.ver,rel.stable,rel.beta,!!S.betan),box=$("updBox");
+  // The flashing arrow in the header stays while a newer release exists ("Later" only hides the box).
+  const hu=$("hdrUpd");hu.hidden=!o||otaBusy;
+  if(o){hu.title=`Update available: RigDeck ${o.v} (${o.ch==="beta"?"Beta":"Stable"}); you have ${S.ver}. Click to install.`;
+    hu.onclick=()=>{const nb=document.querySelector('nav button[data-tab="set"]');if(nb)nb.click();setSub("dev");};}
   let seen="";try{seen=localStorage.getItem("rd_updSeen")||"";}catch(e){}
   // Not again while that version is being installed from this page (the box came back on every state poll after
   // Install, and once more after the download), nor during any update started on the Settings tab.

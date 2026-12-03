@@ -2656,7 +2656,9 @@ std::string App::healthJson() {
     add(!ck, "clock not set");
     add(wd, "TX watchdog stopped TX");
     uint64_t f = radio.freq.load();
-    return std::string("{\"ver\":") + jstr(fwVersion) + ",\"name\":" + jstr(cfg.rigName) + ",\"call\":" + jstr(cfg.call) +
+    std::string upd, updCh;                                       // a newer release for this unit (All stations: arrow)
+    if (!ver::offer(fwVersion, relStable_, relBeta_, betaNoticeOn(), upd, updCh)) upd.clear();
+    return std::string("{\"ver\":") + jstr(fwVersion) + ",\"upd\":" + jstr(upd) + ",\"name\":" + jstr(cfg.rigName) + ",\"call\":" + jstr(cfg.call) +
            ",\"ok\":" + jbool(why.empty()) + ",\"why\":" + jstr(why) + ",\"ser\":" + jbool(ser) + ",\"civ\":" + jbool(civ) +
            ",\"aud\":" + jbool(aud) + ",\"clk\":" + jbool(ck) + ",\"wd\":" + jbool(wd) + ",\"txon\":" + jbool(txState_ == ST_TX) +
            ",\"txen\":" + jbool(seq.txEnabled) + ",\"freq\":" + jnum((long long)f) + ",\"band\":" + jstr(bandName(f)) + "}";
