@@ -1440,74 +1440,101 @@ $("rcRit0").onclick=()=>cmd("rrit",{v:"0"});
 $("rcRitHz").onkeydown=e=>{if(e.key==="Enter"){cmd("rrit",{v:String(parseInt($("rcRitHz").value)||0)});$("rcRitHz").blur();}};
 // Listening: the board streams 8 kHz 16-bit mono on port 8002; played with about 0.3 s of buffer, kept under 0.7 s.
 let lsn=null;
-// Receive audio, preferably streamed from port 8002 (8 kHz PCM, short delay). Some setups hold such an endless
-// response back (security programs that scan web traffic, proxies): when no audio arrives in 3 s, it falls back
-// to short polls of /api/audio (12 kHz mu-law, as the Operate page's Listen), a little more delay.
-function lsnSchedule(me,f,pk,how){
+// Receive audio for Listen, by the best path that works here, tried in this order (the one that worked last time
+// first, remembered in localStorage rd_lsnPath):
+//  ws     - WebSocket on port 8002 (8 kHz PCM), about 0.3 s behind;
+//  stream - the same as an endless plain download, about 0.3 s behind (security programs that scan web traffic,
+//           such as Sophos, may hold this one back);
+//  poll   - short polls of /api/audio (12 kHz mu-law, as the Operate page's Listen), about 0.5 s behind.
+// A path that brings no audio within 3 s is given up for the next one.
+const LSN_NAME={ws:"WebSocket",stream:"stream",poll:"slower path"};
+function lsnSchedule(me,f,pk){
   const ctx=me.ctx,now=ctx.currentTime;
   if(me.next>now+0.9){me.skip++;return;}                               // too far behind: drop a piece
-  if(me.next<now+0.05)me.next=now+(how==="poll"?0.45:0.3);              // start, or after a gap
+  if(me.next<now+0.05)me.next=now+0.3;                                  // start, or after a gap
   const buf=ctx.createBuffer(1,f.length,24000);buf.getChannelData(0).set(f);
   const src=ctx.createBufferSource();src.buffer=buf;src.connect(me.gain);src.start(me.next);me.next+=f.length/24000;
+  if(me.saved!==me.path){me.saved=me.path;try{localStorage.setItem("rd_lsnPath",me.path);}catch(e){}}
   const db=pk>0?Math.round(20*Math.log10(pk)):-99;
-  $("rcLsnInfo").textContent=`listening${how==="poll"?" (slower path)":""}, ${Math.round((me.next-now)*1000)} ms behind, level ${db>-90?db+" dBFS":"silent"}`;
+  $("rcLsnInfo").textContent=`listening (${LSN_NAME[me.path]}), ${Math.round((me.next-now)*1000)} ms behind, level ${db>-90?db+" dBFS":"silent"}`;
+}
+function lsnPcm(me,b){                                                  // 8 kHz 16-bit bytes in, played per 100 ms
+  me.bytes+=b.length;
+  if(me.carry){const t=new Uint8Array(me.carry.length+b.length);t.set(me.carry);t.set(b,me.carry.length);b=t;me.carry=null;}
+  if(b.length&1){me.carry=b.slice(b.length-1);b=b.subarray(0,b.length-1);}
+  const s=new Int16Array(b.slice().buffer);
+  me.q.push(s);me.qn+=s.length;
+  if(me.qn<800)return;
+  const f=new Float32Array(me.qn*3);let k=0,pk=0,prev=me.last;           // 8 kHz -> 24 kHz (linear)
+  for(const a of me.q)for(let i=0;i<a.length;i++){const v=a[i]/32768,av=v<0?-v:v;if(av>pk)pk=av;
+    f[k++]=prev+(v-prev)/3;f[k++]=prev+2*(v-prev)/3;f[k++]=v;prev=v;}
+  me.last=prev;me.q=[];me.qn=0;
+  lsnSchedule(me,f,pk);
+}
+// Each path resolves "fail" (no audio in 3 s, or refused), or "end" (it ran and stopped, or Stop was pressed).
+function lsnWs(me){return new Promise(res=>{
+  let ws,done=false;const fin=v=>{if(done)return;done=true;clearTimeout(wd);me.ac.signal.removeEventListener("abort",stop);try{ws.close();}catch(e){}res(v);};
+  const stop=()=>fin("end");me.ac.signal.addEventListener("abort",stop);
+  const wd=setTimeout(()=>{if(!me.bytes)fin("fail");},3000);
+  try{ws=new WebSocket(`ws://${location.hostname}:8002/audio`);}catch(e){fin("fail");return;}
+  ws.binaryType="arraybuffer";
+  ws.onopen=()=>{if(lsn===me&&!me.bytes)$("rcLsnInfo").textContent="connected, waiting for audio…";};
+  ws.onmessage=e=>{if(lsn!==me)return fin("end");clearTimeout(wd);lsnPcm(me,new Uint8Array(e.data));};
+  ws.onerror=ws.onclose=()=>fin(me.bytes?"end":"fail");
+});}
+async function lsnStream(me){
+  const sac=new AbortController(),stop=()=>sac.abort();me.ac.signal.addEventListener("abort",stop);
+  let fail=false;const wd=setTimeout(()=>{if(!me.bytes){fail=true;sac.abort();}},3000);
+  try{
+    const r=await fetch(`http://${location.hostname}:8002/audio`,{signal:sac.signal,cache:"no-store"});
+    if(!r.ok||!r.body){fail=true;return "fail";}
+    if(lsn===me&&!me.bytes)$("rcLsnInfo").textContent="connected, waiting for audio…";
+    const rd=r.body.getReader();
+    for(;;){const {value,done}=await rd.read();if(done||lsn!==me)break;clearTimeout(wd);lsnPcm(me,value);}
+  }catch(e){if(!me.bytes&&lsn===me)fail=true;}
+  finally{clearTimeout(wd);me.ac.signal.removeEventListener("abort",stop);}
+  return fail?"fail":"end";
 }
 async function lsnPoll(me){
   const t=muTable();let pos=0,fails=0;
-  $("rcLsnInfo").textContent="connecting (slower path)…";
   while(lsn===me){
     const t0=Date.now();
     try{
       const r=await fetch("/api/audio?pos="+pos,{cache:"no-store",signal:me.ac.signal});const b=new Uint8Array(await r.arrayBuffer());
       fails=0;
       if(b.length>=4){pos=(b[0]|b[1]<<8|b[2]<<16|b[3]<<24)>>>0;
-        if(b.length>4&&lsn===me){const n=b.length-4,f=new Float32Array(n*2);let prev=me.last,pk=0;
+        if(b.length>4&&lsn===me){const n=b.length-4,f=new Float32Array(n*2);let prev=me.last,pk=0;me.bytes+=n;
           for(let i=0;i<n;i++){const v=t[b[4+i]],av=v<0?-v:v;if(av>pk)pk=av;f[2*i]=(prev+v)/2;f[2*i+1]=v;prev=v;}
-          me.last=prev;lsnSchedule(me,f,pk,"poll");}}
-    }catch(e){if(e.name==="AbortError")return;if(++fails>=10){$("rcLsnInfo").textContent="No audio from the board: "+e.message;return;}}
+          me.last=prev;lsnSchedule(me,f,pk);}}
+    }catch(e){if(e.name==="AbortError")return "end";if(++fails>=10){$("rcLsnInfo").textContent="No audio from the board: "+e.message;return "end";}}
     await new Promise(r=>setTimeout(r,Math.max(0,200-(Date.now()-t0))));
   }
+  return "end";
 }
 async function listenStart(){
   const AC=window.AudioContext||window.webkitAudioContext;
   if(!AC){$("rcLsnInfo").textContent="This browser cannot play audio.";return;}
   const ctx=new AC(), gain=ctx.createGain();gain.gain.value=+$("rcVol").value/100;gain.connect(ctx.destination);
-  const me={ctx,gain,ac:new AbortController(),next:0,carry:null,q:[],qn:0,skip:0,last:0,bytes:0};lsn=me;
+  const me={ctx,gain,ac:new AbortController(),next:0,carry:null,q:[],qn:0,skip:0,last:0,bytes:0,path:""};lsn=me;
   $("rcListen").classList.add("on");$("rcListen").innerHTML="&#9632; Stop";$("rcLsnInfo").textContent="starting the browser's audio…";
-  let slow=false;
   try{
     await ctx.resume();                                              // some browsers start it paused
     if(ctx.state!=="running")throw new Error("the browser did not start its audio ("+ctx.state+")");
-    $("rcLsnInfo").textContent="connecting…";
-    const sac=new AbortController();me.ac.signal.addEventListener("abort",()=>sac.abort());
-    const wd=setTimeout(()=>{if(!me.bytes){slow=true;sac.abort();}},3000);   // nothing in 3 s: the slower path
-    let r;
-    try{r=await fetch(`http://${location.hostname}:8002/audio`,{signal:sac.signal,cache:"no-store"});}
-    catch(e){if(lsn===me&&e.name!=="AbortError")slow=true;throw e;}
-    if(!r.ok||!r.body){slow=true;throw new Error("HTTP "+r.status);}
-    if(lsn===me&&!me.bytes)$("rcLsnInfo").textContent="connected, waiting for audio…";
-    const rd=r.body.getReader();
-    for(;;){
-      const {value,done}=await rd.read();if(done||lsn!==me)break;
-      let b=value;me.bytes+=b.length;clearTimeout(wd);
-      if(me.carry){const t=new Uint8Array(me.carry.length+b.length);t.set(me.carry);t.set(b,me.carry.length);b=t;me.carry=null;}
-      if(b.length&1){me.carry=b.slice(b.length-1);b=b.subarray(0,b.length-1);}
-      const s=new Int16Array(b.slice().buffer);
-      me.q.push(s);me.qn+=s.length;
-      if(me.qn<800)continue;                                         // 100 ms per piece
-      // 8 kHz -> 24 kHz (linear), a rate every browser plays
-      const f=new Float32Array(me.qn*3);let k=0,pk=0,prev=me.last;
-      for(const a of me.q)for(let i=0;i<a.length;i++){const v=a[i]/32768,av=v<0?-v:v;if(av>pk)pk=av;
-        f[k++]=prev+(v-prev)/3;f[k++]=prev+2*(v-prev)/3;f[k++]=v;prev=v;}
-      me.last=prev;me.q=[];me.qn=0;
-      lsnSchedule(me,f,pk,"stream");
-    }
-    if(lsn===me)$("rcLsnInfo").textContent="Audio stopped (the board closed the stream).";
-  }catch(e){
-    if(lsn===me&&slow){await lsnPoll(me);}
-    else if(lsn===me)$("rcLsnInfo").textContent=e.name==="AbortError"?"":"No audio from the board (port 8002): "+e.message;
+  }catch(e){if(lsn===me){$("rcLsnInfo").textContent=e.message;listenStop(true);}return;}
+  let last="";try{last=localStorage.getItem("rd_lsnPath")||"";}catch(e){}
+  const order=["ws","stream","poll"].sort((x,y)=>(y===last)-(x===last));
+  const run={ws:lsnWs,stream:lsnStream,poll:lsnPoll};
+  let res="fail";
+  for(const p of order){
+    if(lsn!==me)return;
+    me.path=p;me.bytes=0;me.carry=null;me.q=[];me.qn=0;
+    $("rcLsnInfo").textContent=`connecting (${LSN_NAME[p]})…`;
+    res=await run[p](me);
+    if(res!=="fail")break;
   }
-  if(lsn===me)listenStop(true);
+  if(lsn!==me)return;
+  $("rcLsnInfo").textContent=res==="fail"?"No audio from the board.":me.path==="poll"?$("rcLsnInfo").textContent:"Audio stopped (the board closed the stream).";
+  listenStop(true);
 }
 function listenStop(keepMsg){const me=lsn;lsn=null;if(me){try{me.ac.abort();}catch(e){}try{me.ctx.close();}catch(e){}}
   $("rcListen").classList.remove("on");$("rcListen").innerHTML="&#9654; Listen";if(!keepMsg)$("rcLsnInfo").textContent="";}

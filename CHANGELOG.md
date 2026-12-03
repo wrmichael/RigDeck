@@ -1,5 +1,11 @@
 # Changes
 
+## 1.1.30-beta
+- SSB / CW page **Listen** takes the best path that works and remembers it (in the browser): a WebSocket on port
+  8002 first (new), then the plain stream, then polls of /api/audio. On a computer with Sophos the plain stream
+  never reached the page; a WebSocket usually passes such scanners. Each is given up after 3 s without audio. The
+  polls now start with less cushion (about 0.5 s behind instead of 0.75 s). The note names the path in use.
+
 ## 1.1.29-beta
 - SSB / CW page **Listen** stayed at "connecting…" on a 7B with an IC-705 although the board had accepted the
   connection ("rxaudio: listener connected"): the audio did not reach the page. The page now shows each step
