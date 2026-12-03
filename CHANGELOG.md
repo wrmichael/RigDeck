@@ -1,5 +1,12 @@
 # Changes
 
+## 1.1.29-beta
+- SSB / CW page **Listen** stayed at "connecting…" on a 7B with an IC-705 although the board had accepted the
+  connection ("rxaudio: listener connected"): the audio did not reach the page. The page now shows each step
+  (starting the browser's audio, connecting, connected and waiting, listening), and when no audio has arrived
+  from port 8002 within 3 s it switches to short polls of /api/audio, as the Operate page's Listen does (about
+  0.6 s behind; the note says "slower path").
+
 ## 1.1.28-beta
 - **Update arrow**: a unit with a newer release shows a blue up arrow on the All stations page, on its status chip
   and in its tile's title bar (the summary counts them: "· 2 with an update"), and a pulsing up arrow in the header

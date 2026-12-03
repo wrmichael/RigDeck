@@ -1440,21 +1440,56 @@ $("rcRit0").onclick=()=>cmd("rrit",{v:"0"});
 $("rcRitHz").onkeydown=e=>{if(e.key==="Enter"){cmd("rrit",{v:String(parseInt($("rcRitHz").value)||0)});$("rcRitHz").blur();}};
 // Listening: the board streams 8 kHz 16-bit mono on port 8002; played with about 0.3 s of buffer, kept under 0.7 s.
 let lsn=null;
+// Receive audio, preferably streamed from port 8002 (8 kHz PCM, short delay). Some setups hold such an endless
+// response back (security programs that scan web traffic, proxies): when no audio arrives in 3 s, it falls back
+// to short polls of /api/audio (12 kHz mu-law, as the Operate page's Listen), a little more delay.
+function lsnSchedule(me,f,pk,how){
+  const ctx=me.ctx,now=ctx.currentTime;
+  if(me.next>now+0.9){me.skip++;return;}                               // too far behind: drop a piece
+  if(me.next<now+0.05)me.next=now+(how==="poll"?0.45:0.3);              // start, or after a gap
+  const buf=ctx.createBuffer(1,f.length,24000);buf.getChannelData(0).set(f);
+  const src=ctx.createBufferSource();src.buffer=buf;src.connect(me.gain);src.start(me.next);me.next+=f.length/24000;
+  const db=pk>0?Math.round(20*Math.log10(pk)):-99;
+  $("rcLsnInfo").textContent=`listening${how==="poll"?" (slower path)":""}, ${Math.round((me.next-now)*1000)} ms behind, level ${db>-90?db+" dBFS":"silent"}`;
+}
+async function lsnPoll(me){
+  const t=muTable();let pos=0,fails=0;
+  $("rcLsnInfo").textContent="connecting (slower path)…";
+  while(lsn===me){
+    const t0=Date.now();
+    try{
+      const r=await fetch("/api/audio?pos="+pos,{cache:"no-store",signal:me.ac.signal});const b=new Uint8Array(await r.arrayBuffer());
+      fails=0;
+      if(b.length>=4){pos=(b[0]|b[1]<<8|b[2]<<16|b[3]<<24)>>>0;
+        if(b.length>4&&lsn===me){const n=b.length-4,f=new Float32Array(n*2);let prev=me.last,pk=0;
+          for(let i=0;i<n;i++){const v=t[b[4+i]],av=v<0?-v:v;if(av>pk)pk=av;f[2*i]=(prev+v)/2;f[2*i+1]=v;prev=v;}
+          me.last=prev;lsnSchedule(me,f,pk,"poll");}}
+    }catch(e){if(e.name==="AbortError")return;if(++fails>=10){$("rcLsnInfo").textContent="No audio from the board: "+e.message;return;}}
+    await new Promise(r=>setTimeout(r,Math.max(0,200-(Date.now()-t0))));
+  }
+}
 async function listenStart(){
   const AC=window.AudioContext||window.webkitAudioContext;
   if(!AC){$("rcLsnInfo").textContent="This browser cannot play audio.";return;}
   const ctx=new AC(), gain=ctx.createGain();gain.gain.value=+$("rcVol").value/100;gain.connect(ctx.destination);
   const me={ctx,gain,ac:new AbortController(),next:0,carry:null,q:[],qn:0,skip:0,last:0,bytes:0};lsn=me;
-  $("rcListen").classList.add("on");$("rcListen").innerHTML="&#9632; Stop";$("rcLsnInfo").textContent="connecting…";
+  $("rcListen").classList.add("on");$("rcListen").innerHTML="&#9632; Stop";$("rcLsnInfo").textContent="starting the browser's audio…";
+  let slow=false;
   try{
     await ctx.resume();                                              // some browsers start it paused
     if(ctx.state!=="running")throw new Error("the browser did not start its audio ("+ctx.state+")");
-    const r=await fetch(`http://${location.hostname}:8002/audio`,{signal:me.ac.signal,cache:"no-store"});
-    if(!r.ok||!r.body)throw new Error("HTTP "+r.status);
+    $("rcLsnInfo").textContent="connecting…";
+    const sac=new AbortController();me.ac.signal.addEventListener("abort",()=>sac.abort());
+    const wd=setTimeout(()=>{if(!me.bytes){slow=true;sac.abort();}},3000);   // nothing in 3 s: the slower path
+    let r;
+    try{r=await fetch(`http://${location.hostname}:8002/audio`,{signal:sac.signal,cache:"no-store"});}
+    catch(e){if(lsn===me&&e.name!=="AbortError")slow=true;throw e;}
+    if(!r.ok||!r.body){slow=true;throw new Error("HTTP "+r.status);}
+    if(lsn===me&&!me.bytes)$("rcLsnInfo").textContent="connected, waiting for audio…";
     const rd=r.body.getReader();
     for(;;){
       const {value,done}=await rd.read();if(done||lsn!==me)break;
-      let b=value;
+      let b=value;me.bytes+=b.length;clearTimeout(wd);
       if(me.carry){const t=new Uint8Array(me.carry.length+b.length);t.set(me.carry);t.set(b,me.carry.length);b=t;me.carry=null;}
       if(b.length&1){me.carry=b.slice(b.length-1);b=b.subarray(0,b.length-1);}
       const s=new Int16Array(b.slice().buffer);
@@ -1465,16 +1500,13 @@ async function listenStart(){
       for(const a of me.q)for(let i=0;i<a.length;i++){const v=a[i]/32768,av=v<0?-v:v;if(av>pk)pk=av;
         f[k++]=prev+(v-prev)/3;f[k++]=prev+2*(v-prev)/3;f[k++]=v;prev=v;}
       me.last=prev;me.q=[];me.qn=0;
-      const now=ctx.currentTime;
-      if(me.next>now+0.7){me.skip++;continue;}                         // too far behind: drop a piece
-      if(me.next<now+0.05)me.next=now+0.3;                              // start, or after a gap
-      const buf=ctx.createBuffer(1,f.length,24000);buf.getChannelData(0).set(f);
-      const src=ctx.createBufferSource();src.buffer=buf;src.connect(gain);src.start(me.next);me.next+=f.length/24000;
-      const db=pk>0?Math.round(20*Math.log10(pk)):-99;
-      $("rcLsnInfo").textContent=`listening, ${Math.round((me.next-now)*1000)} ms behind, level ${db>-90?db+" dBFS":"silent"}`;
+      lsnSchedule(me,f,pk,"stream");
     }
     if(lsn===me)$("rcLsnInfo").textContent="Audio stopped (the board closed the stream).";
-  }catch(e){if(lsn===me)$("rcLsnInfo").textContent=e.name==="AbortError"?"":"No audio from the board (port 8002): "+e.message;}
+  }catch(e){
+    if(lsn===me&&slow){await lsnPoll(me);}
+    else if(lsn===me)$("rcLsnInfo").textContent=e.name==="AbortError"?"":"No audio from the board (port 8002): "+e.message;
+  }
   if(lsn===me)listenStop(true);
 }
 function listenStop(keepMsg){const me=lsn;lsn=null;if(me){try{me.ac.abort();}catch(e){}try{me.ctx.close();}catch(e){}}
