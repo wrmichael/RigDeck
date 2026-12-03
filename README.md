@@ -101,6 +101,10 @@ ESP32-S3 wiring (USB-A socket breakout, then a normal A-to-B printer cable to th
 Power the board from its other USB port or a 5 V supply. A clip-on ferrite on the USB cable is
 cheap insurance against RF getting into the board.
 
+3D-printed case: [case/esp32-p4-wifi6-dev-kit](case/esp32-p4-wifi6-dev-kit) for Waveshare's
+ESP32-P4-WIFI6-DEV-KIT (four USB-A ports), base and lid with an engraved callsign, made by a script. Not yet
+test-fitted on a board, and RigDeck has no build for that board yet.
+
 ## IC-705
 
 The IC-705 connects with one micro-USB cable as well. It appears as a single USB device with
