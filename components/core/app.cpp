@@ -1027,7 +1027,8 @@ void App::tick() {
         int st = radio.clockState.load();
         if (want && st != radioClockState_) {
             radioClockState_ = st;
-            if (st < 0) logLine("radio clock: the radio does not answer DT (date and time); not asking again until it reconnects");
+            if (st == -1) logLine("radio clock: the radio does not answer DT (date and time); not asking again until it reconnects");
+            if (st == -2) logLine("radio clock: the radio does not give its time zone (menu 05-01-01 TIME ZONE), so its local time cannot be used");
         }
         int64_t utc, at;
         if (radio.radioClock(utc, at) && want && !txOn_) {
@@ -1059,6 +1060,12 @@ void App::tick() {
             logLine("grid: " + g + " from " + std::string(gpsSrc_) + (old.empty() ? "" : " (was " + old + ")"));
         }
     }
+    if (radio.proto == RP_YAESU) {                                 // FTX-1 position from its menu: log what it answers
+        std::string pr = radio.yaesuPosRaw();
+        std::string key = pr.substr(0, pr.find(','));               // "MY POSITION GPS" / "... MANUAL"
+        if (pr.find("not understood") != std::string::npos) key += " ?";
+        if (!pr.empty() && key != yaesuPosKey_) { yaesuPosKey_ = key; logLine("FTX-1 position: " + pr); }
+    } else yaesuPosKey_.clear();
     if (pttOffRepeat_ && mono >= pttOffRepeat_ && txState_ == ST_IDLE) { pttOffRepeat_ = 0; radio.ptt(false); }
     if (radio.proto == RP_NONE && radio.mode >= 0 && (radio.mode != cfg.dialMode || radio.dataMode != cfg.dialData)) {
         cfg.dialMode = radio.mode;                      // no CAT: the mode set on the radio screen is remembered too
@@ -1216,13 +1223,20 @@ App::GpsView App::gpsView() {
         }
         s.note = radio.gpsState.load() < 0 ? "this radio does not answer it" : "";
         if (radio.proto == RP_CIV) v.src.push_back(s);
+        else if (radio.proto == RP_YAESU) {                          // FTX-1: menu MY POSITION / LATITUDE / LONGITUDE
+            s.name = "Radio's position (FTX-1 menu)";
+            s.note = radio.yaesuPosRaw();
+            if (s.note.empty()) s.note = "not read yet (once a minute)";
+            v.src.push_back(s);
+        }
     }
     if (radio.proto == RP_YAESU) {
         GpsSrcView s;
         s.name = "Radio's clock (Yaesu DT)";
         s.seen = radioClockMono_ != 0;
         s.ageMs = s.seen ? now - radioClockMono_ : -1;
-        s.note = radio.clockState.load() < 0 ? "this radio does not answer DT" : "time only, every 10 minutes when needed";
+        int cs = radio.clockState.load();
+        s.note = cs == -1 ? "this radio does not answer DT" : cs == -2 ? "no time zone from the radio (menu 05-01-01)" : "time only, every 10 minutes when needed";
         v.src.push_back(s);
     }
     v.clockSrc = clk::source();

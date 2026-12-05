@@ -28,9 +28,11 @@ struct FakeText {
     char mode = '2';
     bool tx = false, bk = false;
     int head = 1, watts = 10, ag = 128, ks = 20, nl = 0, vfo = 0;
-    bool hasClock = false;                  // answers DT0 / DT1 / DT2 (FTX-1 clock)
+    bool hasClock = false;                  // answers DT0 / DT1 (local time) and EX050101 (time zone), as the FTX-1
     int64_t clockUtc0 = 0;                  // radio's UTC at simMs 0
     int tzMin = 0;
+    bool tzAns = true;
+    std::string myPos = "0", lat = "N394600", lon = "W0860900";   // EX050108 / 09 / 10 (the exact format is a guess)
     std::string line, km, keyed;
     std::vector<std::string> log;
     void say(const std::string& s) { std::string t = s + ";"; r->onRx((const uint8_t*)t.data(), t.size()); }
@@ -72,14 +74,17 @@ struct FakeText {
         else if (c == "KY01") keyed += km;
         else if (c == "KY00") keyed += "<STOP>";
         else if (c == "SV") vfo ^= 1;
-        else if (hasClock && (c == "DT0" || c == "DT1" || c == "DT2")) {
+        else if (hasClock && (c == "DT0" || c == "DT1")) {
             int64_t loc = clockUtc0 + simMs + (int64_t)tzMin * 60000;
             time_t t = (time_t)(loc / 1000); struct tm tm; gmtime_r(&t, &tm);
             if (c == "DT0") snprintf(b, sizeof b, "DT0%04d%02d%02d", tm.tm_year + 1900, tm.tm_mon + 1, tm.tm_mday);
-            else if (c == "DT1") snprintf(b, sizeof b, "DT1%02d%02d%02d", tm.tm_hour, tm.tm_min, tm.tm_sec);
-            else snprintf(b, sizeof b, "DT2%c%02d%02d", tzMin < 0 ? '-' : '+', abs(tzMin) / 60, abs(tzMin) % 60);
+            else snprintf(b, sizeof b, "DT1%02d%02d%02d", tm.tm_hour, tm.tm_min, tm.tm_sec);
             say(b);
         }
+        else if (hasClock && tzAns && c == "EX050101") { snprintf(b, sizeof b, "EX050101%+04d", tzMin / 6); say(b); }
+        else if (yid == "ID0800" && c == "EX050108") say("EX050108" + myPos);
+        else if (yid == "ID0800" && c == "EX050109") say("EX050109" + lat);
+        else if (yid == "ID0800" && c == "EX050110") say("EX050110" + lon);
         else say("?");
     }
     void kenwoodCmd(const std::string& c) {             // TS-2000 (no TQ, no MD6, TX; / RX;)
@@ -362,7 +367,7 @@ int main() {
     {   // ---------------- FTX-1 clock (DT, kept on GPS time by the radio): the second's edge sets our clock
         for (int tz : {0, -300, 330}) {
             for (int64_t base : {1796400000123LL, 1796428799400LL}) {               // midday; 0.6 s before 00:00 UTC
-                Radio r; FakeText f; f.r = &r; f.yid = "ID0840"; f.hasClock = true; f.tzMin = tz;
+                Radio r; FakeText f; f.r = &r; f.yid = "ID0800"; f.hasClock = true; f.tzMin = tz;
                 f.clockUtc0 = base - simMs;
                 r.write = [&f](const uint8_t* d, size_t n) { f.rx(d, n); return true; };
                 r.setProto(RP_YAESU); r.requestId(); run(r, 1500);
@@ -386,16 +391,34 @@ int main() {
         int64_t utc, at;
         CHECK(r.clockState == -1 && !r.radioClock(utc, at));
         f.log.clear(); run(r, 120000);
-        CHECK(!sent(f, "DT1") && !sent(f, "DT2"));                                 // stops asking
+        CHECK(!sent(f, "DT1") && !sent(f, "EX050101"));                            // stops asking
         // while transmitting: no clock polls
-        Radio q; FakeText g; g.r = &q; g.yid = "ID0840"; g.hasClock = true; g.clockUtc0 = 1796400000000LL;
+        Radio q; FakeText g; g.r = &q; g.yid = "ID0800"; g.hasClock = true; g.clockUtc0 = 1796400000000LL;
         q.write = [&g](const uint8_t* d, size_t n) { g.rx(d, n); return true; };
         q.setProto(RP_YAESU); q.requestId(); run(q, 1500);
         q.ptt(true); run(q, 300); g.log.clear();
         q.clockWanted = true; run(q, 3000);
-        CHECK(!sent(g, "DT1") && !sent(g, "DT2"));
+        CHECK(!sent(g, "DT1") && !sent(g, "EX050101"));
         q.ptt(false); run(q, 4000);
         CHECK(q.radioClock(utc, at));
+        // FTX-1 position from its menu (MY POSITION GPS): the radio's GPS position
+        double la, lo; int64_t pm;
+        run(q, 61000);
+        CHECK(q.gpsPos(la, lo, pm) && fabs(la - 39.7667) < 0.001 && fabs(lo + 86.15) < 0.001 && q.gpsState == 1);
+        CHECK(q.yaesuPosRaw().find("MY POSITION GPS") == 0);
+        // the hemisphere as a digit (format not known): shown raw, not used
+        Radio d; FakeText h; h.r = &d; h.yid = "ID0800"; h.lat = "0394600"; h.lon = "10860900";
+        d.write = [&h](const uint8_t* x, size_t n) { h.rx(x, n); return true; };
+        d.setProto(RP_YAESU); d.requestId(); run(d, 3000);
+        CHECK(!d.gpsPos(la, lo, pm) && d.yaesuPosRaw().find("not understood") != std::string::npos);
+        h.myPos = "1"; h.lat = "N394600"; h.lon = "W0860900"; run(d, 61000);        // MANUAL: not taken as GPS
+        CHECK(!d.gpsPos(la, lo, pm) && d.yaesuPosRaw().find("MY POSITION MANUAL") == 0);
+        // a radio without a time zone answer: no clock reading, marked after 3 tries
+        Radio z; FakeText k; k.r = &z; k.yid = "ID0800"; k.hasClock = true; k.tzAns = false; k.clockUtc0 = 1796400000000LL;
+        z.write = [&k](const uint8_t* x, size_t n) { k.rx(x, n); return true; };
+        z.setProto(RP_YAESU); z.requestId(); run(z, 1500);
+        z.clockWanted = true; run(z, 300000);
+        CHECK(!z.radioClock(utc, at) && z.clockState == -2);
     }
     {   // ---------------- Yaesu FTDX10: FTX-1 commands, PC in plain watts
         Radio r; FakeText f; f.r = &r; f.yid = "ID0761"; f.watts = 50;

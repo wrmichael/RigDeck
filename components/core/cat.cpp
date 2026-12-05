@@ -203,6 +203,11 @@ void Radio::textPoll() {                                                 // mtx_
         int64_t now = clk::monoMs();
         if (clkUntil_ || now >= clkNext_) { clockPoll(now); if (!q_.empty()) return; }
     } else if (clkUntil_) clkUntil_ = 0;                               // not wanted any more, or transmitting
+    if (proto == RP_YAESU && !pttWanted && (textId_ == 800 || pcHead_ > 0) && clk::monoMs() >= posNext_) {   // FTX-1: its position, once a minute
+        posNext_ = clk::monoMs() + 60000;
+        push("EX050108;"); push("EX050109;"); push("EX050110;");
+        return;
+    }
     if (proto == RP_YAESU) {
         static const char* rx[] = {"FA;", "SM0;", "MD0;", "SM0;", "TX;", "BI;", "PC;", "KS;"};
         static const char* tx[] = {"RM4;", "RM5;", "RM4;", "RM6;", "RM4;", "TX;"};
@@ -239,8 +244,8 @@ void Radio::clockPoll(int64_t now) {                                    // mtx_ 
     if (!clkUntil_) {                                                    // a new reading
         if (clockState == 0 && ++clkTries_ > 3) { clockState = -1; return; }   // the radio does not answer DT
         clkUntil_ = now + 2600;
-        clkSec_ = -1; clkDays_ = -1;
-        push("DT2;"); push("DT0;");
+        clkSec_ = -1; clkDays_ = -1; clkTzOk_ = false;
+        push("EX050101;"); push("DT0;");
         return;
     }
     if (now > clkUntil_) {                                               // the seconds did not change: try later
@@ -251,7 +256,7 @@ void Radio::clockPoll(int64_t now) {                                    // mtx_ 
     push("DT1;");
 }
 
-void Radio::clockAnswer(const std::string& a) {                         // "DT0YYYYMMDD", "DT1HHMMSS", "DT2+HHMM"
+void Radio::clockAnswer(const std::string& a) {                         // "DT0YYYYMMDD", "DT1HHMMSS" (local time)
     auto digits = [&](size_t from, size_t n) {
         if (a.size() < from + n) return -1;
         int v = 0;
@@ -264,9 +269,6 @@ void Radio::clockAnswer(const std::string& a) {                         // "DT0Y
     if (a[2] == '0' && a.size() == 11) {
         int y = digits(3, 4), m = digits(7, 2), d = digits(9, 2);
         if (y >= 2020 && m >= 1 && m <= 12 && d >= 1 && d <= 31) { clkDays_ = daysFromCivil(y, m, d); clockState = 1; }
-    } else if (a[2] == '2' && a.size() == 8 && (a[3] == '+' || a[3] == '-')) {
-        int h = digits(4, 2), mi = digits(6, 2);
-        if (h >= 0 && mi >= 0) { clkTzMin_ = (a[3] == '-' ? -1 : 1) * (h * 60 + mi); clockState = 1; }
     } else if (a[2] == '1' && a.size() == 9) {
         int h = digits(3, 2), mi = digits(5, 2), s = digits(7, 2);
         if (h < 0 || h > 23 || mi < 0 || mi > 59 || s < 0 || s > 59) return;
@@ -274,6 +276,12 @@ void Radio::clockAnswer(const std::string& a) {                         // "DT0Y
         int sec = h * 3600 + mi * 60 + s;
         if (!clkUntil_ || clkDays_ < 0) return;
         if (clkSec_ >= 0 && sec != clkSec_) {                            // this answer shows a new second
+            if (!clkTzOk_) {                                             // no time zone: the local time cannot be used
+                clkUntil_ = 0;
+                clkNext_ = now + 60000;
+                if (++clkTzFails_ >= 3) clockState = -2;
+                return;
+            }
             int64_t days = clkDays_ + (sec < clkSec_ ? 1 : 0);           // passed midnight since DT0
             clkUtc_ = (days * 86400 + sec) * 1000LL - (int64_t)clkTzMin_ * 60000;
             clkMono_ = now - 20;                                         // the radio read its clock about when asked
@@ -282,6 +290,49 @@ void Radio::clockAnswer(const std::string& a) {                         // "DT0Y
             clkNext_ = now + 600000;                                     // again in 10 minutes
         }
         clkSec_ = sec;
+    }
+}
+
+// FTX-1 menu answers: "EX050101-050" (TIME ZONE, tenths of an hour), "EX0501080" (MY POSITION 0 GPS / 1 MANUAL),
+// "EX050109..." / "EX050110..." (LATITUDE / LONGITUDE; the manual shows "x xx°xx' xx"" only).
+static bool parseDms(const std::string& raw, bool lon, double& out) {
+    std::string d;
+    int sign = 0;
+    for (char c : raw) {
+        if (c == 'N' || c == 'E' || c == '+') sign = 1;
+        else if (c == 'S' || c == 'W' || c == '-') sign = -1;
+        else if (isdigit((unsigned char)c)) d += c;
+    }
+    size_t want = lon ? 7 : 6;                                           // dddmmss / ddmmss
+    if (!sign || d.size() != want) return false;                         // hemisphere not clear (e.g. a digit code)
+    int deg = atoi(d.substr(0, d.size() - 4).c_str()), mi = atoi(d.substr(d.size() - 4, 2).c_str()), se = atoi(d.substr(d.size() - 2).c_str());
+    if (mi > 59 || se > 59 || deg > (lon ? 180 : 90)) return false;
+    out = sign * (deg + mi / 60.0 + se / 3600.0);
+    return true;
+}
+
+void Radio::exAnswer(const std::string& a) {
+    if (a.size() < 9) return;
+    std::string item = a.substr(2, 6), v = a.substr(8);
+    std::lock_guard<std::mutex> lk(mtx_);
+    if (item == "050101") {                                              // TIME ZONE
+        if (v.empty()) return;
+        int x = atoi(v.c_str());
+        if (x >= -120 && x <= 140) { clkTzMin_ = x * 6; clkTzOk_ = true; }
+        return;
+    }
+    if (item == "050108") { myPosMode_ = v.empty() ? -1 : v[0] - '0'; return; }
+    if (item == "050109") latRaw_ = v;
+    else if (item == "050110") {
+        lonRaw_ = v;
+        double la, lo;
+        bool ok = parseDms(latRaw_, false, la) && parseDms(lonRaw_, true, lo) && !(la == 0 && lo == 0);
+        posRaw_ = std::string("MY POSITION ") + (myPosMode_ == 0 ? "GPS" : myPosMode_ == 1 ? "MANUAL" : "?") + ", LATITUDE '" + latRaw_ +
+                  "', LONGITUDE '" + lonRaw_ + "'" + (ok ? "" : " (format not understood yet)");
+        if (ok && myPosMode_ == 0) {
+            gpsLat_ = la; gpsLon_ = lo; gpsMono_ = clk::monoMs();
+            gpsState = 1;
+        }
     }
 }
 
@@ -345,6 +396,7 @@ void Radio::textAnswer(const std::string& a) {
     else alive = (c == "ID" && a.size() == 5) || (c == "IF" && a.size() >= 30);
     if (alive) lastRxMono = clk::monoMs();
     if (c == "DT" && y) { clockAnswer(a); return; }
+    if (c == "EX" && y) { exAnswer(a); return; }
     if (c == "ID") {
         if (alive) textId_ = atoi(a.c_str() + 2);
         if (alive && proto == RP_KENWOOD && textId_ == 17 && !omAsked_) { omAsked_ = true; sendText("OM;"); }   // which Elecraft?

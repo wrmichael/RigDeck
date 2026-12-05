@@ -161,7 +161,8 @@ footer{margin-top:56px;color:var(--dim);font-size:14px}
 </ul>
 <h3>FTX-1</h3>
 <ul>
-  <li>Its clock can set RigDeck's clock (from 1.1.30): with the GPS antenna fitted and the radio's menu <b>GPS TIME SET: AUTO</b>, the radio keeps its own clock on GPS time. Settings, Clock, <b>Clock from radio's GPS: On</b>. RigDeck then reads the radio's date, time and time difference over CAT every 10 minutes and catches the moment its seconds change, which gives the time to within about a tenth of a second.</li>
+  <li>Its clock can set RigDeck's clock (from 1.1.30): with the GPS antenna fitted and the radio's menu <b>GPS TIME SET: AUTO</b>, the radio keeps its own clock on GPS time. Settings, Clock, <b>Clock from radio's GPS: On</b>. RigDeck then reads the radio's date and local time (CAT command DT) and its <b>TIME ZONE</b> (menu 05-01-01) every 10 minutes, and catches the moment the seconds change, which gives UTC to within about a tenth of a second. Set TIME ZONE to your local offset (for example -5.0 in Indiana in winter), or 0 if the radio shows UTC.</li>
+  <li>Its position (from 1.1.30): with <b>MY POSITION: GPS</b> (menu 05-01-08), RigDeck reads LATITUDE and LONGITUDE (05-01-09, 05-01-10) once a minute and uses them like any GPS position: APRS beacons and Grid from GPS. The console log shows "FTX-1 position: MY POSITION GPS, LATITUDE '…', LONGITUDE '…'". If it says "format not understood yet", please send that line: the CAT manual does not show how the values are written.</li>
   <li>Used only while there is no internet time and no GPS receiver of RigDeck's own sending; the console log shows "radio clock: clock set from the radio's clock". Not yet tried on an FTX-1.</li>
 </ul>
 <h3>QMX / QMX+</h3>

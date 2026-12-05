@@ -328,7 +328,8 @@ private:
     int64_t gpsPosMono_ = 0, radioGpsMono_ = 0;
     int64_t radioClockMono_ = 0;
     int64_t gridGpsMono_ = 0, gridSavedMono_ = 0;      // grid square from GPS: last check, last save
-    std::atomic<int64_t> gpsLiveUntil_{0};                       // last time the radio's clock (Yaesu DT) set ours
+    std::atomic<int64_t> gpsLiveUntil_{0};
+    std::string yaesuPosKey_;                       // last time the radio's clock (Yaesu DT) set ours
     int radioClockState_ = 0;
     const char* volatile gpsSrc_ = "GPS";          // where the last position came from (a string constant: set from the USB threads)
     enum { ST_IDLE, ST_TX };

@@ -131,11 +131,16 @@ public:
         return true;
     }
     std::atomic<int> gpsState{0};                      // 0 not known yet, 1 answers (fix or not), -1 no GPS command
-    // The radio's own clock (Yaesu CAT DT: FTX-1 with "GPS TIME SET AUTO" keeps it on GPS time). While clockWanted,
-    // every 10 minutes: DT2 (time difference) and DT0 (date), then DT1 every 50 ms until the seconds change; the
-    // answer that shows the new second marks its start. radioClock() hands each reading over once.
+    // The radio's own clock (Yaesu FTX-1 with "GPS TIME SET AUTO" keeps it on GPS time; its CAT manual: DT gives the
+    // LOCAL date and time, the menu item 05-01-01 TIME ZONE the offset). While clockWanted, every 10 minutes:
+    // EX050101 (time zone) and DT0 (date), then DT1 every 50 ms until the seconds change; the answer that shows the
+    // new second marks its start. radioClock() hands each reading over once.
     std::atomic<bool> clockWanted{false};
-    std::atomic<int> clockState{0};                    // 0 not known yet, 1 answers DT, -1 no answer to DT
+    std::atomic<int> clockState{0};                    // 0 not known yet, 1 answers DT, -1 no answer to DT, -2 no time zone
+    // FTX-1 position (menu 05-01-08 MY POSITION GPS / MANUAL, 05-01-09 LATITUDE, 05-01-10 LONGITUDE), read once a
+    // minute. Used as the radio's GPS position (gpsPos) when MY POSITION is GPS and the value format is understood;
+    // the raw answers are kept for the GPS status and the log, since the manual does not give the exact format.
+    std::string yaesuPosRaw() { std::lock_guard<std::mutex> lk(mtx_); return posRaw_; }
     bool radioClock(int64_t& utc, int64_t& mono) {
         std::lock_guard<std::mutex> lk(mtx_);
         if (!clkNew_) return false;
@@ -177,8 +182,12 @@ private:
     int64_t gpsAskMono_ = 0, gpsMono_ = 0;
     int gpsUnanswered_ = 0;
     int64_t clkNext_ = 0, clkUntil_ = 0, clkUtc_ = 0, clkMono_ = 0, clkDays_ = -1;
-    int clkSec_ = -1, clkTzMin_ = 0, clkTries_ = 0;
-    bool clkNew_ = false;
+    int clkSec_ = -1, clkTzMin_ = 0, clkTries_ = 0, clkTzFails_ = 0;
+    bool clkNew_ = false, clkTzOk_ = false;
+    int64_t posNext_ = 0;
+    int myPosMode_ = -1;                               // FTX-1 MY POSITION: 0 GPS, 1 MANUAL
+    std::string latRaw_, lonRaw_, posRaw_;
+    void exAnswer(const std::string& a);
     void clockPoll(int64_t now);                        // mtx_ is held
     void clockAnswer(const std::string& a);
     double gpsLat_ = 0, gpsLon_ = 0;

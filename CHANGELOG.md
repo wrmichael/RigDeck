@@ -25,9 +25,12 @@
 - Settings, Radio, **CAT cable RTS**: On keeps the CAT port's RTS line on, for a radio with a hardware handshake.
   The Kenwood TS-2000 answers on its serial port only while RTS is on. Not used when PTT is on RTS.
 - 57600 baud added to the CAT rates RigDeck tries (and to "CAT rate tried first").
+- **FTX-1 position** from its menu (05-01-08 MY POSITION: GPS, 05-01-09 LATITUDE, 05-01-10 LONGITUDE), read
+  once a minute and used as the radio's GPS position (APRS, Grid from GPS, GPS status); the raw answers go to the
+  console log, since the CAT manual does not give the value format. Not yet tried on an FTX-1.
 - **Clock from the FTX-1's clock** (Settings, Clock, "Clock from radio's GPS: On"): an FTX-1 with its GPS and
-  GPS TIME SET: AUTO keeps its clock on GPS time; RigDeck reads it with the DT command (date, time, time
-  difference) every 10 minutes while there is no internet time and no GPS of its own, polling the time every
+  GPS TIME SET: AUTO keeps its clock on GPS time; RigDeck reads it with the DT command (date and local time, per
+  the FTX-1 CAT manual) and menu 05-01-01 TIME ZONE every 10 minutes while there is no internet time and no GPS of its own, polling the time every
   50 ms until the seconds change, and sets its clock from that edge (source "radio-clock"). The browser's clock
   does not override it. A Yaesu that does not answer DT is not asked again until it reconnects. Not yet tried on
   an FTX-1.
