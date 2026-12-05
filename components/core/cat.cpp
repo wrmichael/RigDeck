@@ -251,6 +251,12 @@ void Radio::clockPoll(int64_t now) {                                    // mtx_ 
     if (now > clkUntil_) {                                               // the seconds did not change: try later
         clkUntil_ = 0;
         clkNext_ = now + 60000;
+        char b[160];
+        if (clkSec_ >= 0)
+            snprintf(b, sizeof b, "the radio's clock did not tick in 2.6 s (DT1 stayed %02d:%02d:%02d, %d time(s) so far); not used", clkSec_ / 3600,
+                     clkSec_ / 60 % 60, clkSec_ % 60, ++clkStuck_);
+        else snprintf(b, sizeof b, "no answer to DT1 in 2.6 s (%d time(s) so far)", ++clkStuck_);
+        clkNote_ = b;
         return;
     }
     push("DT1;");
@@ -286,6 +292,7 @@ void Radio::clockAnswer(const std::string& a) {                         // "DT0Y
             clkUtc_ = (days * 86400 + sec) * 1000LL - (int64_t)clkTzMin_ * 60000;
             clkMono_ = now - 20;                                         // the radio read its clock about when asked
             clkNew_ = true;
+            clkNote_.clear();
             clkUntil_ = 0;
             clkNext_ = now + 600000;                                     // again in 10 minutes
         }
@@ -315,6 +322,8 @@ void Radio::exAnswer(const std::string& a) {
     if (a.size() < 9) return;
     std::string item = a.substr(2, 6), v = a.substr(8);
     std::lock_guard<std::mutex> lk(mtx_);
+    size_t at = exRefused_.find("EX" + item);                            // answered now: no longer refused
+    if (at != std::string::npos) { exRefused_.erase(at, 8); while (!exRefused_.empty() && exRefused_[0] == ' ') exRefused_.erase(0, 1); }
     if (item == "050101") {                                              // TIME ZONE
         if (v.empty()) return;
         int x = atoi(v.c_str());
@@ -385,7 +394,15 @@ static void fromQmxMode(char c, std::atomic<int>& mode, std::atomic<int>& data) 
 }
 
 void Radio::textAnswer(const std::string& a) {
-    if (a == "?") { ng++; return; }
+    if (a == "?") {
+        ng++;
+        std::lock_guard<std::mutex> lk(mtx_);
+        if (proto == RP_YAESU && lastOut_.size() >= 8 && !lastOut_.compare(0, 2, "EX")) {   // a menu read the radio refuses
+            std::string item = lastOut_.substr(0, 8);
+            if (exRefused_.find(item) == std::string::npos) exRefused_ += (exRefused_.empty() ? "" : " ") + item;
+        }
+        return;
+    }
     if (a.size() < 3 || !isupper((unsigned char)a[0]) || !isupper((unsigned char)a[1])) return;   // not an answer (or an echo of a read)
     std::string c = a.substr(0, 2);
     const bool y = proto == RP_YAESU;

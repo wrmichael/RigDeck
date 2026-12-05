@@ -32,6 +32,7 @@ struct FakeText {
     int64_t clockUtc0 = 0;                  // radio's UTC at simMs 0
     int tzMin = 0;
     bool tzAns = true;
+    bool clockStopped = false, menuRefused = false;   // as Wayne's FTX-1 on 2026-12-05: DT1 stuck, "?" to EX0501xx
     std::string myPos = "0", lat = "N394600", lon = "W0860900";   // EX050108 / 09 / 10 (the exact format is a guess)
     std::string line, km, keyed;
     std::vector<std::string> log;
@@ -75,12 +76,13 @@ struct FakeText {
         else if (c == "KY00") keyed += "<STOP>";
         else if (c == "SV") vfo ^= 1;
         else if (hasClock && (c == "DT0" || c == "DT1")) {
-            int64_t loc = clockUtc0 + simMs + (int64_t)tzMin * 60000;
+            int64_t loc = clockUtc0 + (clockStopped ? 0 : simMs) + (int64_t)tzMin * 60000;
             time_t t = (time_t)(loc / 1000); struct tm tm; gmtime_r(&t, &tm);
             if (c == "DT0") snprintf(b, sizeof b, "DT0%04d%02d%02d", tm.tm_year + 1900, tm.tm_mon + 1, tm.tm_mday);
             else snprintf(b, sizeof b, "DT1%02d%02d%02d", tm.tm_hour, tm.tm_min, tm.tm_sec);
             say(b);
         }
+        else if (menuRefused && c.compare(0, 6, "EX0501") == 0) say("?");
         else if (hasClock && tzAns && c == "EX050101") { snprintf(b, sizeof b, "EX050101%+04d", tzMin / 6); say(b); }
         else if (yid == "ID0800" && c == "EX050108") say("EX050108" + myPos);
         else if (yid == "ID0800" && c == "EX050109") say("EX050109" + lat);
@@ -419,6 +421,19 @@ int main() {
         z.setProto(RP_YAESU); z.requestId(); run(z, 1500);
         z.clockWanted = true; run(z, 300000);
         CHECK(!z.radioClock(utc, at) && z.clockState == -2);
+        // a stopped clock (DT1 the same for 2.6 s) and "?" to the menu reads: nothing used, both said why
+        Radio w; FakeText m; m.r = &w; m.yid = "ID0800"; m.hasClock = true; m.clockStopped = true; m.menuRefused = true;
+        m.clockUtc0 = 1796442720000LL;                                             // 03:52:00 UTC
+        w.write = [&m](const uint8_t* x, size_t n) { m.rx(x, n); return true; };
+        w.setProto(RP_YAESU); w.requestId(); run(w, 1500);
+        w.clockWanted = true; run(w, 5000);
+        CHECK(!w.radioClock(utc, at) && w.yaesuClockNote().find("did not tick") != std::string::npos &&
+              w.yaesuClockNote().find("03:52:00") != std::string::npos);
+        std::string ref = w.yaesuMenuRefused();
+        CHECK(ref.size() == 35 && ref.find("EX050101") != std::string::npos && ref.find("EX050108") != std::string::npos &&
+              ref.find("EX050110") != std::string::npos && !w.gpsPos(la, lo, pm) && w.clockState >= 0);
+        m.menuRefused = false; run(w, 61000);                                       // answered later: no longer listed
+        CHECK(w.yaesuMenuRefused().find("EX05010") == std::string::npos && w.yaesuPosRaw().find("MY POSITION GPS") == 0);
     }
     {   // ---------------- Yaesu FTDX10: FTX-1 commands, PC in plain watts
         Radio r; FakeText f; f.r = &r; f.yid = "ID0761"; f.watts = 50;

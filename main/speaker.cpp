@@ -129,7 +129,9 @@ static void spkTask(void*) {
         s_r.store(r, std::memory_order_relaxed);
         if (tone(buf)) sound = true;
         int64_t now = esp_timer_get_time() / 1000;
-        if (sound || radio) s_lastSound = now;
+        // the switch on keeps the codec open through a transmission (silence then): closing and opening it at every
+        // FT8 transmission clicked and logged an I2S error each time
+        if (sound || s_radioOn) s_lastSound = now;
         bool want = now - s_lastSound < 3000;
         if (want && !s_open) {
             esp_codec_dev_sample_info_t fs = {};

@@ -1,5 +1,13 @@
 # Changes
 
+## 1.1.31-beta
+- FTX-1 clock and position: the log now says why a reading was not used. "radio clock: the radio's clock did not
+  tick in 2.6 s (DT1 stayed hh:mm:ss ...)" (first 5 times), and "FTX-1 menu: the radio answers ? to EX..." when
+  it refuses a menu read (TIME ZONE, MY POSITION, LATITUDE, LONGITUDE). Both also on the GPS status screen. The
+  "clock set" line names the radio's TIME ZONE.
+- Speaker: with Spkr on, the codec stays open through a transmission (silence), instead of closing and opening at
+  every FT8 transmission (a click and an I2S error line in the log each time).
+
 ## 1.1.30-beta
 - **GPS and clock status**: touch screen, tap the clock (or the Clock light); web page, Settings, GPS / Clock. Each
   source (GPS module, USB GPS, the radio's GPS port, the radio's CI-V position, the FTX-1's clock) with its fix,

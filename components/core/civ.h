@@ -141,6 +141,11 @@ public:
     // minute. Used as the radio's GPS position (gpsPos) when MY POSITION is GPS and the value format is understood;
     // the raw answers are kept for the GPS status and the log, since the manual does not give the exact format.
     std::string yaesuPosRaw() { std::lock_guard<std::mutex> lk(mtx_); return posRaw_; }
+    // For the log: why a clock reading was not used ("the seconds did not change ...", with the DT1 answer), and the
+    // FTX-1 menu items the radio refused to read (answered "?"), e.g. "EX050108 EX050109".
+    std::string yaesuClockNote() { std::lock_guard<std::mutex> lk(mtx_); return clkNote_; }
+    std::string yaesuMenuRefused() { std::lock_guard<std::mutex> lk(mtx_); return exRefused_; }
+    int yaesuTzMin() { std::lock_guard<std::mutex> lk(mtx_); return clkTzOk_ ? clkTzMin_ : 9999; }
     bool radioClock(int64_t& utc, int64_t& mono) {
         std::lock_guard<std::mutex> lk(mtx_);
         if (!clkNew_) return false;
@@ -187,6 +192,8 @@ private:
     int64_t posNext_ = 0;
     int myPosMode_ = -1;                               // FTX-1 MY POSITION: 0 GPS, 1 MANUAL
     std::string latRaw_, lonRaw_, posRaw_;
+    std::string clkNote_, exRefused_, lastOut_;        // lastOut_: the last text command sent (what a "?" answers)
+    int clkStuck_ = 0;
     void exAnswer(const std::string& a);
     void clockPoll(int64_t now);                        // mtx_ is held
     void clockAnswer(const std::string& a);
