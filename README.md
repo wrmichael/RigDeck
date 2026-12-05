@@ -103,9 +103,10 @@ cheap insurance against RF getting into the board.
 
 3D-printed cases:
 
-- [Deep back shell for Waveshare ESP32-P4-WIFI6-Touch](https://www.printables.com/model/1941809-deep-back-shell-for-waveshare-esp32-p4-wifi6-touch)
-  on Printables: a back shell for Waveshare's ESP32-P4-WIFI6-Touch display boards, by its own designer (not part of
-  RigDeck; see the page for the exact board, licence and print notes).
+- [Deep Back Shell for Waveshare ESP32-P4-WIFI6-Touch-LCD-7B (RigDeck)](https://www.printables.com/model/1941809-deep-back-shell-for-waveshare-esp32-p4-wifi6-touch)
+  by Bruce (@Bruce_440385) on Printables, CC BY 4.0: a 40 mm deep back shell for the 7B with room for an internal
+  LP103665 3000 mAh battery and the speaker that comes with the board. microSD and USB-A/USB-C access, prints with
+  no supports, four 8-12 mm button-head screws; parametric OpenSCAD source included.
 - [case/esp32-p4-wifi6-dev-kit](case/esp32-p4-wifi6-dev-kit) for Waveshare's ESP32-P4-WIFI6-DEV-KIT (four USB-A
   ports), base and lid with an engraved callsign, made by a script. Not yet test-fitted on a board, and RigDeck has
   no build for that board yet.
