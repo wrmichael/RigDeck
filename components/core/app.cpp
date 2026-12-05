@@ -1042,6 +1042,23 @@ void App::tick() {
             }
         }
     }
+    // Grid square from GPS (Settings, Station): checked once a minute from a fix of the last minute (the radio's
+    // GPS, a USB GPS or a module on the header), changed only between contacts. The settings file is written when
+    // the 4-character square changes, else at most every 10 minutes (a mobile station crosses 6-character squares
+    // often). FT8 sends the first 4 characters; the log gets all 6.
+    if (cfg.gridGps && gpsPosMono_ && mono - gpsPosMono_ < 60000 && mono - gridGpsMono_ >= 60000 &&
+        seq.dxCall.empty() && txState_ != ST_TX) {
+        gridGpsMono_ = mono;
+        std::string g = aprs::gridOf(gpsLat_, gpsLon_), old = cfg.grid;
+        for (auto& ch : old) ch = (char)toupper((unsigned char)ch);
+        if (!g.empty() && g != old) {
+            bool square = old.substr(0, 4) != g.substr(0, 4);
+            cfg.grid = g;
+            syncSeq();
+            if (square || mono - gridSavedMono_ >= 600000) { cfg.save(dir_ + "/settings.txt"); gridSavedMono_ = mono; }
+            logLine("grid: " + g + " from " + std::string(gpsSrc_) + (old.empty() ? "" : " (was " + old + ")"));
+        }
+    }
     if (pttOffRepeat_ && mono >= pttOffRepeat_ && txState_ == ST_IDLE) { pttOffRepeat_ = 0; radio.ptt(false); }
     if (radio.proto == RP_NONE && radio.mode >= 0 && (radio.mode != cfg.dialMode || radio.dataMode != cfg.dialData)) {
         cfg.dialMode = radio.mode;                      // no CAT: the mode set on the radio screen is remembered too

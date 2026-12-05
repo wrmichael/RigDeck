@@ -387,6 +387,21 @@ int bearingDeg(double la1, double lo1, double la2, double lo2) {
     return (b + 360) % 360;
 }
 
+std::string gridOf(double lat, double lon) {
+    if (!(lat > -90 && lat < 90 && lon >= -180 && lon < 180)) return "";
+    double x = lon + 180, y = lat + 90;
+    std::string g(6, ' ');
+    int a = (int)(x / 20), b = (int)(y / 10);
+    g[0] = (char)('A' + a); g[1] = (char)('A' + b);
+    x -= a * 20; y -= b * 10;
+    int c = (int)(x / 2), d = (int)y;
+    g[2] = (char)('0' + c); g[3] = (char)('0' + d);
+    x -= c * 2; y -= d;
+    int e = (int)(x * 12), f = (int)(y * 24);
+    g[4] = (char)('A' + (e > 23 ? 23 : e)); g[5] = (char)('A' + (f > 23 ? 23 : f));
+    return g;
+}
+
 bool gridCentre(const std::string& g0, double& lat, double& lon) {
     std::string g = g0;
     for (auto& c : g) c = (char)toupper((unsigned char)c);

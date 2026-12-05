@@ -81,6 +81,7 @@ bool Settings::set(const std::string& k, const std::string& v) {
     if (k == "radioType") return toInt(v, 0, 8, radioType);
     if (k == "pttMethod") return toInt(v, 0, 3, pttMethod);
     if (k == "catRts") return toInt(v, 0, 1, catRts);
+    if (k == "gridGps") return toInt(v, 0, 1, gridGps);
     if (k == "spkRadio") return toInt(v, 0, 1, spkRadio);
     if (k == "spkVol") return toInt(v, 0, 100, spkVol);
     if (k == "ctWpm") return toInt(v, 5, 50, ctWpm);
@@ -216,7 +217,7 @@ std::string Settings::serialize(bool secrets) const {
     auto I = [&](const char* k, int v) { snprintf(b, sizeof b, "%d", v); S(k, b); };
     S("rigName", rigName); S("call", call); S("grid", grid); S("op", op); S("mySig", mySig); S("mySigInfo", mySigInfo); S("cqTag", cqTag); S("apSsid", apSsid); S("staSsid", staSsid); S("logHost", logHost);
     if (secrets) { S("apPass", apPass); S("staPass", staPass); }
-    I("radioType", radioType); I("pttMethod", pttMethod); I("catRts", catRts); I("spkRadio", spkRadio); I("spkVol", spkVol);
+    I("gridGps", gridGps); I("radioType", radioType); I("pttMethod", pttMethod); I("catRts", catRts); I("spkRadio", spkRadio); I("spkVol", spkVol);
     I("ctWpm", ctWpm); I("ctEff", ctEff); I("ctTone", ctTone); I("ctVol", ctVol); I("ctOrder", ctOrder); I("ctN", ctN); I("ctAuto", ctAuto); I("ctKey", ctKey);
     I("ctGroups", ctGroups); I("ctGlen", ctGlen); I("ctList", ctList); I("ctOnce", ctOnce); I("ctQstyle", ctQstyle); S("ctStats", ctStats); I("dialMode", dialMode); I("dialData", dialData); s += "dialHz=" + std::to_string(dialHz) + "\n"; I("catBaud", catBaud); I("keyWpm", keyWpm);
     for (int i = 0; i < 6; i++) { snprintf(b, sizeof b, "macro%d", i + 1); S(b, macro[i]); }

@@ -95,5 +95,7 @@ double distanceKm(double lat1, double lon1, double lat2, double lon2);
 int bearingDeg(double lat1, double lon1, double lat2, double lon2);
 // Centre of a 4- or 6-character grid square.
 bool gridCentre(const std::string& grid, double& lat, double& lon);
+// The 6-character grid square (e.g. "EM69WS") of a position; "" if out of range.
+std::string gridOf(double lat, double lon);
 
 }  // namespace aprs

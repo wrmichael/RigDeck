@@ -1147,6 +1147,7 @@ const SField kSet[] = {
     {"rigName", "RigDeck name", 0, SK_TEXT, 24, nullptr, nullptr, "optional, e.g. Shack or Mobile"},
     {"call", "Callsign", 0, SK_UPPER, 11, nullptr, nullptr, ""},
     {"grid", "Grid locator", 0, SK_UPPER, 6, nullptr, nullptr, ""},
+    {"gridGps", "Grid from GPS", 0, SK_DROP, 0, "Off\nOn (FT8 sends 4 characters)", "0|1", nullptr},
     {"op", "Operator (ADIF OPERATOR)", 0, SK_UPPER, 11, nullptr, nullptr, "optional"},
     {"mySigInfo", "Reference (MY_SIG_INFO)", 0, SK_UPPER, 40, nullptr, nullptr, "e.g. US-1234, empty = none"},
     {"mySig", "Programme (MY_SIG)", 0, SK_UPPER, 12, nullptr, nullptr, "optional, e.g. WWFF"},

@@ -106,6 +106,11 @@ int main() {
     // --- geometry ---
     double la, lo;
     CHECK(gridCentre("EM69", la, lo) && fabs(la - 39.5) < 0.01 && fabs(lo + 87) < 0.01);
+    CHECK(gridOf(39.7667, -86.15) == "EM69WS" && gridOf(51.4769, -0.0005) == "IO91XL" && gridOf(-33.86, 151.21) == "QF56OD");
+    CHECK(gridOf(0, 0) == "JJ00AA" && gridOf(89.99, 179.99) == "RR99XX" && gridOf(95, 0).empty() && gridOf(0, 180).empty());
+    for (const char* g : {"EM69WS", "IO91XL", "FN31PR", "RR99XX", "AA00AA"}) {   // a grid's centre lies in that grid
+        CHECK(gridCentre(g, la, lo) && gridOf(la, lo) == g);
+    }
     CHECK(fabs(distanceKm(39.77, -86.16, 41.88, -87.63) - 266) < 5 && abs(bearingDeg(39.77, -86.16, 41.88, -87.63) - 333) < 3);
 
     // --- modem loopback ---

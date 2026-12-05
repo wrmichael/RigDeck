@@ -391,6 +391,9 @@ footer{margin-top:56px;color:var(--dim);font-size:14px}
   <li>Plug it into the board's <b>USB-A socket</b>; with the radio there too, use a small USB hub. RigDeck is a USB host on the USB-A socket only; the USB-C port is the PC port.</li>
   <li>Give it a sky view. Once it has a fix the Clock light shows "gps-usb" and APRS uses its position. If decodes show a steady DT offset, adjust "GPS sentence delay".</li>
 </ul>
+<h3>Position: APRS and the grid square</h3>
+<p>A position comes from a GPS module on the board, a USB GPS receiver or the radio's GPS (IC-705: its built-in GPS; the FTX-1 gives RigDeck its time but not its position). <b>APRS</b> beacons use the latest fix of the last 10 minutes, unless a fixed latitude and longitude are set in Settings, APRS; without either, the grid square's centre.</p>
+<p><b>Grid from GPS</b> (Settings, Station; off at first, from 1.1.30): RigDeck sets your grid square from the fix, 6 characters (FT8 messages carry the first 4, the log gets all 6). It checks once a minute and changes the grid only between contacts, never in the middle of one. The console log shows "grid: EM69WS from USB GPS (was EM69TS)". Leave it off at a fixed station whose grid is typed in.</p>
 
 <h2 id="wifi">Wi-Fi</h2>
 <ul>

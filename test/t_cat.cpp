@@ -795,6 +795,19 @@ int main() {
         app.gpsRx((const uint8_t*)late.data(), late.size());
         CHECK(!strcmp(clk::source(), "gps-usb"));
         CHECK(llabs(clk::utcMs() - (want + 80)) <= 1);
+        // grid square from the GPS: off by default; on, set from the fix and kept in the settings file
+        app.command("set", {{"grid", "EM69"}});
+        for (int i = 0; i < 10; i++) { simMs += 10; app.tick(); }
+        CHECK(app.cfg.grid == "EM69");
+        app.command("set", {{"gridGps", "1"}});
+        app.usbGpsRx((const uint8_t*)rmc.data(), rmc.size());
+        for (int i = 0; i < 10; i++) { simMs += 10; app.tick(); }
+        CHECK(app.cfg.grid == "EM69WS" && app.seq.myGrid == "EM69WS");
+        {
+            App again;
+            again.begin(dir);
+            CHECK(again.cfg.grid == "EM69WS" && again.cfg.gridGps == 1);
+        }
     }
     {   // ---------------- GPS module: PPS pins the second, NMEA names it
         const char* dir = "test/out/gps";

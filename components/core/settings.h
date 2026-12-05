@@ -10,6 +10,7 @@ struct Settings {
     std::string rigName;                 // this unit's name ("Shack", "Mobile"): shown on the web page, used in download names
     std::string call;                    // must be set before the firmware will transmit
     std::string grid;                    // 4 or 6 character locator
+    int gridGps = 0;                     // 1 = set the grid from a GPS position (6 characters; FT8 sends the first 4)
     std::string op;                      // ADIF OPERATOR: who is at the key, if different from the station callsign
     std::string mySig;                   // ADIF MY_SIG: the programme the reference below belongs to (optional, e.g. WWFF)
     std::string cqTag;                   // directed CQ: "" plain, or DX / POTA / SOTA / NA ... (1-4 letters) or 3 digits

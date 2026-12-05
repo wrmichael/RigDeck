@@ -1,6 +1,9 @@
 # Changes
 
 ## 1.1.30-beta
+- **Grid from GPS** (Settings, Station, off by default): the grid square is set from a GPS fix (module, USB GPS or
+  the radio's GPS), 6 characters; FT8 sends the first 4. Checked once a minute, changed only between contacts;
+  the settings file is written when the 4-character square changes (else at most every 10 minutes).
 - **The board's speaker** (7-inch board: ES8311 codec, speaker connector): the radio's receive audio when
   switched on (**Spkr on / off** on the main, SSB / CW and trainer screens; Settings, Radio: switch and volume on
   the touch screen, Settings, Device on the web page), muted while transmitting. Nothing playing for 3 s: the
