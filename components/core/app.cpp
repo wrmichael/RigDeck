@@ -1020,6 +1020,28 @@ void App::tick() {
             gpsLat_ = la; gpsLon_ = lo; gpsPosMono_ = m; gpsSrc_ = "the radio's GPS";
         }
     }
+    {   // the radio's own clock (Yaesu FTX-1 with GPS TIME SET AUTO), with "Clock from the radio's GPS" on, while
+        // nothing better has the time: no internet time and no GPS sentences in the last minute
+        bool want = cfg.gpsClock && radio.proto == RP_YAESU && !ntpSynced && mono - gpsLastMono.load() > 60000;
+        radio.clockWanted = want;
+        int st = radio.clockState.load();
+        if (want && st != radioClockState_) {
+            radioClockState_ = st;
+            if (st < 0) logLine("radio clock: the radio does not answer DT (date and time); not asking again until it reconnects");
+        }
+        int64_t utc, at;
+        if (radio.radioClock(utc, at) && want && !txOn_) {
+            int64_t utcNow = utc + (clk::monoMs() - at);
+            int64_t diff = utcNow - clk::utcMs();
+            bool first = !radioClockMono_;
+            radioClockMono_ = mono;
+            if (!clk::valid() || llabs(diff) > 100 || strcmp(clk::source(), "radio-clock") != 0) {
+                clk::setUtcMs(utcNow, "radio-clock");
+                logLine("radio clock: clock set from the radio's clock (" + std::string(diff >= 0 ? "+" : "") + std::to_string((long long)diff) + " ms)" +
+                        (first ? "; the radio keeps it on GPS time with GPS TIME SET AUTO" : ""));
+            }
+        }
+    }
     if (pttOffRepeat_ && mono >= pttOffRepeat_ && txState_ == ST_IDLE) { pttOffRepeat_ = 0; radio.ptt(false); }
     if (radio.proto == RP_NONE && radio.mode >= 0 && (radio.mode != cfg.dialMode || radio.dataMode != cfg.dialData)) {
         cfg.dialMode = radio.mode;                      // no CAT: the mode set on the radio screen is remembered too
@@ -1817,6 +1839,7 @@ std::string App::command(const std::string& c, const std::map<std::string, std::
         if (ms < 1600000000000LL) return err("bad time");
         // NTP and GPS win over the browser's clock; never step mid-transmission.
         if (ntpSynced || txState_ == ST_TX || clk::monoMs() - gpsLastMono.load() < 60000) return ok();
+        if (radioClockMono_ && clk::monoMs() - radioClockMono_ < 15 * 60000) return ok();   // the radio's clock is set from GPS
         if (!clk::valid() || llabs(ms - clk::utcMs()) > 150) clk::setUtcMs(ms, "browser");
         return ok();
     }

@@ -159,6 +159,11 @@ footer{margin-top:56px;color:var(--dim);font-size:14px}
   <li><b>Stop the 705 charging from RigDeck's USB port</b>, or the board's 5 V sags and the screen dims: SET &gt; Function &gt; <b>Charging (Power ON): OFF</b> and <b>USB Power Input: OFF</b>. Run the radio from its battery or a DC supply.</li>
   <li>Its GPS can set RigDeck's clock: SET &gt; Connectors &gt; USB (B) Function &gt; <b>GPS Out: DATA → USB (B)</b>, then Settings, Clock, <b>Clock from radio's GPS: On</b>.</li>
 </ul>
+<h3>FTX-1</h3>
+<ul>
+  <li>Its clock can set RigDeck's clock (from 1.1.30): with the GPS antenna fitted and the radio's menu <b>GPS TIME SET: AUTO</b>, the radio keeps its own clock on GPS time. Settings, Clock, <b>Clock from radio's GPS: On</b>. RigDeck then reads the radio's date, time and time difference over CAT every 10 minutes and catches the moment its seconds change, which gives the time to within about a tenth of a second.</li>
+  <li>Used only while there is no internet time and no GPS receiver of RigDeck's own sending; the console log shows "radio clock: clock set from the radio's clock". Not yet tried on an FTX-1.</li>
+</ul>
 <h3>QMX / QMX+</h3>
 <ul>
   <li>One USB cable carries CAT and 24-bit audio. RigDeck uses the QMX's <b>DIGI</b> mode and keys it over CAT.</li>

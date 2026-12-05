@@ -28,6 +28,9 @@ struct FakeText {
     char mode = '2';
     bool tx = false, bk = false;
     int head = 1, watts = 10, ag = 128, ks = 20, nl = 0, vfo = 0;
+    bool hasClock = false;                  // answers DT0 / DT1 / DT2 (FTX-1 clock)
+    int64_t clockUtc0 = 0;                  // radio's UTC at simMs 0
+    int tzMin = 0;
     std::string line, km, keyed;
     std::vector<std::string> log;
     void say(const std::string& s) { std::string t = s + ";"; r->onRx((const uint8_t*)t.data(), t.size()); }
@@ -69,6 +72,14 @@ struct FakeText {
         else if (c == "KY01") keyed += km;
         else if (c == "KY00") keyed += "<STOP>";
         else if (c == "SV") vfo ^= 1;
+        else if (hasClock && (c == "DT0" || c == "DT1" || c == "DT2")) {
+            int64_t loc = clockUtc0 + simMs + (int64_t)tzMin * 60000;
+            time_t t = (time_t)(loc / 1000); struct tm tm; gmtime_r(&t, &tm);
+            if (c == "DT0") snprintf(b, sizeof b, "DT0%04d%02d%02d", tm.tm_year + 1900, tm.tm_mon + 1, tm.tm_mday);
+            else if (c == "DT1") snprintf(b, sizeof b, "DT1%02d%02d%02d", tm.tm_hour, tm.tm_min, tm.tm_sec);
+            else snprintf(b, sizeof b, "DT2%c%02d%02d", tzMin < 0 ? '-' : '+', abs(tzMin) / 60, abs(tzMin) % 60);
+            say(b);
+        }
         else say("?");
     }
     void kenwoodCmd(const std::string& c) {             // TS-2000 (no TQ, no MD6, TX; / RX;)
@@ -347,6 +358,44 @@ int main() {
         run(k, 3000);
         k.setUsbData(); run(k, 1500);
         CHECK(!strcmp(k.modelName(), "Elecraft K2") && g.mode == '2' && k.mode == 1);
+    }
+    {   // ---------------- FTX-1 clock (DT, kept on GPS time by the radio): the second's edge sets our clock
+        for (int tz : {0, -300, 330}) {
+            for (int64_t base : {1796400000123LL, 1796428799400LL}) {               // midday; 0.6 s before 00:00 UTC
+                Radio r; FakeText f; f.r = &r; f.yid = "ID0840"; f.hasClock = true; f.tzMin = tz;
+                f.clockUtc0 = base - simMs;
+                r.write = [&f](const uint8_t* d, size_t n) { f.rx(d, n); return true; };
+                r.setProto(RP_YAESU); r.requestId(); run(r, 1500);
+                CHECK(r.connected());
+                int64_t utc, at;
+                CHECK(!r.radioClock(utc, at));                                     // not wanted: not asked
+                r.clockWanted = true; run(r, 3000);
+                bool got = r.radioClock(utc, at);
+                CHECK(got && r.clockState == 1);
+                int64_t truth = f.clockUtc0 + at;                                  // the radio's UTC at that moment
+                CHECK(got && llabs(utc - truth) < 80);
+                if (got && llabs(utc - truth) >= 80) printf("    tz %d base %lld: off by %lld ms\n", tz, (long long)base, (long long)(utc - truth));
+                CHECK(!r.radioClock(utc, at));                                     // handed over once
+                run(r, 5000); CHECK(!r.radioClock(utc, at));                       // next reading in 10 minutes
+            }
+        }
+        Radio r; FakeText f; f.r = &r; f.yid = "ID0840";                           // a Yaesu without DT
+        r.write = [&f](const uint8_t* d, size_t n) { f.rx(d, n); return true; };
+        r.setProto(RP_YAESU); r.requestId(); run(r, 1500);
+        r.clockWanted = true; run(r, 240000);
+        int64_t utc, at;
+        CHECK(r.clockState == -1 && !r.radioClock(utc, at));
+        f.log.clear(); run(r, 120000);
+        CHECK(!sent(f, "DT1") && !sent(f, "DT2"));                                 // stops asking
+        // while transmitting: no clock polls
+        Radio q; FakeText g; g.r = &q; g.yid = "ID0840"; g.hasClock = true; g.clockUtc0 = 1796400000000LL;
+        q.write = [&g](const uint8_t* d, size_t n) { g.rx(d, n); return true; };
+        q.setProto(RP_YAESU); q.requestId(); run(q, 1500);
+        q.ptt(true); run(q, 300); g.log.clear();
+        q.clockWanted = true; run(q, 3000);
+        CHECK(!sent(g, "DT1") && !sent(g, "DT2"));
+        q.ptt(false); run(q, 4000);
+        CHECK(q.radioClock(utc, at));
     }
     {   // ---------------- Yaesu FTDX10: FTX-1 commands, PC in plain watts
         Radio r; FakeText f; f.r = &r; f.yid = "ID0761"; f.watts = 50;

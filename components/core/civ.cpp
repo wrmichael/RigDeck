@@ -259,7 +259,7 @@ void Radio::poll() {
     {
         std::lock_guard<std::mutex> lk(mtx_);
         if (now - lastSend_ < 40) return;                  // give the radio time to answer
-        if (q_.empty() && now - lastPoll_ >= 200 && isText()) {
+        if (q_.empty() && now - lastPoll_ >= (clkUntil_ ? 50 : 200) && isText()) {
             lastPoll_ = now;
             textPoll();
         } else if (q_.empty() && now - lastPoll_ >= 200) {
@@ -368,6 +368,7 @@ void Radio::setProto(int p) {
     line_.clear();
     parser_ = CivParser();
     gpsState = 0; gpsUnanswered_ = 0; gpsAskMono_ = 0; gpsMono_ = 0;
+    clockState = 0; clkTries_ = 0; clkNext_ = 0; clkUntil_ = 0; clkNew_ = false;
     pcHead_ = 0; yMode_ = 0; textId_ = 0; ecModel_ = -1; omAsked_ = false; vnAsked_ = false; fw_.clear(); pollStep_ = 0; extStep_ = 0;
     freq = 0; mode = -1; dataMode = -1; filter = -1; att = -1; keySpeed = -1; widthHz = -1; pitchHz = -1; ritHz = 0; ritOn = -1;
     smeter = 0; po = 0; swr = 0; alc = 0; pttState = false;

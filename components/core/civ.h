@@ -131,6 +131,17 @@ public:
         return true;
     }
     std::atomic<int> gpsState{0};                      // 0 not known yet, 1 answers (fix or not), -1 no GPS command
+    // The radio's own clock (Yaesu CAT DT: FTX-1 with "GPS TIME SET AUTO" keeps it on GPS time). While clockWanted,
+    // every 10 minutes: DT2 (time difference) and DT0 (date), then DT1 every 50 ms until the seconds change; the
+    // answer that shows the new second marks its start. radioClock() hands each reading over once.
+    std::atomic<bool> clockWanted{false};
+    std::atomic<int> clockState{0};                    // 0 not known yet, 1 answers DT, -1 no answer to DT
+    bool radioClock(int64_t& utc, int64_t& mono) {
+        std::lock_guard<std::mutex> lk(mtx_);
+        if (!clkNew_) return false;
+        clkNew_ = false; utc = clkUtc_; mono = clkMono_;
+        return true;
+    }
 
 private:
     void send(uint8_t cmd, const std::vector<uint8_t>& data, bool front = false);
@@ -165,5 +176,10 @@ private:
     int pollStep_ = 0, extStep_ = 0;
     int64_t gpsAskMono_ = 0, gpsMono_ = 0;
     int gpsUnanswered_ = 0;
+    int64_t clkNext_ = 0, clkUntil_ = 0, clkUtc_ = 0, clkMono_ = 0, clkDays_ = -1;
+    int clkSec_ = -1, clkTzMin_ = 0, clkTries_ = 0;
+    bool clkNew_ = false;
+    void clockPoll(int64_t now);                        // mtx_ is held
+    void clockAnswer(const std::string& a);
     double gpsLat_ = 0, gpsLon_ = 0;
 };

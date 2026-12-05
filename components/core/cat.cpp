@@ -199,6 +199,10 @@ void Radio::tSendCw(const std::string& t) {
 void Radio::textPoll() {                                                 // mtx_ is held
     auto push = [this](const char* s) { q_.emplace_back(s, s + strlen(s)); };
     int step = pollStep_++;
+    if (proto == RP_YAESU && clockWanted && !pttWanted && clockState >= 0) {
+        int64_t now = clk::monoMs();
+        if (clkUntil_ || now >= clkNext_) { clockPoll(now); if (!q_.empty()) return; }
+    } else if (clkUntil_) clkUntil_ = 0;                               // not wanted any more, or transmitting
     if (proto == RP_YAESU) {
         static const char* rx[] = {"FA;", "SM0;", "MD0;", "SM0;", "TX;", "BI;", "PC;", "KS;"};
         static const char* tx[] = {"RM4;", "RM5;", "RM4;", "RM6;", "RM4;", "TX;"};
@@ -217,6 +221,67 @@ void Radio::textPoll() {                                                 // mtx_
         static const char* rx[] = {"IF;", "SM;", "IF;", "KS;"};
         static const char* tx[] = {"IF;", "PC;", "SW;"};
         push(pttWanted ? tx[step % 3] : rx[step % 4]);
+    }
+}
+
+// ---------------------------------------------------------------------------- the radio's clock (Yaesu DT)
+static int64_t daysFromCivil(int y, int m, int d) {                     // days since 1970-01-01
+    y -= m <= 2;
+    const int64_t era = (y >= 0 ? y : y - 399) / 400;
+    const int yoe = (int)(y - era * 400);
+    const int doy = (153 * (m + (m > 2 ? -3 : 9)) + 2) / 5 + d - 1;
+    const int doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    return era * 146097 + doe - 719468;
+}
+
+void Radio::clockPoll(int64_t now) {                                    // mtx_ is held
+    auto push = [this](const char* s) { q_.emplace_back(s, s + strlen(s)); };
+    if (!clkUntil_) {                                                    // a new reading
+        if (clockState == 0 && ++clkTries_ > 3) { clockState = -1; return; }   // the radio does not answer DT
+        clkUntil_ = now + 2600;
+        clkSec_ = -1; clkDays_ = -1;
+        push("DT2;"); push("DT0;");
+        return;
+    }
+    if (now > clkUntil_) {                                               // the seconds did not change: try later
+        clkUntil_ = 0;
+        clkNext_ = now + 60000;
+        return;
+    }
+    push("DT1;");
+}
+
+void Radio::clockAnswer(const std::string& a) {                         // "DT0YYYYMMDD", "DT1HHMMSS", "DT2+HHMM"
+    auto digits = [&](size_t from, size_t n) {
+        if (a.size() < from + n) return -1;
+        int v = 0;
+        for (size_t i = from; i < from + n; i++) { if (!isdigit((unsigned char)a[i])) return -1; v = v * 10 + (a[i] - '0'); }
+        return v;
+    };
+    if (a.size() < 3) return;
+    int64_t now = clk::monoMs();
+    std::lock_guard<std::mutex> lk(mtx_);
+    if (a[2] == '0' && a.size() == 11) {
+        int y = digits(3, 4), m = digits(7, 2), d = digits(9, 2);
+        if (y >= 2020 && m >= 1 && m <= 12 && d >= 1 && d <= 31) { clkDays_ = daysFromCivil(y, m, d); clockState = 1; }
+    } else if (a[2] == '2' && a.size() == 8 && (a[3] == '+' || a[3] == '-')) {
+        int h = digits(4, 2), mi = digits(6, 2);
+        if (h >= 0 && mi >= 0) { clkTzMin_ = (a[3] == '-' ? -1 : 1) * (h * 60 + mi); clockState = 1; }
+    } else if (a[2] == '1' && a.size() == 9) {
+        int h = digits(3, 2), mi = digits(5, 2), s = digits(7, 2);
+        if (h < 0 || h > 23 || mi < 0 || mi > 59 || s < 0 || s > 59) return;
+        clockState = 1;
+        int sec = h * 3600 + mi * 60 + s;
+        if (!clkUntil_ || clkDays_ < 0) return;
+        if (clkSec_ >= 0 && sec != clkSec_) {                            // this answer shows a new second
+            int64_t days = clkDays_ + (sec < clkSec_ ? 1 : 0);           // passed midnight since DT0
+            clkUtc_ = (days * 86400 + sec) * 1000LL - (int64_t)clkTzMin_ * 60000;
+            clkMono_ = now - 20;                                         // the radio read its clock about when asked
+            clkNew_ = true;
+            clkUntil_ = 0;
+            clkNext_ = now + 600000;                                     // again in 10 minutes
+        }
+        clkSec_ = sec;
     }
 }
 
@@ -279,6 +344,7 @@ void Radio::textAnswer(const std::string& a) {
                    (c == "TX" && a.size() == 3) || (c == "RM" && a.size() >= 9);
     else alive = (c == "ID" && a.size() == 5) || (c == "IF" && a.size() >= 30);
     if (alive) lastRxMono = clk::monoMs();
+    if (c == "DT" && y) { clockAnswer(a); return; }
     if (c == "ID") {
         if (alive) textId_ = atoi(a.c_str() + 2);
         if (alive && proto == RP_KENWOOD && textId_ == 17 && !omAsked_) { omAsked_ = true; sendText("OM;"); }   // which Elecraft?
