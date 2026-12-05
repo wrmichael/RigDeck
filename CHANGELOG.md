@@ -5,6 +5,10 @@
   tick in 2.6 s (DT1 stayed hh:mm:ss ...)" (first 5 times), and "FTX-1 menu: the radio answers ? to EX..." when
   it refuses a menu read (TIME ZONE, MY POSITION, LATITUDE, LONGITUDE). Both also on the GPS status screen. The
   "clock set" line names the radio's TIME ZONE.
+- FTX-1 position: the radio (MAIN V01-10) answered "?" to menu 05-01-08 MY POSITION. The CAT manual's table lists
+  MY POSITION under a second sub-group that is also numbered 01, so the numbers may be misprinted: when 05-01-08 is
+  refused, 05-02-01..03 and then 05-02-08..10 are tried. The "FTX-1 position:" log line names the numbers that
+  answered.
 - Speaker: with Spkr on, the codec stays open through a transmission (silence), instead of closing and opening at
   every FT8 transmission (a click and an I2S error line in the log each time).
 

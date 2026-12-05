@@ -1074,7 +1074,7 @@ void App::tick() {
         std::string ref = radio.yaesuMenuRefused();
         if (ref != yaesuRefusedKey_) {
             yaesuRefusedKey_ = ref;
-            if (!ref.empty()) logLine("FTX-1 menu: the radio answers ? to " + ref + " (05-01-01 TIME ZONE, 05-01-08 MY POSITION, 05-01-09/10 LATITUDE/LONGITUDE)");
+            if (!ref.empty()) logLine("FTX-1 menu: the radio answers ? to " + ref + " (05-01-01 TIME ZONE; MY POSITION, LATITUDE, LONGITUDE: 05-01-08..10 per the manual, also tried as 05-02-01..03 and 05-02-08..10)");
         }
     } else { yaesuPosKey_.clear(); yaesuRefusedKey_.clear(); }
     if (pttOffRepeat_ && mono >= pttOffRepeat_ && txState_ == ST_IDLE) { pttOffRepeat_ = 0; radio.ptt(false); }

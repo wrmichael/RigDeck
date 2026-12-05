@@ -190,6 +190,8 @@ private:
     int clkSec_ = -1, clkTzMin_ = 0, clkTries_ = 0, clkTzFails_ = 0;
     bool clkNew_ = false, clkTzOk_ = false;
     int64_t posNext_ = 0;
+    static const char* const kPosItems[3][3];
+    int posSet_ = 0;                                   // which of kPosItems the radio answers (cat.cpp)
     int myPosMode_ = -1;                               // FTX-1 MY POSITION: 0 GPS, 1 MANUAL
     std::string latRaw_, lonRaw_, posRaw_;
     std::string clkNote_, exRefused_, lastOut_;        // lastOut_: the last text command sent (what a "?" answers)

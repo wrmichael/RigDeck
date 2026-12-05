@@ -196,6 +196,11 @@ void Radio::tSendCw(const std::string& t) {
 }
 
 // ---------------------------------------------------------------------------- polling
+// FTX-1 MY POSITION / LATITUDE / LONGITUDE menu numbers. The CAT manual's table gives 05-01-08..10 but lists them
+// under a second sub-group that is also numbered 01, so that may be a misprint; MAIN firmware V01-10 answered "?"
+// to 05-01-08 (2026-12-05). When the MY POSITION item is refused, the next numbering is tried; the log names the
+// one that answers.
+const char* const Radio::kPosItems[3][3] = {{"050108", "050109", "050110"}, {"050201", "050202", "050203"}, {"050208", "050209", "050210"}};
 void Radio::textPoll() {                                                 // mtx_ is held
     auto push = [this](const char* s) { q_.emplace_back(s, s + strlen(s)); };
     int step = pollStep_++;
@@ -205,7 +210,8 @@ void Radio::textPoll() {                                                 // mtx_
     } else if (clkUntil_) clkUntil_ = 0;                               // not wanted any more, or transmitting
     if (proto == RP_YAESU && !pttWanted && (textId_ == 800 || pcHead_ > 0) && clk::monoMs() >= posNext_) {   // FTX-1: its position, once a minute
         posNext_ = clk::monoMs() + 60000;
-        push("EX050108;"); push("EX050109;"); push("EX050110;");
+        const char* const* n = kPosItems[posSet_];
+        for (int i = 0; i < 3; i++) { std::string c = std::string("EX") + n[i] + ";"; q_.emplace_back(c.begin(), c.end()); }
         return;
     }
     if (proto == RP_YAESU) {
@@ -330,15 +336,16 @@ void Radio::exAnswer(const std::string& a) {
         if (x >= -120 && x <= 140) { clkTzMin_ = x * 6; clkTzOk_ = true; }
         return;
     }
-    if (item == "050108") { myPosMode_ = v.empty() ? -1 : v[0] - '0'; return; }
-    if (item == "050109") latRaw_ = v;
-    else if (item == "050110") {
+    const char* const* n = kPosItems[posSet_];
+    if (item == n[0]) { myPosMode_ = v.empty() ? -1 : v[0] - '0'; return; }
+    if (item == n[1]) latRaw_ = v;
+    else if (item == n[2]) {
         lonRaw_ = v;
         double la, lo;
         bool ok = parseDms(latRaw_, false, la) && parseDms(lonRaw_, true, lo) && !(la == 0 && lo == 0);
         char dec[64] = "";
         if (ok) snprintf(dec, sizeof dec, " = %.5f, %.5f", la, lo);
-        posRaw_ = std::string("MY POSITION ") + (myPosMode_ == 0 ? "GPS" : myPosMode_ == 1 ? "MANUAL" : "?") + ", LATITUDE '" + latRaw_ +
+        posRaw_ = std::string("(menu ") + n[0][0] + n[0][1] + "-" + n[0][2] + n[0][3] + "-" + n[0][4] + n[0][5] + ") MY POSITION " + (myPosMode_ == 0 ? "GPS" : myPosMode_ == 1 ? "MANUAL" : "?") + ", LATITUDE '" + latRaw_ +
                   "', LONGITUDE '" + lonRaw_ + "'" + (ok ? dec : " (format not understood yet)");
         if (ok && myPosMode_ == 0) {
             gpsLat_ = la; gpsLon_ = lo; gpsMono_ = clk::monoMs();
@@ -400,6 +407,10 @@ void Radio::textAnswer(const std::string& a) {
         if (proto == RP_YAESU && lastOut_.size() >= 8 && !lastOut_.compare(0, 2, "EX")) {   // a menu read the radio refuses
             std::string item = lastOut_.substr(0, 8);
             if (exRefused_.find(item) == std::string::npos) exRefused_ += (exRefused_.empty() ? "" : " ") + item;
+            if (item.compare(2, 6, kPosItems[posSet_][0]) == 0) {                    // MY POSITION refused: next numbering
+                posSet_ = (posSet_ + 1) % 3;
+                if (posSet_) posNext_ = clk::monoMs() + 1000;                         // try it soon; back to the first: once a minute
+            }
         }
         return;
     }

@@ -32,7 +32,8 @@ struct FakeText {
     int64_t clockUtc0 = 0;                  // radio's UTC at simMs 0
     int tzMin = 0;
     bool tzAns = true;
-    bool clockStopped = false, menuRefused = false;   // as Wayne's FTX-1 on 2026-12-05: DT1 stuck, "?" to EX0501xx
+    bool clockStopped = false, menuRefused = false;
+    std::string posBase = "0501";                     // the radio's MY POSITION numbering: "0501" 08..10, "0502" 01..03   // as Wayne's FTX-1 on 2026-12-05: DT1 stuck, "?" to EX0501xx
     std::string myPos = "0", lat = "N394600", lon = "W0860900";   // EX050108 / 09 / 10 (the exact format is a guess)
     std::string line, km, keyed;
     std::vector<std::string> log;
@@ -84,9 +85,10 @@ struct FakeText {
         }
         else if (menuRefused && c.compare(0, 6, "EX0501") == 0) say("?");
         else if (hasClock && tzAns && c == "EX050101") { snprintf(b, sizeof b, "EX050101%+04d", tzMin / 6); say(b); }
-        else if (yid == "ID0800" && c == "EX050108") say("EX050108" + myPos);
-        else if (yid == "ID0800" && c == "EX050109") say("EX050109" + lat);
-        else if (yid == "ID0800" && c == "EX050110") say("EX050110" + lon);
+        else if (yid == "ID0800" && c.size() == 8 && c.compare(0, 6, "EX" + posBase) == 0) {
+            int k = atoi(c.c_str() + 6) - (posBase == "0501" ? 8 : 1);
+            if (k == 0) say(c + myPos); else if (k == 1) say(c + lat); else if (k == 2) say(c + lon); else say("?");
+        }
         else say("?");
     }
     void kenwoodCmd(const std::string& c) {             // TS-2000 (no TQ, no MD6, TX; / RX;)
@@ -407,14 +409,14 @@ int main() {
         double la, lo; int64_t pm;
         run(q, 61000);
         CHECK(q.gpsPos(la, lo, pm) && fabs(la - 39.7667) < 0.001 && fabs(lo + 86.15) < 0.001 && q.gpsState == 1);
-        CHECK(q.yaesuPosRaw().find("MY POSITION GPS") == 0);
+        CHECK(q.yaesuPosRaw().find("(menu 05-01-08) MY POSITION GPS") == 0);
         // the hemisphere as a digit (format not known): shown raw, not used
         Radio d; FakeText h; h.r = &d; h.yid = "ID0800"; h.lat = "0394600"; h.lon = "10860900";
         d.write = [&h](const uint8_t* x, size_t n) { h.rx(x, n); return true; };
         d.setProto(RP_YAESU); d.requestId(); run(d, 3000);
         CHECK(!d.gpsPos(la, lo, pm) && d.yaesuPosRaw().find("not understood") != std::string::npos);
         h.myPos = "1"; h.lat = "N394600"; h.lon = "W0860900"; run(d, 61000);        // MANUAL: not taken as GPS
-        CHECK(!d.gpsPos(la, lo, pm) && d.yaesuPosRaw().find("MY POSITION MANUAL") == 0);
+        CHECK(!d.gpsPos(la, lo, pm) && d.yaesuPosRaw().find("MY POSITION MANUAL") != std::string::npos);
         // a radio without a time zone answer: no clock reading, marked after 3 tries
         Radio z; FakeText k; k.r = &z; k.yid = "ID0800"; k.hasClock = true; k.tzAns = false; k.clockUtc0 = 1796400000000LL;
         z.write = [&k](const uint8_t* x, size_t n) { k.rx(x, n); return true; };
@@ -430,10 +432,15 @@ int main() {
         CHECK(!w.radioClock(utc, at) && w.yaesuClockNote().find("did not tick") != std::string::npos &&
               w.yaesuClockNote().find("03:52:00") != std::string::npos);
         std::string ref = w.yaesuMenuRefused();
-        CHECK(ref.size() == 35 && ref.find("EX050101") != std::string::npos && ref.find("EX050108") != std::string::npos &&
-              ref.find("EX050110") != std::string::npos && !w.gpsPos(la, lo, pm) && w.clockState >= 0);
+        CHECK(ref.find("EX050101") != std::string::npos && ref.find("EX050108") != std::string::npos &&
+              ref.find("EX050201") != std::string::npos && ref.find("EX050208") != std::string::npos && !w.gpsPos(la, lo, pm) && w.clockState >= 0);
         m.menuRefused = false; run(w, 61000);                                       // answered later: no longer listed
-        CHECK(w.yaesuMenuRefused().find("EX05010") == std::string::npos && w.yaesuPosRaw().find("MY POSITION GPS") == 0);
+        CHECK(w.yaesuMenuRefused().find("EX05010") == std::string::npos && w.yaesuPosRaw().find("MY POSITION GPS") != std::string::npos);
+        // MY POSITION numbered 05-02-01..03 (the manual's table may be misprinted): found after one refusal
+        Radio v; FakeText o; o.r = &v; o.yid = "ID0800"; o.posBase = "0502";
+        v.write = [&o](const uint8_t* x, size_t n) { o.rx(x, n); return true; };
+        v.setProto(RP_YAESU); v.requestId(); run(v, 6000);
+        CHECK(v.gpsPos(la, lo, pm) && fabs(la - 39.7667) < 0.001 && v.yaesuPosRaw().find("(menu 05-02-01) MY POSITION GPS") == 0);
     }
     {   // ---------------- Yaesu FTDX10: FTX-1 commands, PC in plain watts
         Radio r; FakeText f; f.r = &r; f.yid = "ID0761"; f.watts = 50;
