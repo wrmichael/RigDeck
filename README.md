@@ -101,9 +101,14 @@ ESP32-S3 wiring (USB-A socket breakout, then a normal A-to-B printer cable to th
 Power the board from its other USB port or a 5 V supply. A clip-on ferrite on the USB cable is
 cheap insurance against RF getting into the board.
 
-3D-printed case: [case/esp32-p4-wifi6-dev-kit](case/esp32-p4-wifi6-dev-kit) for Waveshare's
-ESP32-P4-WIFI6-DEV-KIT (four USB-A ports), base and lid with an engraved callsign, made by a script. Not yet
-test-fitted on a board, and RigDeck has no build for that board yet.
+3D-printed cases:
+
+- [Deep back shell for Waveshare ESP32-P4-WIFI6-Touch](https://www.printables.com/model/1941809-deep-back-shell-for-waveshare-esp32-p4-wifi6-touch)
+  on Printables: a back shell for Waveshare's ESP32-P4-WIFI6-Touch display boards, by its own designer (not part of
+  RigDeck; see the page for the exact board, licence and print notes).
+- [case/esp32-p4-wifi6-dev-kit](case/esp32-p4-wifi6-dev-kit) for Waveshare's ESP32-P4-WIFI6-DEV-KIT (four USB-A
+  ports), base and lid with an engraved callsign, made by a script. Not yet test-fitted on a board, and RigDeck has
+  no build for that board yet.
 
 ## IC-705
 
