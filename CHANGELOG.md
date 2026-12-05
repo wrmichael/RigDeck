@@ -1,6 +1,12 @@
 # Changes
 
 ## 1.1.30-beta
+- **GPS and clock status**: touch screen, tap the clock (or the Clock light); web page, Settings, GPS / Clock. Each
+  source (GPS module, USB GPS, the radio's GPS port, the radio's CI-V position, the FTX-1's clock) with its fix,
+  satellites used and in view (by system), HDOP, position and grid, altitude, speed and time; and what the clock
+  and APRS use now. The NMEA reader now also reads GSA and GSV for this.
+- The radio's GPS port (IC-705, IC-7100) is also opened for a position, when Grid from GPS is on or APRS has no
+  fixed position (and the radio gives none over CI-V), every 10 minutes; and kept open while the GPS status is shown.
 - **Grid from GPS** (Settings, Station, off by default): the grid square is set from a GPS fix (module, USB GPS or
   the radio's GPS), 6 characters; FT8 sends the first 4. Checked once a minute, changed only between contacts;
   the settings file is written when the 4-character square changes (else at most every 10 minutes).

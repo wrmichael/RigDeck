@@ -18,6 +18,7 @@
 #include "psk31.h"
 #include "adif.h"
 #include "nmea.h"
+#include "clock.h"
 #include "cwx.h"
 #include "cwdec.h"
 #include "aprs.h"
@@ -158,6 +159,32 @@ public:
         std::vector<AprsStaView> st; std::vector<AprsMsgView> msgs;
     };
     AprsView aprsView(bool withLists);
+    // GPS status (touch screen: tap the clock; web page: Settings, GPS / Clock): every source RigDeck can take a
+    // position or the time from, what each one reports, and which one the clock and APRS use now. Asking keeps
+    // the radio's GPS port open for 30 s (gpsLive), so its details stay current while someone looks.
+    struct GpsSrcView {
+        std::string name;
+        bool seen = false;             // has sent anything since start-up
+        int64_t ageMs = -1;            // since its last data (-1: never)
+        bool fix = false, hasPos = false;
+        double lat = 0, lon = 0;
+        std::string grid;
+        int64_t utc = 0;               // the time it stated last
+        NmeaInfo info;
+        bool nmea = false;             // a full NMEA receiver (satellites etc.); else position or time only
+        std::string note;
+    };
+    struct GpsView {
+        std::vector<GpsSrcView> src;
+        std::string clockSrc, posSrc, grid;
+        bool clockOk = false, gridGps = false;
+        int64_t clockAgeMs = 0;
+        double lat = 0, lon = 0; bool havePos = false;
+    };
+    GpsView gpsView();
+    std::string gpsJson();
+    bool gpsLive() const { return clk::monoMs() < gpsLiveUntil_.load(); }
+    bool gpsPosSince(int64_t mono) const { return gpsPosMono_ != 0 && gpsPosMono_ >= mono; }
     // A device on the USB port that does not start: shown on the screen and the web page until a radio connects.
     void usbProblem(const std::string& s) { std::lock_guard<std::mutex> lk(usbProbMtx_); usbProb_ = s; }
     std::string usbProblemText() { std::lock_guard<std::mutex> lk(usbProbMtx_); if (usbSerial) usbProb_.clear(); return usbProb_; }
@@ -300,7 +327,8 @@ private:
     double gpsLat_ = 0, gpsLon_ = 0;
     int64_t gpsPosMono_ = 0, radioGpsMono_ = 0;
     int64_t radioClockMono_ = 0;
-    int64_t gridGpsMono_ = 0, gridSavedMono_ = 0;      // grid square from GPS: last check, last save                       // last time the radio's clock (Yaesu DT) set ours
+    int64_t gridGpsMono_ = 0, gridSavedMono_ = 0;      // grid square from GPS: last check, last save
+    std::atomic<int64_t> gpsLiveUntil_{0};                       // last time the radio's clock (Yaesu DT) set ours
     int radioClockState_ = 0;
     const char* volatile gpsSrc_ = "GPS";          // where the last position came from (a string constant: set from the USB threads)
     enum { ST_IDLE, ST_TX };

@@ -23,6 +23,7 @@
 #include "cwtrain.h"
 #include "speaker.h"
 #include <random>
+#include <ctime>
 
 
 namespace {
@@ -83,6 +84,9 @@ void refreshTrainer();
 void onOpenTrainer(lv_event_t*);
 lv_obj_t* spkButton(lv_obj_t* parent, int x, int y, int w, int h);   // speaker switch (radio audio on the board's speaker)
 void refreshSpk(const App::UiState& s);
+void buildGpsScreen();                            // GPS and clock status (ui_gps.inc)
+void refreshGps(bool force);
+void onOpenGps(lv_event_t*);
 int shownLogN = -1, shownLogAll = -1;
 uint16_t* wfBuf = nullptr;
 uint16_t lut[256];
@@ -2177,6 +2181,7 @@ void refresh(lv_timer_t*) {
     refreshLogger(s);
     refreshSpk(s);
     refreshTrainer();
+    refreshGps(false);
     refreshSettings(s);
     if (lv_screen_active() == scrLog) {
         if (s.logN != shownLogN || s.logAll != shownLogAll) {       // a contact was logged while the logbook is open
@@ -2287,6 +2292,7 @@ void buildLut() {                                    // black, blue, cyan, yello
 }
 
 #include "ui_trainer.inc"
+#include "ui_gps.inc"
 
 }  // namespace
 
@@ -2511,8 +2517,12 @@ extern "C" void ui_create(void) {
     lLvl = label(head, 644, 32, f16, TXT);
     static const char* dotNames[4] = {"USB", "CI-V", "Audio", "Clock"};
     for (int i = 0; i < 4; i++) lDot[i] = label(head, 728 + (i % 2) * 62, i < 2 ? 8 : 32, f16, TXC, dotNames[i]);
+    lv_obj_add_flag(lDot[3], LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_event_cb(lDot[3], onOpenGps, LV_EVENT_CLICKED, nullptr);
     lClock = label(head, 0, 4, f28, TXT, "--:--:--");
     lv_obj_align(lClock, LV_ALIGN_TOP_RIGHT, -14, 3);
+    lv_obj_add_flag(lClock, LV_OBJ_FLAG_CLICKABLE);                  // GPS and clock status
+    lv_obj_add_event_cb(lClock, onOpenGps, LV_EVENT_CLICKED, nullptr);
     lCall = label(head, 0, 0, f16, DIM);
     lv_obj_align(lCall, LV_ALIGN_BOTTOM_RIGHT, -14, -4);
     lRig = label(head, 262, 32, f16, AMB, "");          // RigDeck name (Settings), in gold after the radio model
@@ -2637,6 +2647,7 @@ extern "C" void ui_create(void) {
     buildAprsScreen();
     buildSettingsScreen();
     buildTrainerScreen();
+    buildGpsScreen();
     lv_timer_create(refresh, 200, nullptr);
     lv_timer_create(refreshWaterfall, 125, nullptr);
     refresh(nullptr);

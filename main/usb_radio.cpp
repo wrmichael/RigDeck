@@ -253,6 +253,7 @@ static cdc_acm_dev_hdl_t openPort(uint16_t vid, PortKind kind, uint8_t dev, uint
 // GPS sentences arrive on the radio's other serial port:
 //  IC-7100: the second CP210x bridge (a different USB address), from a receiver on DATA1.
 //  IC-705:  port "B" of the same device, from the radio's built-in GPS.
+// (The FTX-1's second port is a second CAT port, not GPS: its clock is read over CAT instead, see civ.h.)
 static void openGpsPort(const uint8_t* addrs, int n) {
     if (s_app->radio.proto != RP_CIV) return;                    // only the Icoms pass GPS data to USB
     if (s_civKind == PK_CH34X || s_civKind == PK_FTDI) return;   // a CAT / CI-V cable: no GPS port
@@ -374,7 +375,7 @@ static void pollUsbGps() {
 
 static void serialTask(void*) {
     int gpsFails = 0;
-    int64_t gpsNextUs = 0, gpsOpenedUs = 0, gpsFixAt = 0;
+    int64_t gpsNextUs = 0, gpsOpenedUs = 0, gpsFixAt = 0, gpsOpenedMono = 0;
     for (;;) {
         vTaskDelay(pdMS_TO_TICKS(1000));
         pollUsbGps();
@@ -431,22 +432,30 @@ static void serialTask(void*) {
             // fresh sync. With internet time (NTP) it is not opened at all. Kept open, it holds USB
             // and internal memory the audio streams and the microSD card also need.
             const int64_t nowUs = esp_timer_get_time();
+            // Why the port is wanted: the time (Clock from radio's GPS, no internet time), a position (Grid from
+            // GPS, or APRS without a fixed position, when the radio gives none over CI-V), or the GPS status view.
+            const bool timeNeed = s_app->cfg.gpsClock && !s_app->ntpSynced;
+            const bool posNeed = (s_app->cfg.gridGps || (s_app->mode() == DM_APRS && s_app->cfg.aprsLat.empty())) &&
+                                 s_app->radio.gpsState.load() != 1;
+            const bool live = s_app->gpsLive();
             if (s_gps) {
                 const int64_t openMs = (nowUs - gpsOpenedUs) / 1000;
                 const int64_t sinceFix = clk::monoMs() - s_app->gpsLastMono.load();
                 bool synced = gpsFixAt == 0 && sinceFix < 2000 && openMs > 2000;
                 if (synced) gpsFixAt = nowUs;
+                const bool gotPos = s_app->gpsPosSince(gpsOpenedMono);
                 const char* why = nullptr;
-                if (s_app->ntpSynced) why = "internet time (NTP) is in use";
-                else if (gpsFixAt && nowUs - gpsFixAt > 30 * 1000000LL) why = "clock set";
-                else if (!gpsFixAt && openMs > 180000) why = "no time from it in 3 minutes";
+                if (live) why = nullptr;                                     // someone is looking at the GPS status
+                else if (!timeNeed && !posNeed) why = s_app->ntpSynced ? "internet time (NTP) is in use" : "not needed";
+                else if ((!timeNeed || (gpsFixAt && nowUs - gpsFixAt > 30 * 1000000LL)) && (!posNeed || gotPos)) why = timeNeed ? "clock set" : "position read";
+                else if (!gpsFixAt && !gotPos && openMs > 180000) why = "no time or position from it in 3 minutes";
                 if (why) {
                     xSemaphoreTake(s_cdcMtx, portMAX_DELAY);
                     cdc_acm_dev_hdl_t g = s_gps;
                     s_gps = nullptr;
                     xSemaphoreGive(s_cdcMtx);
                     if (g) cdc_acm_host_close(g);
-                    int mins = gpsFixAt ? 60 : 10;
+                    int mins = posNeed ? 10 : gpsFixAt ? 60 : 10;
                     gpsNextUs = nowUs + (int64_t)mins * 60 * 1000000;
                     ESP_LOGI(TAG, "radio's GPS port closed (%s); next sync in %d min", why, mins);
                 }
@@ -455,10 +464,10 @@ static void serialTask(void*) {
             // The GPS port: when it cannot be opened (on the IC-705 the USB host often has no endpoint
             // memory left next to CI-V and audio), back off instead of retrying every second; each
             // failed attempt costs memory and floods the log.
-            if (s_app->usbSerial && s_app->cfg.gpsClock && !s_app->ntpSynced && !s_gps && gpsFails < 3 && nowUs >= gpsNextUs &&
+            if (s_app->usbSerial && s_app->radio.proto == RP_CIV && (timeNeed || posNeed || live) && !s_gps && gpsFails < 3 && (nowUs >= gpsNextUs || live) &&
                 usb_host_device_addr_list_fill(sizeof addrs, addrs, &n) == ESP_OK) {
                 openGpsPort(addrs, n);
-                if (s_gps) { gpsFails = 0; gpsOpenedUs = esp_timer_get_time(); gpsFixAt = 0; }
+                if (s_gps) { gpsFails = 0; gpsOpenedUs = esp_timer_get_time(); gpsOpenedMono = clk::monoMs(); gpsFixAt = 0; }
                 else {
                     // Each failed open can leave USB host memory behind that the audio streams need when
                     // they restart, so give up after 3 tries until the radio is plugged in again.

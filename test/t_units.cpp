@@ -116,6 +116,21 @@ int main() {
         CHECK(!feed(withSum("GPRMC,163902.00,V,,,,,,,101126,,,N").c_str(), 7000));  // no fix
         CHECK(!feed("$GPRMC,163900.00,A,3946.10,N,08609.50,W,0.0,0.0,101126,,,A*00\r\n", 8000));  // bad checksum
         CHECK(!feed(withSum("GPGGA,163903.00,3946.10,N,08609.50,W,1,08,1.0,250.0,M,,M,,").c_str(), 9000));  // no date in GGA
+        {   // status for the GPS view: GGA, GSA, GSV (two systems), RMC speed
+            const NmeaInfo& i = n.info();
+            CHECK(i.fixQ == 1 && i.satsUsed == 8 && i.hdop > 0.95f && i.hdop < 1.05f && i.alt > 249 && i.alt < 251 && i.dataMono == 9000);
+            feed(withSum("GNGSA,A,3,05,07,13,,,,,,,,,,1.9,1.0,1.6").c_str(), 9100);
+            feed(withSum("GPGSV,3,1,11,05,60,100,40,07,45,200,38,13,30,300,35,15,10,050,20").c_str(), 9200);
+            feed(withSum("GLGSV,2,1,06,65,50,100,30,66,40,200,28,67,20,300,25,68,10,050,15").c_str(), 9300);
+            feed(withSum("GPGSV,3,2,11,16,60,100,40,18,45,200,38,20,30,300,35,21,10,050,20").c_str(), 9400);   // same count again
+            CHECK(n.info().fixType == 3 && n.info().satsView == 17 && n.info().fixMono == 9100);
+            std::string sys = n.info().talkers;
+            CHECK(sys.find('P') != std::string::npos && sys.find('L') != std::string::npos && sys.find('N') == std::string::npos);
+            feed(withSum("GPRMC,163904.00,A,3946.10,N,08609.50,W,12.5,90.0,101126,,,A").c_str(), 9500);
+            CHECK(n.info().speedKn > 12.4f && n.info().fixMono == 9500);
+            feed(withSum("GPGGA,163905.00,,,,,0,00,99.9,,M,,M,,").c_str(), 9600);                   // lost the fix
+            CHECK(n.info().fixQ == 0 && n.info().satsUsed == 0 && n.info().fixMono == 9500);
+        }
 
         // App: GPS sets the clock, allows for the sentence delay, and then outranks the browser.
         App a;

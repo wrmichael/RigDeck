@@ -45,6 +45,38 @@ void NmeaTime::takePos(const char* la, const char* ns, const char* lo, const cha
     lat_ = lat; lon_ = lon; posOk_ = true;
 }
 
+// Status for the GPS view; the time logic below is unchanged.
+void NmeaTime::takeInfo(const char* const* f, int nf, const char* type, const char* talker) {
+    static const char* kSys = "PLABDQN";                  // GP, GL, GA, GB, BD, GQ, GN (index into view_)
+    char t = talker[1] == 'D' && talker[0] == 'B' ? 'D' : talker[1];
+    const char* sp = strchr(kSys, t);
+    int sys = sp ? (int)(sp - kSys) : 7;
+    info_.dataMono = curStart_;
+    if (sys < 6 && !strchr(info_.talkers, kSys[sys]) && strlen(info_.talkers) < sizeof info_.talkers - 1) {
+        size_t n = strlen(info_.talkers);
+        info_.talkers[n] = kSys[sys];
+        info_.talkers[n + 1] = 0;
+    }
+    if (!strncmp(type, "GGA", 3) && nf >= 10) {
+        info_.fixQ = f[6][0] ? atoi(f[6]) : 0;
+        info_.satsUsed = f[7][0] ? atoi(f[7]) : -1;
+        info_.hdop = f[8][0] ? (float)atof(f[8]) : -1;
+        if (f[9][0]) info_.alt = (float)atof(f[9]);
+        if (info_.fixQ > 0) info_.fixMono = curStart_;
+    } else if (!strncmp(type, "GSA", 3) && nf >= 3) {
+        info_.fixType = atoi(f[2]);
+        if (info_.fixType >= 2) info_.fixMono = curStart_;
+    } else if (!strncmp(type, "GSV", 3) && nf >= 4 && sys < 7) {
+        view_[sys] = atoi(f[3]);
+        int sum = 0;
+        bool any = false;
+        for (int i = 0; i < 7; i++) if (view_[i] >= 0) { sum += view_[i]; any = true; }
+        if (any) info_.satsView = sum;
+    } else if (!strncmp(type, "RMC", 3) && nf >= 8) {
+        if (f[2][0] == 'A') { info_.fixMono = curStart_; info_.speedKn = f[7][0] ? (float)atof(f[7]) : -1; }
+    }
+}
+
 bool NmeaTime::parse() {
     // buf_ holds e.g. "GPRMC,163900.00,A,3946.1,N,08609.5,W,0.0,0.0,101126,,,A*6B"
     char* star = strchr(buf_, '*');
@@ -55,10 +87,12 @@ bool NmeaTime::parse() {
     *star = 0;
     if (strlen(buf_) < 6) return false;
     const char* type = buf_ + 2;                       // skip the talker id (GP, GN, ...)
+    char talker[3] = {buf_[0], buf_[1], 0};
     const char* f[16];
     int nf = 0;
     f[nf++] = buf_;
     for (char* p = buf_; *p && nf < 16; p++) if (*p == ',') { *p = 0; f[nf++] = p + 1; }
+    takeInfo(f, nf, type, talker);
     int hh, mm, ss, ms = 0, day, mon, year;
     if (!strncmp(type, "RMC", 3)) {
         if (nf < 10 || f[2][0] != 'A') return false;   // 'V' = receiver has no fix: time may be wrong

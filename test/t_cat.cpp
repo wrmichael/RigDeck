@@ -803,6 +803,16 @@ int main() {
         app.usbGpsRx((const uint8_t*)rmc.data(), rmc.size());
         for (int i = 0; i < 10; i++) { simMs += 10; app.tick(); }
         CHECK(app.cfg.grid == "EM69WS" && app.seq.myGrid == "EM69WS");
+        {   // the GPS status: the USB GPS with its fix, position and grid
+            App::GpsView v = app.gpsView();
+            const App::GpsSrcView* u = nullptr;
+            for (auto& s : v.src) if (s.name == "USB GPS") u = &s;
+            CHECK(u && u->seen && u->fix && u->hasPos && u->grid == "EM69WS" && u->info.satsUsed == 8);
+            CHECK(v.havePos && v.posSrc == "USB GPS" && v.gridGps && app.gpsLive());
+            std::string j = app.command("gpsinfo", {});
+            CHECK(j.find("\"ok\":true") != std::string::npos && j.find("\"name\":\"USB GPS\"") != std::string::npos &&
+                  j.find("\"used\":8") != std::string::npos && j.find("\"alt\":250") != std::string::npos && j.find("\"grid\":\"EM69WS\"") != std::string::npos);
+        }
         {
             App again;
             again.begin(dir);

@@ -531,6 +531,8 @@ table.imp th{color:var(--dim);font-weight:500}
     <p class="hint">Each logged contact can also go to a logging program on your network, as ADIF text over TCP or UDP, or in the WSJT-X format. The log files on the device and the downloads on the Log tab are kept either way.</p>
   </div>
   <div class="setsub hide" data-st="gps">
+    <h3>GPS and clock now</h3>
+    <div id="gpsNow" class="hint" style="white-space:pre-line;font-size:14px">…</div>
     <h3>GPS</h3>
     <div class="form">
       <label for="s_gpsClock">Clock from radio's GPS</label><select id="s_gpsClock"><option value="0">Off</option><option value="1">On (Icom: GPS on DATA1 / built-in, GPS Out to USB2; Yaesu FTX-1: its clock, with GPS TIME SET AUTO)</option></select>
@@ -1388,6 +1390,32 @@ function setSub(k){
   try{localStorage.setItem("rd_setSub",k);}catch(e){}
 }
 document.querySelectorAll("#setNav button").forEach(b=>b.onclick=()=>setSub(b.dataset.st));
+// GPS / Clock sub-tab: every GPS source and what it reports, every 2 s while shown (asking keeps the radio's GPS port open).
+function gpsAge(a){if(a<0)return "never";if(a<10000)return (a/1000).toFixed(1)+" s ago";if(a<120000)return Math.round(a/1000)+" s ago";return Math.round(a/60000)+" min ago";}
+function gpsLL(la,lo){return Math.abs(la).toFixed(5)+(la>=0?" N  ":" S  ")+Math.abs(lo).toFixed(5)+(lo>=0?" E":" W");}
+const GPS_SYS={P:"GPS",L:"GLONASS",A:"Galileo",B:"BeiDou",D:"BeiDou",Q:"QZSS"};
+async function gpsNow(){
+  const box=document.querySelector('.setsub[data-st="gps"]');
+  if(!box||box.classList.contains("hide")||$("tab-set").classList.contains("hide"))return;
+  let j;try{j=await cmd("gpsinfo");}catch(e){return;}
+  if(!j||!j.ok)return;
+  let t=`Clock: ${j.clock.ok?j.clock.src+", set "+gpsAge(j.clock.age*1000):"not set yet"}\nPosition (APRS): ${j.pos.have?j.pos.src+"  "+gpsLL(j.pos.lat,j.pos.lon):"none"}\nGrid: ${j.grid||"not set"} (Grid from GPS ${j.gridGps?"on":"off"})\n`;
+  for(const s of j.src){
+    t+="\n"+s.name+": ";
+    if(!s.seen)t+="nothing received";
+    else if(s.nmea){t+=s.fix?(s.ft===3?"fix 3D":s.ft===2?"fix 2D":"fix"):"no fix";
+      if(s.used>=0)t+=", "+s.used+" satellites used";if(s.view>=0)t+=", "+s.view+" in view";
+      const sys=[...new Set([...(s.sys||"")].map(c=>GPS_SYS[c]).filter(Boolean))];if(sys.length)t+=" ("+sys.join(", ")+")";
+      if(s.hdop!==undefined)t+=", HDOP "+s.hdop;t+=", data "+gpsAge(s.age);}
+    else t+=(s.fix?"answering, ":"last ")+gpsAge(s.age);
+    if(s.lat!==undefined)t+="\n    "+gpsLL(s.lat,s.lon)+"  "+s.grid;
+    if(s.alt!==undefined)t+="  altitude "+s.alt+" m";if(s.kn!==undefined)t+="  "+Math.round(s.kn*1.852)+" km/h";
+    if(s.utc)t+="  "+new Date(s.utc).toISOString().slice(11,19)+" UTC";
+    if(s.note)t+="  "+s.note;
+  }
+  $("gpsNow").textContent=t;
+}
+setInterval(gpsNow,2000);
 {let k="station";try{k=localStorage.getItem("rd_setSub")||k;}catch(e){}setSub(k);}
 $("sdformat").onclick=async()=>{
   if(prompt("Erase EVERYTHING on the microSD card and format it (FAT32, whole card)?\n\nThis station's log is kept: it waits in the board's memory and goes back on the card. Other stations' logs and the kept deleted/cleared logs on the card are lost. Copy the RigDeck folder to a PC first if you want them.\n\nType FORMAT to go ahead:")!=="FORMAT") return;

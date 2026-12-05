@@ -448,6 +448,27 @@ int main() {
     tap(70, 32);                                      // Back
     run(0.5);
 
+    // GPS and clock status: tap the clock in the header.
+    {
+        auto nmea = [](const char* body) {
+            unsigned ck = 0; char b[128];
+            for (const char* p = body; *p; p++) ck ^= (unsigned char)*p;
+            snprintf(b, sizeof b, "$%s*%02X\r\n", body, ck);
+            return std::string(b);
+        };
+        for (const char* m : {"GNGSA,A,3,05,07,13,15,,,,,,,,,1.9,1.0,1.6", "GPGSV,3,1,11,05,60,100,40,07,45,200,38,13,30,300,35,15,10,050,20",
+                              "GLGSV,2,1,06,65,50,100,30,66,40,200,28,67,20,300,25,68,10,050,15",
+                              "GPGGA,183005.00,3946.000,N,08609.000,W,1,09,0.9,250.0,M,-33.0,M,,"}) {
+            std::string s = nmea(m);
+            app.usbGpsRx((const uint8_t*)s.data(), s.size());
+        }
+    }
+    tap(960, 22);
+    run(1.5);
+    savePpm("test/out/ui/37_gps.ppm");
+    tap(70, 32);                                      // Back
+    run(0.5);
+
     // Settings screen
     tap(871, 31);                                     // gear
     run(0.5);

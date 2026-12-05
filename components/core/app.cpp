@@ -1182,6 +1182,87 @@ void App::tick() {
 }
 
 // ---- APRS ---------------------------------------------------------------------------------------
+// ---- GPS status --------------------------------------------------------------------------------
+App::GpsView App::gpsView() {
+    int64_t now = clk::monoMs();
+    gpsLiveUntil_ = now + 30000;
+    GpsView v;
+    auto fromNmea = [&](const char* name, const NmeaTime& n, const char* note) {
+        GpsSrcView s;
+        s.name = name;
+        s.nmea = true;
+        s.info = n.info();
+        s.seen = s.info.dataMono != 0;
+        s.ageMs = s.seen ? now - s.info.dataMono : -1;
+        s.fix = s.info.fixMono && now - s.info.fixMono < 5000;
+        s.hasPos = n.hasPos();
+        if (s.hasPos) { s.lat = n.lat(); s.lon = n.lon(); s.grid = aprs::gridOf(s.lat, s.lon); }
+        s.utc = n.utcMs();
+        s.note = note;
+        v.src.push_back(s);
+    };
+    if (cfg.gpsModule) fromNmea("GPS module (pin header)", nmeaMod_, cfg.gpsPpsPin >= 0 ? "PPS on GPIO" : "no PPS wired");
+    fromNmea("USB GPS", nmeaUsb_, "u-blox USB receiver");
+    if (radio.proto != RP_NONE || nmea_.info().dataMono)
+        fromNmea("Radio's GPS port", nmea_, cfg.gpsClock ? "" : "Clock from radio's GPS is off: the port is opened only for position");
+    {
+        GpsSrcView s;                                              // Icom command 23 00
+        double la, lo;
+        int64_t m;
+        s.name = "Radio's position (CI-V)";
+        if (radio.gpsPos(la, lo, m)) {
+            s.seen = s.hasPos = true; s.lat = la; s.lon = lo; s.grid = aprs::gridOf(la, lo);
+            s.ageMs = now - m; s.fix = s.ageMs < 90000;
+        }
+        s.note = radio.gpsState.load() < 0 ? "this radio does not answer it" : "";
+        if (radio.proto == RP_CIV) v.src.push_back(s);
+    }
+    if (radio.proto == RP_YAESU) {
+        GpsSrcView s;
+        s.name = "Radio's clock (Yaesu DT)";
+        s.seen = radioClockMono_ != 0;
+        s.ageMs = s.seen ? now - radioClockMono_ : -1;
+        s.note = radio.clockState.load() < 0 ? "this radio does not answer DT" : "time only, every 10 minutes when needed";
+        v.src.push_back(s);
+    }
+    v.clockSrc = clk::source();
+    v.clockOk = clk::valid();
+    v.clockAgeMs = clk::ageMs();
+    std::string src;
+    v.havePos = aprsMyPos(v.lat, v.lon, src);
+    v.posSrc = src;
+    v.grid = cfg.grid;
+    v.gridGps = cfg.gridGps != 0;
+    return v;
+}
+
+std::string App::gpsJson() {
+    GpsView v = gpsView();
+    char b[64];
+    std::string o = std::string("{\"ok\":true,\"clock\":{\"src\":") + jstr(v.clockSrc) + ",\"ok\":" + jbool(v.clockOk) + ",\"age\":" + jnum(v.clockAgeMs / 1000) + "}";
+    o += ",\"pos\":{\"have\":" + std::string(jbool(v.havePos)) + ",\"src\":" + jstr(v.posSrc);
+    if (v.havePos) { snprintf(b, sizeof b, ",\"lat\":%.5f,\"lon\":%.5f", v.lat, v.lon); o += b; }
+    o += "},\"grid\":" + jstr(v.grid) + ",\"gridGps\":" + jbool(v.gridGps) + ",\"src\":[";
+    for (size_t i = 0; i < v.src.size(); i++) {
+        const GpsSrcView& s = v.src[i];
+        if (i) o += ',';
+        o += "{\"name\":" + jstr(s.name) + ",\"seen\":" + jbool(s.seen) + ",\"age\":" + jnum(s.ageMs) + ",\"fix\":" + jbool(s.fix) +
+             ",\"nmea\":" + jbool(s.nmea) + ",\"note\":" + jstr(s.note);
+        if (s.hasPos) { snprintf(b, sizeof b, ",\"lat\":%.5f,\"lon\":%.5f", s.lat, s.lon); o += b; o += ",\"grid\":" + jstr(s.grid); }
+        if (s.utc) o += ",\"utc\":" + jnum(s.utc);
+        if (s.nmea) {
+            const NmeaInfo& n = s.info;
+            o += ",\"q\":" + jnum(n.fixQ) + ",\"ft\":" + jnum(n.fixType) + ",\"used\":" + jnum(n.satsUsed) + ",\"view\":" + jnum(n.satsView) +
+                 ",\"sys\":" + jstr(n.talkers);
+            if (n.hdop >= 0) { snprintf(b, sizeof b, ",\"hdop\":%.1f", n.hdop); o += b; }
+            if (n.alt > -9000) { snprintf(b, sizeof b, ",\"alt\":%.0f", n.alt); o += b; }
+            if (n.speedKn >= 0) { snprintf(b, sizeof b, ",\"kn\":%.1f", n.speedKn); o += b; }
+        }
+        o += '}';
+    }
+    return o + "]}";
+}
+
 std::string App::aprsMyCall() const { return cfg.aprsCall.empty() ? upperTrim(cfg.call) : cfg.aprsCall; }
 
 // Where we are: a fixed position from Settings, else a GPS fix from the last 10 minutes, else the grid's centre.
@@ -1846,11 +1927,12 @@ void App::setMode(int m) {
 
 std::string App::command(const std::string& c, const std::map<std::string, std::string>& a) {
     std::lock_guard<std::mutex> lk(mtx_);
-    if (c != "time") lastUiMono_ = clk::monoMs();                   // the page's background clock sync is not operator activity
+    if (c != "time" && c != "gpsinfo") lastUiMono_ = clk::monoMs();                   // the page's background clock sync is not operator activity
     auto ok = [] { return std::string("{\"ok\":true}"); };
     auto err = [](const std::string& e) { return "{\"ok\":false,\"err\":" + jstr(e) + "}"; };
     auto needCall = [&]() { return !validCall(cfg.call) || !validGrid(cfg.grid); };
 
+    if (c == "gpsinfo") return gpsJson();
     if (c == "time") {
         long long ms = atoll(arg(a, "ms").c_str());
         if (ms < 1600000000000LL) return err("bad time");

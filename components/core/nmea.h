@@ -1,7 +1,19 @@
-// Minimal NMEA 0183 reader: extracts UTC date and time from RMC and ZDA sentences.
+// Minimal NMEA 0183 reader: extracts UTC date and time from RMC and ZDA sentences, the position from RMC / GGA,
+// and for the GPS status view the fix quality, satellites, HDOP, altitude, speed (GGA, GSA, GSV, RMC).
 #pragma once
 #include <cstdint>
 #include <cstddef>
+
+struct NmeaInfo {
+    int64_t dataMono = 0;          // last sentence with a good checksum (any type)
+    int64_t fixMono = 0;           // last sentence that reported a fix
+    int fixQ = -1;                 // GGA: 0 none, 1 GPS, 2 DGPS, ...; -1 not seen
+    int fixType = 0;               // GSA: 1 none, 2 2D, 3 3D; 0 not seen
+    int satsUsed = -1;             // GGA
+    int satsView = -1;             // GSV, all systems (GPS, GLONASS, Galileo, BeiDou, ...)
+    float hdop = -1, alt = -9999, speedKn = -1;
+    char talkers[8] = {0};         // systems heard, e.g. "PLAB" (GP, GL, GA, GB/BD)
+};
 
 class NmeaTime {
 public:
@@ -19,7 +31,11 @@ public:
     bool hasPos() const { return posOk_; }
     double lat() const { return lat_; }
     double lon() const { return lon_; }
+    const NmeaInfo& info() const { return info_; }
 private:
+    NmeaInfo info_;
+    int view_[8] = {-1, -1, -1, -1, -1, -1, -1, -1};      // satellites in view per system (GSV)
+    void takeInfo(const char* const* f, int nf, const char* type, const char* talker);
     bool parse();
     char buf_[96];
     size_t len_ = 0;
