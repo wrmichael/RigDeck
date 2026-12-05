@@ -1060,11 +1060,9 @@ void App::tick() {
             logLine("grid: " + g + " from " + std::string(gpsSrc_) + (old.empty() ? "" : " (was " + old + ")"));
         }
     }
-    if (radio.proto == RP_YAESU) {                                 // FTX-1 position from its menu: log what it answers
-        std::string pr = radio.yaesuPosRaw();
-        std::string key = pr.substr(0, pr.find(','));               // "MY POSITION GPS" / "... MANUAL"
-        if (pr.find("not understood") != std::string::npos) key += " ?";
-        if (!pr.empty() && key != yaesuPosKey_) { yaesuPosKey_ = key; logLine("FTX-1 position: " + pr); }
+    if (radio.proto == RP_YAESU) {                                 // FTX-1 position from its menu: the raw answers and
+        std::string pr = radio.yaesuPosRaw();                       // the decoded position, whenever they change
+        if (!pr.empty() && pr != yaesuPosKey_) { yaesuPosKey_ = pr; logLine("FTX-1 position: " + pr); }
     } else yaesuPosKey_.clear();
     if (pttOffRepeat_ && mono >= pttOffRepeat_ && txState_ == ST_IDLE) { pttOffRepeat_ = 0; radio.ptt(false); }
     if (radio.proto == RP_NONE && radio.mode >= 0 && (radio.mode != cfg.dialMode || radio.dataMode != cfg.dialData)) {

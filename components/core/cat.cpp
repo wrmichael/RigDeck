@@ -327,8 +327,10 @@ void Radio::exAnswer(const std::string& a) {
         lonRaw_ = v;
         double la, lo;
         bool ok = parseDms(latRaw_, false, la) && parseDms(lonRaw_, true, lo) && !(la == 0 && lo == 0);
+        char dec[64] = "";
+        if (ok) snprintf(dec, sizeof dec, " = %.5f, %.5f", la, lo);
         posRaw_ = std::string("MY POSITION ") + (myPosMode_ == 0 ? "GPS" : myPosMode_ == 1 ? "MANUAL" : "?") + ", LATITUDE '" + latRaw_ +
-                  "', LONGITUDE '" + lonRaw_ + "'" + (ok ? "" : " (format not understood yet)");
+                  "', LONGITUDE '" + lonRaw_ + "'" + (ok ? dec : " (format not understood yet)");
         if (ok && myPosMode_ == 0) {
             gpsLat_ = la; gpsLon_ = lo; gpsMono_ = clk::monoMs();
             gpsState = 1;
