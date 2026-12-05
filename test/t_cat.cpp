@@ -460,6 +460,15 @@ int main() {
             app3.begin(dir);                                                       // both kept in settings.txt
             CHECK(app3.cfg.catRts == 1 && app3.cfg.catBaud == 57600);
         }
+        {                                                                          // a long settings line (trainer statistics)
+            std::string st;
+            for (int i = 0; i < 40; i++) st += std::string(i ? ";" : "") + (char)('A' + i % 26) + ":11011:512,640,701,388,999";
+            app2.command("set", {{"ctStats", st}, {"spkRadio", "1"}, {"spkVol", "35"}, {"ctWpm", "25"}});
+            App app4;
+            app4.begin(dir);
+            CHECK(st.size() > 1000 && app4.cfg.ctStats == st && app4.cfg.spkRadio == 1 && app4.cfg.spkVol == 35 && app4.cfg.ctWpm == 25);
+            CHECK(app4.cfg.catRts == 1 && app4.cfg.catBaud == 57600);                // the lines after it still load
+        }
         app2.command("set", {{"catRts", "2"}});                                    // out of range: refused
         CHECK(app2.cfg.catRts == 1);
         app2.command("set", {{"catRts", "0"}});

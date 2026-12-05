@@ -2,6 +2,7 @@
 #include <atomic>
 // RigDeck - ESP-IDF entry point.
 #include "rxstream.h"
+#include "speaker.h"
 #include "platform.h"
 #include "crashinfo.h"
 #include "peers_net.h"
@@ -238,6 +239,7 @@ extern "C" void app_main(void) {
 #if CONFIG_IC7100_DISPLAY
     ui_bind(&s_app);
     display_start();
+    spk_start();                                         // the board's speaker (ES8311): radio audio, CW trainer
 #endif
     xTaskCreatePinnedToCore(decodeTask, "ft8dec", 24576, nullptr, 3, nullptr, 1);
     xTaskCreatePinnedToCore(netlogTask, "netlog", 6144, nullptr, 2, nullptr, 0);

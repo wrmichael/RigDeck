@@ -27,7 +27,13 @@ struct Settings {
                                          // 8 = Kenwood TS-2000 (Kenwood CAT on its serial port: RTS handshake on,
                                          //     2 stop bits at 4800 as its manual gives)
     int pttMethod = 0;                   // 0 = CAT command, 1 = serial RTS line (Digirig), 2 = DTR, 3 = VOX
-    int catRts = 0;                      // 1 = keep the CAT port's RTS line on (hardware handshake: Kenwood TS-2000)
+    int catRts = 0;
+    // The board's speaker (7B): the radio's receive audio on it (switch on the main, SSB / CW and trainer screens)
+    int spkRadio = 0, spkVol = 60;
+    // CW trainer on the touch screen (the web page keeps its own in the browser)
+    int ctWpm = 20, ctEff = 20, ctTone = 600, ctVol = 60, ctOrder = 0, ctN = 2, ctAuto = 1, ctKey = 0;
+    int ctGroups = 10, ctGlen = 5, ctList = 0, ctOnce = 1, ctQstyle = 0;
+    std::string ctStats;                 // characters: last 5 answers each (cwt::Icr::save)                      // 1 = keep the CAT port's RTS line on (hardware handshake: Kenwood TS-2000)
     long long dialHz = 14074000;         // no CAT: the dial frequency the band buttons (or typed) last set
     int dialMode = 1, dialData = 1;      // no CAT: mode (Icom numbering: 0 LSB 1 USB 3 CW ...) and DATA on/off
     int catBaud = 38400;                 // text CAT rate tried first (FTX-1 "CAT-1 RATE"; others are searched)

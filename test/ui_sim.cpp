@@ -264,7 +264,7 @@ int main() {
     for (auto c : {"K1ABC", "VK2DEF", "G4AAA", "JA1ZZZ", "PA3XYZ"}) app.command("logqso", {{"call", c}, {"grid", "FN42"}, {"rs", "-12"}, {"rr", "+03"}});
     run(0.5);
     savePpm("test/out/ui/7_main_with_log.ppm");
-    tap(628 + 98 + 46, 190 + 288 + 22);               // "Log: 5" button
+    tap(628 + 78 + 36, 190 + 288 + 22);               // "Log: 5" button
     run(0.5);
     savePpm("test/out/ui/8_logbook.ppm");
     CHECK(state().find("\"log\":{\"n\":5,\"all\":5") != std::string::npos);
@@ -308,7 +308,7 @@ int main() {
     savePpm("test/out/ui/11_back.ppm");
 
     // Radio screen (control head): open it and work the controls against the simulated radio.
-    tap(628 + 294 + 46, 190 + 288 + 22);              // "Radio" button
+    tap(628 + 312 + 37, 190 + 288 + 22);              // "Radio" button
     run(4);                                           // let the front-panel values be polled
     savePpm("test/out/ui/12_radio.ppm");
     tap(50, 243);                                     // LSB
@@ -351,7 +351,7 @@ int main() {
     savePpm("test/out/ui/15_cw_mode.ppm");
 
     // Logger screen: hand-logged CW contact with a macro.
-    tap(628 + 196 + 46, 190 + 288 + 22);              // "SSB/CW" button
+    tap(628 + 156 + 36, 190 + 288 + 22);              // "SSB/CW" button
     run(1);
     CHECK(!app.seq.txEnabled);
     tap(474, 32);                                     // CW
@@ -419,6 +419,33 @@ int main() {
         }
     }
     tap(60, 32);                                      // Back
+    run(0.5);
+
+    // CW trainer screen: Characters, Start (no speaker in the simulator: the tone is silent, the timing runs),
+    // answer the first character wrong by tapping the other key, then Groups and Send.
+    tap(628 + 234 + 36, 190 + 288 + 22);              // "Trainer" button
+    run(0.5);
+    savePpm("test/out/ui/30_trainer_chars.ppm");
+    tap(10 + 75, 128 + 4 + 28);                       // Start
+    run(1.5);
+    tap(10 + 40, 128 + 124 + 40);                     // first key (K)
+    run(0.5);
+    savePpm("test/out/ui/31_trainer_answer.ppm");
+    CHECK(app.cfg.ctN >= 2);
+    tap(124 + 127 + 63, 32);                          // Groups
+    run(0.3);
+    tap(10 + 65, 128 + 4 + 28);                       // Play
+    run(0.3);
+    savePpm("test/out/ui/32_trainer_groups.ppm");
+    tap(124 + 5 * 127 + 63, 32);                      // Send
+    run(0.3);
+    savePpm("test/out/ui/33_trainer_send.ppm");
+    tap(124 + 2 * 127 + 63, 32);                      // Words
+    run(0.3);
+    tap(10 + 65, 128 + 4 + 28);                       // Start: the keyboard comes up
+    run(0.3);
+    savePpm("test/out/ui/34_trainer_words.ppm");
+    tap(70, 32);                                      // Back
     run(0.5);
 
     // Settings screen

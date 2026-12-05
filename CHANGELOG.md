@@ -1,6 +1,16 @@
 # Changes
 
 ## 1.1.30-beta
+- **The board's speaker** (7-inch board: ES8311 codec, speaker connector): the radio's receive audio when
+  switched on (**Spkr on / off** on the main, SSB / CW and trainer screens; Settings, Radio: switch and volume on
+  the touch screen, Settings, Device on the web page), muted while transmitting. Nothing playing for 3 s: the
+  codec and amplifier are switched off.
+- **CW trainer on the touch screen** (Trainer button on the main screen): Characters (tap the character on a key
+  pad; adaptive, Koch or A-Z order, auto add), Groups, Words, Callsigns, QSO and Send (straight key pad or DIT /
+  DAH pads, decoded with your speed), played on the board's speaker. The logic is a C++ port of the web page's
+  trainer (components/core/cwtrain, host test t_cwtrain); settings and character statistics are kept on the board.
+  The main screen's slot button now reads Even / Odd to make room.
+- Settings lines of any length load (they were cut at 200 characters).
 - **FTDI USB-serial cables** (FT232R / FT231X), also **RT Systems** cables (FTDI chips with vendor ID 2100), for
   CAT and CI-V, next to CP210x and CH340. Not yet tried on hardware.
 - Settings, Radio, **CAT cable RTS**: On keeps the CAT port's RTS line on, for a radio with a hardware handshake.

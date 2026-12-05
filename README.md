@@ -72,6 +72,10 @@ On this board the firmware also drives the 7 inch display, so no phone is needed
 - **Log: N** button: opens the logbook screen with the current log's contacts, the current and
   archive counts and **Clear current log** (asks first).
 - Bottom row: FT8/FT4/CW/APRS and band buttons. APRS opens its own screen: map, station list, messages.
+- **Trainer**: the CW trainer (Characters, Groups, Words, Callsigns, QSO, Send) on the screen, played on the
+  board's speaker.
+- **Spkr on / off** (main, SSB/CW and trainer screens): the radio's receive audio on the board's speaker (the
+  speaker connector; the speaker that comes with the board), muted while transmitting. Volume in Settings, Radio.
 
 PSK31 and the log downloads are on the web page only; Settings are on both.
 Touching the screen counts as "operator present" for the TX watchdog, the same as a click on the web page.

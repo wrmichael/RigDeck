@@ -81,6 +81,26 @@ bool Settings::set(const std::string& k, const std::string& v) {
     if (k == "radioType") return toInt(v, 0, 8, radioType);
     if (k == "pttMethod") return toInt(v, 0, 3, pttMethod);
     if (k == "catRts") return toInt(v, 0, 1, catRts);
+    if (k == "spkRadio") return toInt(v, 0, 1, spkRadio);
+    if (k == "spkVol") return toInt(v, 0, 100, spkVol);
+    if (k == "ctWpm") return toInt(v, 5, 50, ctWpm);
+    if (k == "ctEff") return toInt(v, 3, 50, ctEff);
+    if (k == "ctTone") return toInt(v, 300, 1000, ctTone);
+    if (k == "ctVol") return toInt(v, 0, 100, ctVol);
+    if (k == "ctOrder") return toInt(v, 0, 1, ctOrder);
+    if (k == "ctN") return toInt(v, 2, 41, ctN);
+    if (k == "ctAuto") return toInt(v, 0, 1, ctAuto);
+    if (k == "ctKey") return toInt(v, 0, 1, ctKey);
+    if (k == "ctGroups") return toInt(v, 1, 50, ctGroups);
+    if (k == "ctGlen") return toInt(v, 1, 10, ctGlen);
+    if (k == "ctList") return toInt(v, 0, 1, ctList);
+    if (k == "ctOnce") return toInt(v, 0, 1, ctOnce);
+    if (k == "ctQstyle") return toInt(v, 0, 2, ctQstyle);
+    if (k == "ctStats") {
+        if (v.size() > 2000 || v.find('\n') != std::string::npos || v.find('\r') != std::string::npos) return false;
+        ctStats = v;
+        return true;
+    }
     if (k == "dialMode") return toInt(v, 0, 0x17, dialMode);
     if (k == "dialData") return toInt(v, 0, 1, dialData);
     if (k == "dialHz") { long long x = atoll(v.c_str()); if (x < 100000 || x > 470000000LL) return false; dialHz = x; return true; }
@@ -196,7 +216,9 @@ std::string Settings::serialize(bool secrets) const {
     auto I = [&](const char* k, int v) { snprintf(b, sizeof b, "%d", v); S(k, b); };
     S("rigName", rigName); S("call", call); S("grid", grid); S("op", op); S("mySig", mySig); S("mySigInfo", mySigInfo); S("cqTag", cqTag); S("apSsid", apSsid); S("staSsid", staSsid); S("logHost", logHost);
     if (secrets) { S("apPass", apPass); S("staPass", staPass); }
-    I("radioType", radioType); I("pttMethod", pttMethod); I("catRts", catRts); I("dialMode", dialMode); I("dialData", dialData); s += "dialHz=" + std::to_string(dialHz) + "\n"; I("catBaud", catBaud); I("keyWpm", keyWpm);
+    I("radioType", radioType); I("pttMethod", pttMethod); I("catRts", catRts); I("spkRadio", spkRadio); I("spkVol", spkVol);
+    I("ctWpm", ctWpm); I("ctEff", ctEff); I("ctTone", ctTone); I("ctVol", ctVol); I("ctOrder", ctOrder); I("ctN", ctN); I("ctAuto", ctAuto); I("ctKey", ctKey);
+    I("ctGroups", ctGroups); I("ctGlen", ctGlen); I("ctList", ctList); I("ctOnce", ctOnce); I("ctQstyle", ctQstyle); S("ctStats", ctStats); I("dialMode", dialMode); I("dialData", dialData); s += "dialHz=" + std::to_string(dialHz) + "\n"; I("catBaud", catBaud); I("keyWpm", keyWpm);
     for (int i = 0; i < 6; i++) { snprintf(b, sizeof b, "macro%d", i + 1); S(b, macro[i]); }
     I("civAddr", civAddr); I("civBaud", civBaud); I("txFreq", txFreq); I("autoAlc", autoAlc); I("txLevel", txLevel);
     I("opMode", opMode); I("cqParity", cqParity); I("useRR73", useRR73); I("maxRetries", maxRetries);
@@ -242,13 +264,17 @@ std::string Settings::json() const {
 bool Settings::load(const std::string& path) {
     FILE* f = fopen(path.c_str(), "r");
     if (!f) return false;
-    char line[200];
-    while (fgets(line, sizeof line, f)) {
-        std::string l(line);
+    char chunk[256];
+    std::string l;
+    while (fgets(chunk, sizeof chunk, f)) {                 // lines of any length (ctStats can be ~1 kB)
+        l += chunk;
+        if (l.empty() || (l.back() != '\n' && !feof(f))) continue;
         while (!l.empty() && (l.back() == '\n' || l.back() == '\r')) l.pop_back();
         size_t eq = l.find('=');
         if (eq != std::string::npos) set(l.substr(0, eq), l.substr(eq + 1));
+        l.clear();
     }
+    if (!l.empty()) { size_t eq = l.find('='); if (eq != std::string::npos) set(l.substr(0, eq), l.substr(eq + 1)); }
     fclose(f);
     return true;
 }

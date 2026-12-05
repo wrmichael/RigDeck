@@ -576,6 +576,11 @@ table.imp th{color:var(--dim);font-weight:500}
       <label for="dvContrast">Screen contrast</label><span><input type="range" id="dvContrast" min="50" max="150" style="width:220px;vertical-align:middle"> <span id="dvContrastV"></span></span>
     </div>
     <p class="hint">Brightness changes at once. Contrast (100 % = normal) applies after a restart.</p>
+    <div class="form">
+      <label for="s_spkRadio">Radio audio on the board's speaker</label><select id="s_spkRadio"><option value="0">Off</option><option value="1">On (muted while transmitting)</option></select>
+      <label for="s_spkVol">Speaker volume (0 - 100)</label><input id="s_spkVol" type="number" min="0" max="100" style="width:80px">
+    </div>
+    <p class="hint">7-inch screen board only: its speaker connector (the speaker that comes with the board). The switch is also on the touch screen's main, SSB / CW and CW trainer screens; the touch screen's CW trainer plays on this speaker.</p>
     <h4 style="margin:16px 0 4px">Logbook (contacts) and storage</h4>
     <div id="dvStor" style="white-space:pre-line"></div>
     <div class="row" style="margin-top:8px"><button id="eraseall" class="danger">Erase all contact logs (every station)</button> <button id="sdformat" class="danger">Format microSD card</button></div>

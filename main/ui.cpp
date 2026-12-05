@@ -20,6 +20,9 @@
 #include <mutex>
 #include "mapdata.h"
 #include "clock.h"
+#include "cwtrain.h"
+#include "speaker.h"
+#include <random>
 
 
 namespace {
@@ -75,6 +78,11 @@ void onOpenLogger(lv_event_t*);
 void onOpenSettings(lv_event_t*);
 void buildLoggerScreen();
 void refreshLogger(const App::UiState& s);
+void buildTrainerScreen();                        // CW trainer (ui_trainer.inc)
+void refreshTrainer();
+void onOpenTrainer(lv_event_t*);
+lv_obj_t* spkButton(lv_obj_t* parent, int x, int y, int w, int h);   // speaker switch (radio audio on the board's speaker)
+void refreshSpk(const App::UiState& s);
 int shownLogN = -1, shownLogAll = -1;
 uint16_t* wfBuf = nullptr;
 uint16_t lut[256];
@@ -1018,10 +1026,11 @@ void buildLoggerScreen() {
     lv_label_set_long_mode(gInfo, LV_LABEL_LONG_MODE_DOTS);
     gDupe = label(scrLogger, 350, 198, f20, TXC);
     gStatus = label(scrLogger, 0, 198, f16, DIM);
-    lv_obj_set_width(gStatus, 360);
+    lv_obj_set_size(gStatus, 230, 22);
     lv_label_set_long_mode(gStatus, LV_LABEL_LONG_MODE_DOTS);
     lv_obj_set_style_text_align(gStatus, LV_TEXT_ALIGN_RIGHT, 0);
     lv_obj_set_pos(gStatus, W - 374, 200);
+    spkButton(scrLogger, W - 134, 194, 124, 30);
     gRecent = label(scrLogger, 14, 226, f20, TXT);
     lv_obj_set_style_text_line_space(gRecent, 4, 0);
 
@@ -1155,6 +1164,8 @@ const SField kSet[] = {
     {"radioType", "Radio", 2, SK_DROP, 0, "Find automatically\nIcom (CI-V)\nYaesu (FTX-1, FTDX10, FT-991A...)\nQRP Labs QMX / QMX+\nKenwood / Elecraft (TS-2000, K2, KX2...)\nNo CAT (SignaLink / sound card)\nFX-4CR\nXiegu (CI-V)\nKenwood TS-2000", "0|1|2|3|4|5|6|7|8", nullptr},
     {"pttMethod", "PTT", 2, SK_DROP, 0, "CAT command\nSerial RTS (Digirig)\nSerial DTR\nVOX (sound card keys it)", "0|1|2|3", nullptr},
     {"catRts", "CAT cable RTS", 2, SK_DROP, 0, "Off\nOn (TS-2000 handshake)", "0|1", nullptr},
+    {"spkRadio", "Radio audio on the speaker", 2, SK_DROP, 0, "Off\nOn (muted while transmitting)", "0|1", nullptr},
+    {"spkVol", "Speaker volume", 2, SK_NUM, 3, nullptr, nullptr, "0 - 100"},
     {"catBaud", "CAT rate tried first", 2, SK_DROP, 0, "4800\n9600\n19200\n38400\n57600\n115200", "4800|9600|19200|38400|57600|115200", nullptr},
     {"civAddr", "CI-V address (hex)", 2, SK_HEX, 4, nullptr, nullptr, "88 7100 A4 705 94 7300 A2 9700"},
     {"civBaud", "CI-V baud", 2, SK_DROP, 0, "4800\n9600\n19200\n38400\n57600\n115200", "4800|9600|19200|38400|57600|115200", nullptr},
@@ -2133,7 +2144,7 @@ void refresh(lv_timer_t*) {
     setTextColor(lTxEn, s.txEn ? 0x2a0000 : TXT);
     setBg(bTune, s.tune ? TXC : PAN2);
     setTextColor(lTune, s.tune ? 0x2a0000 : TXT);
-    setText(lPar, s.txPar ? "Slot: odd" : "Slot: even");
+    setText(lPar, s.txPar ? "Odd" : "Even");
     if (s.op != shownOp) { shownOp = s.op; matrixCheck(mxOp, 3, s.op); }
     if (s.mode != shownMode) { shownMode = s.mode; matrixCheck(mxMode, 3, modeIndex(s.mode)); }
     int band = -1;
@@ -2163,6 +2174,8 @@ void refresh(lv_timer_t*) {
     aRefresh();
     updNotice(s);
     refreshLogger(s);
+    refreshSpk(s);
+    refreshTrainer();
     refreshSettings(s);
     if (lv_screen_active() == scrLog) {
         if (s.logN != shownLogN || s.logAll != shownLogAll) {       // a contact was logged while the logbook is open
@@ -2271,6 +2284,8 @@ void buildLut() {                                    // black, blue, cyan, yello
         lut[i] = (uint16_t)(((rgb[0] >> 3) << 11) | ((rgb[1] >> 2) << 5) | (rgb[2] >> 3));
     }
 }
+
+#include "ui_trainer.inc"
 
 }  // namespace
 
@@ -2590,16 +2605,21 @@ extern "C" void ui_create(void) {
     button(pan, 2 * (bw + 6), 144, bw, 52, "Log QSO", onLogDx, nullptr, 0x1f5a3a);   // log now, even unfinished, then CQ
     button(pan, 3 * (bw + 6), 144, PW - 3 * (bw + 6), 52, "Clear", onClear);
     lQso = label(pan, 4, 204, f20, TXT, "No QSO in progress");
+    lv_obj_set_width(lQso, PW - 138);
+    lv_label_set_long_mode(lQso, LV_LABEL_LONG_MODE_WRAP);
+    spkButton(pan, PW - 128, 200, 128, 44);
     lMeters = label(pan, 4, 258, f16, DIM);
-    const int qw = (PW - 18) / 4;
-    bPar = button(pan, 0, 288, qw, 44, "Slot: even", onParity, &lPar);
+    const int qw = (PW - 24) / 5;
+    bPar = button(pan, 0, 288, qw, 44, "Even", onParity, &lPar);
     lv_obj_set_style_text_font(lPar, f16, 0);
     button(pan, qw + 6, 288, qw, 44, "Log: 0", onOpenLog, &lLogBtn);
     lv_obj_set_style_text_font(lLogBtn, f16, 0);
-    lv_obj_t *lRadioBtn, *lLoggerBtn;
+    lv_obj_t *lRadioBtn, *lLoggerBtn, *lTrainBtn;
     button(pan, 2 * (qw + 6), 288, qw, 44, "SSB/CW", onOpenLogger, &lLoggerBtn);
     lv_obj_set_style_text_font(lLoggerBtn, f16, 0);
-    button(pan, 3 * (qw + 6), 288, PW - 3 * (qw + 6), 44, "Radio " LV_SYMBOL_RIGHT, onOpenRadio, &lRadioBtn);
+    button(pan, 3 * (qw + 6), 288, qw, 44, "Trainer", onOpenTrainer, &lTrainBtn);
+    lv_obj_set_style_text_font(lTrainBtn, f16, 0);
+    button(pan, 4 * (qw + 6), 288, PW - 4 * (qw + 6), 44, "Radio " LV_SYMBOL_RIGHT, onOpenRadio, &lRadioBtn);
     lv_obj_set_style_text_font(lRadioBtn, f16, 0);
 
     // bottom bar: mode and band
@@ -2615,6 +2635,7 @@ extern "C" void ui_create(void) {
     buildLoggerScreen();
     buildAprsScreen();
     buildSettingsScreen();
+    buildTrainerScreen();
     lv_timer_create(refresh, 200, nullptr);
     lv_timer_create(refreshWaterfall, 125, nullptr);
     refresh(nullptr);
