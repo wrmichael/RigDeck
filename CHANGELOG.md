@@ -1,6 +1,9 @@
 # Changes
 
 ## 1.1.35-beta
+- Speaker (7B): the amplifier enable (GPIO 53, NS4150B) is now driven by RigDeck itself as well, and the codec is
+  unmuted when opened. The log says when the speaker goes on (radio / tone, volume) and, when it goes off, how
+  many 20 ms blocks were written, refused, and the loudest sample: to find out where the sound stops.
 - Grid from GPS: a position is used only after it has been there for 2 minutes, and a new square only when two
   checks a minute apart agree. A first fix can be kilometres off (a GPS module set EM69MQ, then a minute later
   EM69OW, 2026-12-06).

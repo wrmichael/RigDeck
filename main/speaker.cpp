@@ -19,11 +19,13 @@
 #include "esp_timer.h"
 #include "bsp/esp-bsp.h"
 #include "esp_codec_dev.h"
+#include "driver/gpio.h"
 
 static const char* TAG = "speaker";
 static const int RATE = 16000, BLOCK = 320;              // 20 ms
 static const int RING = 8192;                            // radio audio, about 0.5 s at 16 kHz
 static const int RAMP = 80;                              // 5 ms key edges
+static const gpio_num_t PA_PIN = GPIO_NUM_53;            // NS4150B enable (PA_Ctrl, active high; Waveshare 7B wiki)
 
 static esp_codec_dev_handle_t s_dev = nullptr;
 static bool s_open = false;
@@ -111,6 +113,8 @@ static bool tone(int16_t* buf) {
 static void spkTask(void*) {
     int16_t* buf = (int16_t*)heap_caps_malloc(BLOCK * sizeof(int16_t), MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
     int lastVol = -1;
+    int64_t openedAt = 0;
+    int blocks = 0, fails = 0, peak = 0;
     for (;;) {
         memset(buf, 0, BLOCK * sizeof(int16_t));
         bool sound = false;
@@ -127,7 +131,8 @@ static void spkTask(void*) {
             }
         }
         s_r.store(r, std::memory_order_relaxed);
-        if (tone(buf)) sound = true;
+        bool tone0 = tone(buf);
+        if (tone0) sound = true;
         int64_t now = esp_timer_get_time() / 1000;
         // the switch on keeps the codec open through a transmission (silence then): closing and opening it at every
         // FT8 transmission clicked and logged an I2S error each time
@@ -140,15 +145,24 @@ static void spkTask(void*) {
             fs.sample_rate = RATE;
             s_open = esp_codec_dev_open(s_dev, &fs) == ESP_CODEC_DEV_OK;
             if (!s_open) { ESP_LOGW(TAG, "could not open the codec"); vTaskDelay(pdMS_TO_TICKS(2000)); continue; }
+            esp_codec_dev_set_out_mute(s_dev, false);
+            gpio_set_level(PA_PIN, 1);                               // the amplifier on (the BSP should do it too)
             lastVol = -1;
+            openedAt = now; blocks = 0; fails = 0; peak = 0;
+            ESP_LOGI(TAG, "on (%s), volume %d", radio ? (tone0 ? "radio + tone" : "radio") : "tone", s_vol.load());
         } else if (!want && s_open) {
+            gpio_set_level(PA_PIN, 0);
             esp_codec_dev_close(s_dev);
             s_open = false;
+            ESP_LOGI(TAG, "off after %d s: %d blocks of 20 ms written, %d refused, loudest sample %d (%d %% of full scale)",
+                     (int)((now - openedAt) / 1000), blocks, fails, peak, peak * 100 / 32767);
         }
         if (!s_open) { vTaskDelay(pdMS_TO_TICKS(20)); continue; }
         int v = s_vol.load();
         if (v != lastVol) { esp_codec_dev_set_out_vol(s_dev, v); lastVol = v; }
-        esp_codec_dev_write(s_dev, buf, BLOCK * sizeof(int16_t));   // blocks until the DMA has room
+        for (int i = 0; i < BLOCK; i++) { int a = abs(buf[i]); if (a > peak) peak = a; }
+        if (esp_codec_dev_write(s_dev, buf, BLOCK * sizeof(int16_t)) == ESP_CODEC_DEV_OK) blocks++;   // blocks until the DMA has room
+        else if (++fails <= 3) ESP_LOGW(TAG, "write refused");
     }
 }
 
@@ -156,7 +170,12 @@ void spk_start() {
     s_ring = (int16_t*)heap_caps_calloc(RING, sizeof(int16_t), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
     s_dev = bsp_audio_codec_speaker_init();
     if (!s_dev || !s_ring) { ESP_LOGW(TAG, "no speaker codec (ES8311) found"); s_dev = nullptr; return; }
-    ESP_LOGI(TAG, "speaker ready (ES8311, 16 kHz)");
+    gpio_config_t pa = {};
+    pa.pin_bit_mask = 1ULL << PA_PIN;
+    pa.mode = GPIO_MODE_OUTPUT;
+    gpio_config(&pa);
+    gpio_set_level(PA_PIN, 0);
+    ESP_LOGI(TAG, "speaker ready (ES8311, 16 kHz, amplifier on GPIO %d)", (int)PA_PIN);
     xTaskCreatePinnedToCore(spkTask, "speaker", 4096, nullptr, 4, nullptr, 0);
 }
 
