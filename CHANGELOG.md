@@ -1,5 +1,10 @@
 # Changes
 
+## 1.1.35-beta
+- Grid from GPS: a position is used only after it has been there for 2 minutes, and a new square only when two
+  checks a minute apart agree. A first fix can be kilometres off (a GPS module set EM69MQ, then a minute later
+  EM69OW, 2026-12-06).
+
 ## 1.1.34-beta
 - **CW macro sets**: up to 8 named sets of 6 macros, General and POTA to start with. Choose the set beside the
   macro buttons (web page list; touch screen amber button, each tap the next set). Settings, CW: New set (copies

@@ -1089,12 +1089,19 @@ void App::tick() {
     // GPS, a USB GPS or a module on the header), changed only between contacts. The settings file is written when
     // the 4-character square changes, else at most every 10 minutes (a mobile station crosses 6-character squares
     // often). FT8 sends the first 4 characters; the log gets all 6.
-    if (cfg.gridGps && gpsPosMono_ && mono - gpsPosMono_ < 60000 && mono - gridGpsMono_ >= 60000 &&
+    // A first fix can be some kilometres off (2026-12-06: EM69MQ, a minute later EM69OW): the position must have
+    // been there for 2 minutes, and a new square must come out the same in two checks in a row.
+    bool posNow = gpsPosMono_ && mono - gpsPosMono_ < 60000;
+    if (!posNow) gpsFreshSince_ = 0;
+    else if (!gpsFreshSince_) gpsFreshSince_ = mono;
+    if (cfg.gridGps && posNow && mono - gpsFreshSince_ >= 120000 && mono - gridGpsMono_ >= 60000 &&
         seq.dxCall.empty() && txState_ != ST_TX) {
         gridGpsMono_ = mono;
         std::string g = aprs::gridOf(gpsLat_, gpsLon_), old = cfg.grid;
         for (auto& ch : old) ch = (char)toupper((unsigned char)ch);
-        if (!g.empty() && g != old) {
+        bool twice = g == gridCand_;
+        gridCand_ = g;
+        if (!g.empty() && g != old && twice) {
             bool square = old.substr(0, 4) != g.substr(0, 4);
             cfg.grid = g;
             syncSeq();

@@ -917,8 +917,22 @@ int main() {
         for (int i = 0; i < 10; i++) { simMs += 10; app.tick(); }
         CHECK(app.cfg.grid == "EM69");
         app.command("set", {{"gridGps", "1"}});
-        app.usbGpsRx((const uint8_t*)rmc.data(), rmc.size());
-        for (int i = 0; i < 10; i++) { simMs += 10; app.tick(); }
+        // fixes once a second: the first 2 minutes are not used, then the same square twice in a row
+        auto fixes = [&](int secs, const char* lat, const char* lon) {
+            for (int k = 0; k < secs; k++) {
+                static int t = 0;
+                int ts = 183006 + t++;
+                char body[120];
+                snprintf(body, sizeof body, "GPRMC,%02d%02d%02d.00,A,%s,N,%s,W,0.0,0.0,191126,,,A", ts / 10000 % 24, (ts / 100 % 100 + ts % 100 / 60) % 60,
+                         ts % 100 % 60, lat, lon);
+                std::string m = nmea(body);
+                app.usbGpsRx((const uint8_t*)m.data(), m.size());
+                for (int i = 0; i < 100; i++) { simMs += 10; app.tick(); }
+            }
+        };
+        fixes(110, "3955.000", "08648.000");                                       // a first fix 25 km off (EM69OW)
+        CHECK(app.cfg.grid == "EM69");
+        fixes(130, "3946.000", "08609.000");                                       // then the right one
         CHECK(app.cfg.grid == "EM69WS" && app.seq.myGrid == "EM69WS");
         {   // the GPS status: the USB GPS with its fix, position and grid
             App::GpsView v = app.gpsView();
