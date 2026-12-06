@@ -17,7 +17,7 @@ std::vector<App::MapContact> mList;
 int mScanned = 0;
 
 struct BandColor { const char* band; uint32_t rgb; };
-const BandColor kBandColors[] = {{"160m", 0x9b59b6}, {"80m", 0x5dade2}, {"60m", 0x48c9b0}, {"40m", 0x3fcf8e}, {"30m", 0xa3d94e},
+const BandColor kBandColors[] = {{"160m", 0x9b59b6}, {"80m", 0x5dade2}, {"60m", 0x48c9b0}, {"40m", 0x3fcf8e}, {"30m", 0xd35cff},
                                  {"20m", 0xf4d03f}, {"17m", 0xf5a742}, {"15m", 0xeb6e4b}, {"12m", 0xe84a8a}, {"10m", 0xc39bd3},
                                  {"6m", 0xf8f8f8}, {"2m", 0x85c1e9}, {"70cm", 0x76d7c4}};
 uint32_t bandRgb(const std::string& b) {

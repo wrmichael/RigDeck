@@ -5,6 +5,7 @@
   (found by 1.1.31's search), in the form "N 39-46-00" / "W 086-09-00". That form is now read (the dashes were
   taken for a minus sign). While the radio has no fix it answers 0, 0: logged as "no GPS position yet" and not
   used. The menu numbers that did not answer are no longer listed once one set answers.
+- Contacts map: 30 m dots violet (they looked like 20 m on the screen).
 - FTX-1 clock: when the radio's date or time cannot be used, the log shows its DT0 / DT1 answers (e.g. a date
   before 2020 while its clock has not been set by GPS).
 
