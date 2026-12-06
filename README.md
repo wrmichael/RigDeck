@@ -70,7 +70,12 @@ On this board the firmware also drives the 7 inch display, so no phone is needed
 - Band activity: tap a line to work that station. Blue = CQ, red = calling you, amber = your TX.
 - Enable TX / HALT TX, Manual / Auto CQ / Auto hunt (answer CQs), CQ, Tune, Clear, TX slot.
 - **Log: N** button: opens the logbook screen with the current log's contacts, the current and
-  archive counts and **Clear current log** (asks first).
+  archive counts and **Clear current log** (asks first). **Map** there: the contacts map, where the newest
+  contacts in the log are (from their grid squares; FT8 / FT4 and any contact logged with a grid), coloured by band,
+  with your own square as a gold cross. Zoom from 1000 km to the whole world, tap a dot for the call, band, mode,
+  date, distance and bearing, tap the empty map to move there. How many contacts: Settings, Logging, **Contacts on
+  the map** (10 - 2000, default 200). It draws on the same map file as APRS (on the microSD card, fetched once with
+  Get map); without it the dots and a latitude / longitude grid are shown.
 - Bottom row: FT8/FT4/CW/APRS and band buttons. APRS opens its own screen: map, station list, messages.
 - **Trainer**: the CW trainer (Characters, Groups, Words, Callsigns, QSO, Send) on the screen, played on the
   board's speaker.

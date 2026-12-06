@@ -595,6 +595,45 @@ int main() {
     tap(60, 32);                                      // Back
     run(0.5);
 
+    // Contacts map: logbook, Map. Dots from the log's grid squares on the map file, coloured by band.
+    if (FILE* mf = fopen("docs/map/rigdeck-map.rdm", "rb")) {
+        fseek(mf, 0, SEEK_END);
+        long n = ftell(mf);
+        fseek(mf, 0, SEEK_SET);
+        uint8_t* m = (uint8_t*)malloc((size_t)n);
+        CHECK(m && fread(m, 1, (size_t)n, mf) == (size_t)n);
+        fclose(mf);
+        ui_set_map(m, (size_t)n);
+        run(0.5);
+        struct { const char* call; const char* grid; const char* freq; } qs[] = {
+            {"K1ABC", "FN42", "14.074"}, {"W6OAT", "CM87", "14.074"}, {"N4DEF", "EM73", "7.074"}, {"K7PRK", "DN17", "7.074"},
+            {"VE3ABC", "FN03", "10.136"}, {"W5XYZ", "EM12", "21.074"}, {"KD9QRS", "EN52", "3.573"}, {"K0ABC", "DM79", "28.074"},
+            {"G4AAA", "IO91", "14.074"}, {"VK2DEF", "QF56", "14.074"}, {"JA1ZZZ", "PM95", "21.074"}, {"PY2AA", "GG66", "28.074"},
+            {"N0GRID", "", "14.074"}};
+        for (const auto& q : qs) app.command("logqso", {{"call", q.call}, {"grid", q.grid}, {"freq", q.freq}, {"mode", "CW"}});
+        std::vector<App::MapContact> mc;
+        int scanned = 0;
+        app.logMapContacts(200, mc, scanned);
+        CHECK(mc.size() == 12 && mc[0].call == "PY2AA" && mc[0].band == "10m" && fabs(mc[0].lat + 23.5) < 0.01);
+        app.logMapContacts(5, mc, scanned);
+        CHECK(scanned == 5 && mc.size() == 4);                     // the newest 5: one of them has no grid
+        tap(628 + 78 + 36, 190 + 288 + 22);           // Log
+        run(0.5);
+        tap(1024 - 380 + 60, 32);                     // Map
+        run(1);
+        savePpm("test/out/ui/38_logmap.ppm");
+        tap(300 + 28, 32);                            // zoom out: 16000 km
+        tap(300 + 28, 32);                            // the world
+        run(1);
+        savePpm("test/out/ui/39_logmap_world.ppm");
+        tap(70, 32);                                  // Back to the logbook
+        run(0.3);
+        tap(70, 32);                                  // Back to the main screen
+        run(0.5);
+        ui_set_map(nullptr, 0);
+        run(0.5);
+    }
+
     {   // "Update available" notice: a newer Beta seen on the RigDeck site, Beta notice on (build default in a Beta)
         std::string keep = app.fwVersion;
         app.fwVersion = "1.1.6-beta";

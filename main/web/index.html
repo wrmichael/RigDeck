@@ -527,8 +527,10 @@ table.imp th{color:var(--dim);font-weight:500}
       <label for="s_logProto">Send log to</label><select id="s_logProto"><option value="0">Nowhere (file only)</option><option value="1">TCP, ADIF text</option><option value="2">UDP, ADIF text</option><option value="3">UDP, WSJT-X format</option></select>
       <label for="s_logHost">Logger address</label><input id="s_logHost" placeholder="192.168.4.2">
       <label for="s_logPort">Logger port</label><input id="s_logPort" inputmode="numeric">
+      <label for="s_logMapN">Contacts on the map</label><input id="s_logMapN" type="number" min="10" max="2000" style="width:90px">
     </div>
     <p class="hint">Each logged contact can also go to a logging program on your network, as ADIF text over TCP or UDP, or in the WSJT-X format. The log files on the device and the downloads on the Log tab are kept either way.</p>
+    <p class="hint"><b>Contacts on the map</b>: the touch screen's contacts map (Logbook, Map) shows where the newest this many contacts in the log are, from their grid squares, coloured by band. It draws on the same map file as APRS (Settings, APRS).</p>
   </div>
   <div class="setsub hide" data-st="gps">
     <h3>GPS and clock now</h3>

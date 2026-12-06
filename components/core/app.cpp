@@ -2665,6 +2665,31 @@ void App::uiLogTail(size_t max, std::vector<UiLogEntry>& out) {
     }
 }
 
+void App::logMapContacts(size_t max, std::vector<MapContact>& out, int& scanned) {
+    out.clear();
+    scanned = 0;
+    std::lock_guard<std::mutex> lk(mtx_);
+    RecVec recs;
+    int first = -1;
+    if (!adifTail(logPath(), max, recs, first)) return;
+    scanned = (int)recs.size();
+    for (size_t i = recs.size(); i > 0; i--) {
+        std::string_view r = recs[i - 1];
+        MapContact c;
+        c.grid = adifField(r, "GRIDSQUARE");
+        for (auto& ch : c.grid) ch = (char)toupper((unsigned char)ch);
+        if (c.grid.size() > 6) c.grid.resize(6);
+        if (!aprs::gridCentre(c.grid, c.lat, c.lon)) continue;
+        c.call = adifField(r, "CALL");
+        c.band = adifField(r, "BAND");
+        c.mode = adifField(r, "SUBMODE");
+        if (c.mode.empty()) c.mode = adifField(r, "MODE");
+        std::string d = adifField(r, "QSO_DATE"), t = adifField(r, "TIME_ON");
+        if (d.size() == 8 && t.size() >= 4) c.when = d.substr(0, 4) + "-" + d.substr(4, 2) + "-" + d.substr(6, 2) + " " + t.substr(0, 2) + ":" + t.substr(2, 2) + "Z";
+        out.push_back(c);
+    }
+}
+
 // The time in an NMEA sentence is the second it describes; the receiver starts sending it a
 // little later (cfg.gpsDelayMs). After the first fix the clock is only nudged when the averaged
 // error passes 25 ms, and never while transmitting, so slot timing does not jitter.

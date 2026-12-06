@@ -1,5 +1,13 @@
 # Changes
 
+## 1.1.32-beta
+- **Contacts map** (touch screen, Logbook, **Map**): where the newest contacts in the log are, from their grid
+  squares (FT8 / FT4 and any contact logged with a grid), coloured by band, your own square as a gold cross. Zoom
+  from 1000 km to the whole world, Home, tap a dot for call, grid, band, mode, date, distance and bearing, tap the
+  empty map to centre there. Settings, Logging, **Contacts on the map**: how many of the newest contacts (10 - 2000,
+  default 200). The outlines are the APRS map file on the microSD card (world-wide countries, states, lakes), so
+  nothing more to download.
+
 ## 1.1.31-beta
 - FTX-1 clock and position: the log now says why a reading was not used. "radio clock: the radio's clock did not
   tick in 2.6 s (DT1 stayed hh:mm:ss ...)" (first 5 times), and "FTX-1 menu: the radio answers ? to EX..." when

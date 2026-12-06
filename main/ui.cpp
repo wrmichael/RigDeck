@@ -24,6 +24,7 @@
 #include "speaker.h"
 #include <random>
 #include <ctime>
+#include <strings.h>
 
 
 namespace {
@@ -85,6 +86,8 @@ void onOpenTrainer(lv_event_t*);
 lv_obj_t* spkButton(lv_obj_t* parent, int x, int y, int w, int h);   // speaker switch (radio audio on the board's speaker)
 void refreshSpk(const App::UiState& s);
 void buildGpsScreen();                            // GPS and clock status (ui_gps.inc)
+void buildLogMapScreen();                         // contacts map (ui_logmap.inc)
+void onOpenLogMap(lv_event_t*);
 void refreshGps(bool force);
 void onOpenGps(lv_event_t*);
 int shownLogN = -1, shownLogAll = -1;
@@ -544,6 +547,7 @@ void buildLogScreen() {
     label(head, 160, 16, f28, TXT, "Logbook");
     lLogCounts = label(head, 320, 22, f20, AMB);
     button(head, W - 250, 8, 240, 48, LV_SYMBOL_REFRESH "  Undo delete", onUndoDelete);
+    button(head, W - 380, 8, 120, 48, LV_SYMBOL_GPS "  Map", onOpenLogMap);
 
     const int TH = H - 64 - 76;
     logTable = lv_table_create(scrLog);
@@ -1185,6 +1189,7 @@ const SField kSet[] = {
     {"logProto", "Send log to", 4, SK_DROP, 0, "Nowhere (file only)\nTCP, ADIF text\nUDP, ADIF text\nUDP, WSJT-X format", "0|1|2|3", nullptr},
     {"logHost", "Logger address", 4, SK_TEXT, 40, nullptr, nullptr, "192.168.4.2"},
     {"logPort", "Logger port", 4, SK_NUM, 5, nullptr, nullptr, "2237"},
+    {"logMapN", "Contacts on the map", 4, SK_NUM, 4, nullptr, nullptr, "10 - 2000, the newest (Logbook, Map)"},
     {"apSsid", "Hotspot name", 5, SK_TEXT, 32, nullptr, nullptr, "own name per unit, e.g. RigDeck-Mobile"},
     {"apPass", "Hotspot password", 5, SK_PASS, 63, nullptr, nullptr, "unchanged"},
     {"staSsid", "Home network name", 5, SK_TEXT, 32, nullptr, nullptr, "optional, 2.4 GHz"},
@@ -2293,6 +2298,7 @@ void buildLut() {                                    // black, blue, cyan, yello
 
 #include "ui_trainer.inc"
 #include "ui_gps.inc"
+#include "ui_logmap.inc"
 
 }  // namespace
 
@@ -2648,6 +2654,7 @@ extern "C" void ui_create(void) {
     buildSettingsScreen();
     buildTrainerScreen();
     buildGpsScreen();
+    buildLogMapScreen();
     lv_timer_create(refresh, 200, nullptr);
     lv_timer_create(refreshWaterfall, 125, nullptr);
     refresh(nullptr);

@@ -112,6 +112,10 @@ public:
 
     struct UiLogEntry { std::string when, call, grid, band, mode, sent, rcvd, date, time, freq, name, comment; int idx = -1; };
     void uiLogTail(size_t max, std::vector<UiLogEntry>& out);
+    // Contacts map: of the newest max contacts in the log, those with a grid square (GRIDSQUARE), newest first, at
+    // the centre of their square. scanned = how many contacts were looked at.
+    struct MapContact { std::string call, grid, band, mode, when; double lat = 0, lon = 0; };
+    void logMapContacts(size_t max, std::vector<MapContact>& out, int& scanned);
     // newest entry of "recently deleted" (idx -1 if none) and how many there are
     void uiTrashNewest(UiLogEntry& e, int& count);
     bool uiWorked(const std::string& call);                        // already in the log on the band the radio is on      // newest first, from the current log file
