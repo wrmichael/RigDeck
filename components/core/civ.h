@@ -194,7 +194,7 @@ private:
     int posSet_ = 0;                                   // which of kPosItems the radio answers (cat.cpp)
     int myPosMode_ = -1;                               // FTX-1 MY POSITION: 0 GPS, 1 MANUAL
     std::string latRaw_, lonRaw_, posRaw_;
-    std::string clkNote_, exRefused_, lastOut_;        // lastOut_: the last text command sent (what a "?" answers)
+    std::string clkNote_, exRefused_, lastOut_, clkDt0Raw_, clkDt1Raw_;        // lastOut_: the last text command sent (what a "?" answers)
     int clkStuck_ = 0;
     void exAnswer(const std::string& a);
     void clockPoll(int64_t now);                        // mtx_ is held

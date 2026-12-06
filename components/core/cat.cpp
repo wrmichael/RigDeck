@@ -261,7 +261,8 @@ void Radio::clockPoll(int64_t now) {                                    // mtx_ 
         if (clkSec_ >= 0)
             snprintf(b, sizeof b, "the radio's clock did not tick in 2.6 s (DT1 stayed %02d:%02d:%02d, %d time(s) so far); not used", clkSec_ / 3600,
                      clkSec_ / 60 % 60, clkSec_ % 60, ++clkStuck_);
-        else snprintf(b, sizeof b, "no answer to DT1 in 2.6 s (%d time(s) so far)", ++clkStuck_);
+        else snprintf(b, sizeof b, "the radio's date / time cannot be used: DT0 '%s', DT1 '%s' (%d time(s) so far)", clkDt0Raw_.c_str(),
+                      clkDt1Raw_.c_str(), ++clkStuck_);
         clkNote_ = b;
         return;
     }
@@ -278,6 +279,8 @@ void Radio::clockAnswer(const std::string& a) {                         // "DT0Y
     if (a.size() < 3) return;
     int64_t now = clk::monoMs();
     std::lock_guard<std::mutex> lk(mtx_);
+    if (a[2] == '0') clkDt0Raw_ = a.substr(0, 20);
+    else if (a[2] == '1') clkDt1Raw_ = a.substr(0, 20);
     if (a[2] == '0' && a.size() == 11) {
         int y = digits(3, 4), m = digits(7, 2), d = digits(9, 2);
         if (y >= 2020 && m >= 1 && m <= 12 && d >= 1 && d <= 31) { clkDays_ = daysFromCivil(y, m, d); clockState = 1; }
@@ -311,9 +314,10 @@ void Radio::clockAnswer(const std::string& a) {                         // "DT0Y
 static bool parseDms(const std::string& raw, bool lon, double& out) {
     std::string d;
     int sign = 0;
-    for (char c : raw) {
-        if (c == 'N' || c == 'E' || c == '+') sign = 1;
-        else if (c == 'S' || c == 'W' || c == '-') sign = -1;
+    for (char c : raw) {                                                 // "N 39-46-00" / "W 086-09-00" (MAIN V01-10):
+        if (c == 'N' || c == 'E') sign = 1;                              // the letter gives the hemisphere, the dashes
+        else if (c == 'S' || c == 'W') sign = -1;                        // only separate; a sign counts only up front
+        else if ((c == '+' || c == '-') && d.empty() && !sign) sign = c == '+' ? 1 : -1;
         else if (isdigit((unsigned char)c)) d += c;
     }
     size_t want = lon ? 7 : 6;                                           // dddmmss / ddmmss
@@ -342,11 +346,19 @@ void Radio::exAnswer(const std::string& a) {
     else if (item == n[2]) {
         lonRaw_ = v;
         double la, lo;
-        bool ok = parseDms(latRaw_, false, la) && parseDms(lonRaw_, true, lo) && !(la == 0 && lo == 0);
+        bool parsed = parseDms(latRaw_, false, la) && parseDms(lonRaw_, true, lo);
+        bool ok = parsed && !(la == 0 && lo == 0);                       // 0, 0: the radio has no fix yet
         char dec[64] = "";
         if (ok) snprintf(dec, sizeof dec, " = %.5f, %.5f", la, lo);
+        else if (parsed) snprintf(dec, sizeof dec, " (0, 0: no GPS position yet)");
         posRaw_ = std::string("(menu ") + n[0][0] + n[0][1] + "-" + n[0][2] + n[0][3] + "-" + n[0][4] + n[0][5] + ") MY POSITION " + (myPosMode_ == 0 ? "GPS" : myPosMode_ == 1 ? "MANUAL" : "?") + ", LATITUDE '" + latRaw_ +
-                  "', LONGITUDE '" + lonRaw_ + "'" + (ok ? dec : " (format not understood yet)");
+                  "', LONGITUDE '" + lonRaw_ + "'" + (parsed ? dec : " (format not understood yet)");
+        // these numbers answer: the ones refused before are no longer of interest
+        for (int k = 0; k < 3; k++) if (k != posSet_) for (int j = 0; j < 3; j++) {
+            size_t at = exRefused_.find(std::string("EX") + kPosItems[k][j]);
+            if (at != std::string::npos) exRefused_.erase(at, at + 8 < exRefused_.size() ? 9 : 8);
+        }
+        while (!exRefused_.empty() && exRefused_.back() == ' ') exRefused_.pop_back();
         if (ok && myPosMode_ == 0) {
             gpsLat_ = la; gpsLon_ = lo; gpsMono_ = clk::monoMs();
             gpsState = 1;

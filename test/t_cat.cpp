@@ -34,7 +34,7 @@ struct FakeText {
     bool tzAns = true;
     bool clockStopped = false, menuRefused = false;
     std::string posBase = "0501";                     // the radio's MY POSITION numbering: "0501" 08..10, "0502" 01..03   // as Wayne's FTX-1 on 2026-12-05: DT1 stuck, "?" to EX0501xx
-    std::string myPos = "0", lat = "N394600", lon = "W0860900";   // EX050108 / 09 / 10 (the exact format is a guess)
+    std::string myPos = "0", lat = "N 39-46-00", lon = "W 086-09-00";   // MY POSITION / LATITUDE / LONGITUDE, as MAIN V01-10 answers
     std::string line, km, keyed;
     std::vector<std::string> log;
     void say(const std::string& s) { std::string t = s + ";"; r->onRx((const uint8_t*)t.data(), t.size()); }
@@ -415,7 +415,7 @@ int main() {
         d.write = [&h](const uint8_t* x, size_t n) { h.rx(x, n); return true; };
         d.setProto(RP_YAESU); d.requestId(); run(d, 3000);
         CHECK(!d.gpsPos(la, lo, pm) && d.yaesuPosRaw().find("not understood") != std::string::npos);
-        h.myPos = "1"; h.lat = "N394600"; h.lon = "W0860900"; run(d, 61000);        // MANUAL: not taken as GPS
+        h.myPos = "1"; h.lat = "N 39-46-00"; h.lon = "W 086-09-00"; run(d, 61000);        // MANUAL: not taken as GPS
         CHECK(!d.gpsPos(la, lo, pm) && d.yaesuPosRaw().find("MY POSITION MANUAL") != std::string::npos);
         // a radio without a time zone answer: no clock reading, marked after 3 tries
         Radio z; FakeText k; k.r = &z; k.yid = "ID0800"; k.hasClock = true; k.tzAns = false; k.clockUtc0 = 1796400000000LL;
@@ -441,6 +441,18 @@ int main() {
         v.write = [&o](const uint8_t* x, size_t n) { o.rx(x, n); return true; };
         v.setProto(RP_YAESU); v.requestId(); run(v, 6000);
         CHECK(v.gpsPos(la, lo, pm) && fabs(la - 39.7667) < 0.001 && v.yaesuPosRaw().find("(menu 05-02-01) MY POSITION GPS") == 0);
+        CHECK(v.yaesuMenuRefused().empty());                                        // 05-01-08 refused, then 05-02-01 answered
+        // no fix yet: the radio answers 0, 0 (2026-12-05: "N 00-00-00", "E 000-00-00"); not used, said so
+        Radio u; FakeText p; p.r = &u; p.yid = "ID0800"; p.posBase = "0502"; p.lat = "N 00-00-00"; p.lon = "E 000-00-00";
+        u.write = [&p](const uint8_t* x, size_t n) { p.rx(x, n); return true; };
+        u.setProto(RP_YAESU); u.requestId(); run(u, 6000);
+        CHECK(!u.gpsPos(la, lo, pm) && u.yaesuPosRaw().find("no GPS position yet") != std::string::npos);
+        // a clock not set yet (no GPS): DT0 with a date before 2020; the note shows both answers
+        Radio c; FakeText cf; cf.r = &c; cf.yid = "ID0800"; cf.hasClock = true; cf.clockUtc0 = 946684800000LL;   // 2000-01-01
+        c.write = [&cf](const uint8_t* x, size_t n) { cf.rx(x, n); return true; };
+        c.setProto(RP_YAESU); c.requestId(); run(c, 1500);
+        c.clockWanted = true; run(c, 5000);
+        CHECK(!c.radioClock(utc, at) && c.yaesuClockNote().find("DT0 'DT020000101'") != std::string::npos);
     }
     {   // ---------------- Yaesu FTDX10: FTX-1 commands, PC in plain watts
         Radio r; FakeText f; f.r = &r; f.yid = "ID0761"; f.watts = 50;
