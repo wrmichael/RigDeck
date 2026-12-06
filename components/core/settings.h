@@ -62,6 +62,16 @@ struct Settings {
         "My call|{MYCALL}",
         "AGN?|AGN?",
     };
+    // CW macro sets ("POTA", "Contest", ...): up to 8, each "Name~Label|text~Label|text~..." (6 macros; '~' is not
+    // Morse, so it separates). macro[] above is the chosen set (msetOn); changing a macro changes that set too.
+    static const int kMsets = 8;
+    std::string mset[kMsets] = {
+        "General~CQ|CQ CQ DE {MYCALL} {MYCALL} K~His call|{CALL}~Report|{CALL} UR {RST} {RST} BK~TU 73|TU 73 DE {MYCALL} E E~My call|{MYCALL}~AGN?|AGN?",
+        "POTA~CQ POTA|CQ POTA CQ POTA DE {MYCALL} {MYCALL} K~His call|{CALL}~Report|{CALL} GM UR {RST} {RST} BK~TU 73|RR TU 73 DE {MYCALL} {REF} E E~QRZ|QRZ POTA DE {MYCALL} K~AGN?|AGN?",
+    };
+    int msetOn = 1;                      // 1..8
+    bool selectMacroSet(int n);          // make set n the macros on the buttons
+    std::string msetName(int n) const;   // "" = empty slot
     int tuneRadio = 0;                   // 1 = Tune starts the radio's tuner / ATAS (Yaesu AC002) instead of a carrier
     int usbFullSpeed = 1;                // 1 = radio USB port at full speed (reaches chips behind a high-speed hub, FTX-1)
     int gpsClock = 0;                    // 1 = set the clock from GPS sentences on the radio's second USB serial port

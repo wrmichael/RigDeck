@@ -545,6 +545,26 @@ int main() {
             CHECK(st.size() > 1000 && app4.cfg.ctStats == st && app4.cfg.spkRadio == 1 && app4.cfg.spkVol == 35 && app4.cfg.ctWpm == 25);
             CHECK(app4.cfg.catRts == 1 && app4.cfg.catBaud == 57600);                // the lines after it still load
         }
+        {                                                                          // CW macro sets
+            CHECK(app2.cfg.msetOn == 1 && app2.cfg.msetName(1) == "General" && app2.cfg.msetName(2) == "POTA" && app2.cfg.msetName(3).empty());
+            app2.command("set", {{"macro2", "Call|{CALL} {CALL}"}});                // edits the set in use
+            CHECK(app2.cfg.mset[0].find("~Call|{CALL} {CALL}~") != std::string::npos);
+            app2.command("set", {{"msetOn", "2"}});
+            CHECK(app2.cfg.macro[0] == "CQ POTA|CQ POTA CQ POTA DE {MYCALL} {MYCALL} K" && app2.cfg.macro[4] == "QRZ|QRZ POTA DE {MYCALL} K");
+            std::string fd = "FD~CQ FD|CQ FD {MYCALL}~Exch|{CALL} 1D IN";              // a new set with 2 macros
+            CHECK(app2.command("set", {{"mset3", fd}, {"msetOn", "3"}}).find("\"ok\":true") != std::string::npos);
+            CHECK(app2.cfg.msetOn == 3 && app2.cfg.macro[1] == "Exch|{CALL} 1D IN" && app2.cfg.macro[5] == "-|");
+            CHECK(app2.command("set", {{"mset4", "fd~X|Y"}}).find("\"ok\":true") == std::string::npos);   // same name
+            CHECK(app2.command("set", {{"mset3", ""}}).find("\"ok\":true") == std::string::npos);         // the one in use
+            CHECK(app2.command("set", {{"macro1", "A|B~C"}}).find("\"ok\":true") == std::string::npos);   // '~' separates
+            App app5;
+            app5.begin(dir);                                                       // all kept, the chosen set too
+            CHECK(app5.cfg.msetOn == 3 && app5.cfg.macro[0] == "CQ FD|CQ FD {MYCALL}" && app5.cfg.msetName(2) == "POTA" &&
+                  app5.cfg.mset[0].find("~Call|{CALL} {CALL}~") != std::string::npos);
+            app2.command("set", {{"msetOn", "1"}});
+            app2.command("set", {{"mset3", ""}});
+            CHECK(app2.cfg.msetName(3).empty() && app2.cfg.macro[1] == "Call|{CALL} {CALL}");
+        }
         app2.command("set", {{"catRts", "2"}});                                    // out of range: refused
         CHECK(app2.cfg.catRts == 1);
         app2.command("set", {{"catRts", "0"}});

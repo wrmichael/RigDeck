@@ -1,4 +1,6 @@
 #include "settings.h"
+#include <strings.h>
+#include <vector>
 #include "qso.h"
 #include "aprs.h"
 #include <cstdio>
@@ -111,9 +113,38 @@ bool Settings::set(const std::string& k, const std::string& v) {
     if (k.size() == 6 && k.compare(0, 5, "macro") == 0 && k[5] >= '1' && k[5] <= '6') {
         if (v.size() > 90 || v.find('|') == std::string::npos) return false;
         for (unsigned char ch : v) if (ch < 0x20 || ch > 0x7E) return false;
+        if (v.find('~') != std::string::npos) return false;
         macro[k[5] - '1'] = v;
+        std::string n = msetName(msetOn);                            // the chosen set follows
+        if (!n.empty()) {
+            std::string m = n;
+            for (int i = 0; i < 6; i++) m += "~" + macro[i];
+            mset[msetOn - 1] = m;
+        }
         return true;
     }
+    if (k.size() == 5 && k.compare(0, 4, "mset") == 0 && k[4] >= '1' && k[4] < '1' + kMsets) {
+        // "Name~Label|text~..." (up to 6 macros), or "" to delete the set
+        int i = k[4] - '1';
+        if (v.empty()) { if (i + 1 == msetOn) return false; mset[i].clear(); return true; }   // not the one in use
+        if (v.size() > 600) return false;
+        std::vector<std::string> f;
+        size_t p = 0;
+        for (;;) { size_t e = v.find('~', p); f.push_back(v.substr(p, e - p)); if (e == std::string::npos) break; p = e + 1; }
+        if (f[0].empty() || f[0].size() > 16 || f.size() > 7) return false;
+        for (size_t j = 0; j < f.size(); j++) {
+            for (unsigned char ch : f[j]) if (ch < 0x20 || ch > 0x7E) return false;
+            if (j && !f[j].empty() && (f[j].size() > 90 || f[j].find('|') == std::string::npos)) return false;
+        }
+        for (int j = 0; j < kMsets; j++)                             // names are unique (any case)
+            if (j != i && strcasecmp(msetName(j + 1).c_str(), f[0].c_str()) == 0) return false;
+        std::string m = f[0];
+        for (int j = 1; j <= 6; j++) m += "~" + (j < (int)f.size() && !f[j].empty() ? f[j] : std::string("-|"));
+        mset[i] = m;
+        if (i + 1 == msetOn) selectMacroSet(msetOn);
+        return true;
+    }
+    if (k == "msetOn") { int n = atoi(v.c_str()); return selectMacroSet(n); }
     if (k == "txFreq") return toInt(v, 200, 2900, txFreq);
     if (k == "autoAlc") return toInt(v, 0, 1, autoAlc);
     if (k == "txLevel") return toInt(v, 1, 100, txLevel);
@@ -222,6 +253,8 @@ std::string Settings::serialize(bool secrets) const {
     I("ctWpm", ctWpm); I("ctEff", ctEff); I("ctTone", ctTone); I("ctVol", ctVol); I("ctOrder", ctOrder); I("ctN", ctN); I("ctAuto", ctAuto); I("ctKey", ctKey);
     I("ctGroups", ctGroups); I("ctGlen", ctGlen); I("ctList", ctList); I("ctOnce", ctOnce); I("ctQstyle", ctQstyle); S("ctStats", ctStats); I("dialMode", dialMode); I("dialData", dialData); s += "dialHz=" + std::to_string(dialHz) + "\n"; I("catBaud", catBaud); I("keyWpm", keyWpm);
     for (int i = 0; i < 6; i++) { snprintf(b, sizeof b, "macro%d", i + 1); S(b, macro[i]); }
+    for (int i = 0; i < kMsets; i++) { snprintf(b, sizeof b, "mset%d", i + 1); S(b, mset[i]); }   // after the macros
+    I("msetOn", msetOn);
     I("civAddr", civAddr); I("civBaud", civBaud); I("txFreq", txFreq); I("autoAlc", autoAlc); I("txLevel", txLevel);
     I("opMode", opMode); I("cqParity", cqParity); I("useRR73", useRR73); I("maxRetries", maxRetries);
     I("watchdogMin", watchdogMin); I("rfPower", rfPower); I("logProto", logProto); I("logPort", logPort);
@@ -261,6 +294,26 @@ std::string Settings::json() const {
     o += std::string(",\"apPassSet\":") + (apPass.empty() ? "false" : "true");
     o += std::string(",\"staPassSet\":") + (staPass.empty() ? "false" : "true");
     return o + "}";
+}
+
+std::string Settings::msetName(int n) const {
+    if (n < 1 || n > kMsets) return "";
+    const std::string& m = mset[n - 1];
+    return m.substr(0, m.find('~'));
+}
+
+bool Settings::selectMacroSet(int n) {
+    if (msetName(n).empty()) return false;
+    std::string m = mset[n - 1];
+    size_t p = m.find('~');
+    for (int i = 0; i < 6; i++) {
+        if (p == std::string::npos) { macro[i] = "-|"; continue; }
+        size_t e = m.find('~', p + 1);
+        macro[i] = m.substr(p + 1, e == std::string::npos ? std::string::npos : e - p - 1);
+        p = e;
+    }
+    msetOn = n;
+    return true;
 }
 
 bool Settings::load(const std::string& path) {

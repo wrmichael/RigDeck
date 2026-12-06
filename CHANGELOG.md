@@ -1,6 +1,10 @@
 # Changes
 
 ## 1.1.34-beta
+- **CW macro sets**: up to 8 named sets of 6 macros, General and POTA to start with. Choose the set beside the
+  macro buttons (web page list; touch screen amber button, each tap the next set). Settings, CW: New set (copies
+  the six fields under a name), Rename, Delete; the six fields edit the chosen set. Macros you had become the
+  General set.
 - FTX-1 clock: the radio's DT1 gives whole minutes only (hh:mm:00; MAIN V01-10). RigDeck now takes the time
   from the moment the minute changes: DT1 once a second between the normal polls until the minute changes, then a
   minute later DT1 every 50 ms around the change, so the clock is set to about 50 ms. Every 10 minutes after that

@@ -267,7 +267,7 @@ table.imp th{color:var(--dim);font-weight:500}
       <button id="qlLog" class="on">Log contact</button>
     </div>
     <div id="qlDupe" style="color:var(--tx);min-height:18px"></div>
-    <div class="row" id="qlMacros"></div>
+    <div class="row"><select id="qlMset" title="CW macro set (Settings, CW: add or edit sets)"></select><div class="row" id="qlMacros" style="margin:0;flex:1"></div></div>
     <div class="row"><input id="qlText" style="flex:1" maxlength="90" placeholder="Type CW to send through the radio's keyer, press Enter" autocomplete="off"><button id="qlSend">Send CW</button><label title="Each word goes to the radio's keyer when you type the space after it; Backspace works until then"><input type="checkbox" id="qlLive"> Send as I type</label></div>
     <p class="hint">Frequency and mode follow the radio until you type a frequency or press SSB / CW; your choice is kept until the contact is logged. Frequency in MHz (14.250), kHz (14250) or Hz. Empty reports log as 59 (voice) or 599 (CW). Macros need the radio in CW mode; edit them in Settings. {CALL} is the callsign box, {RST} the Sent box (599 is sent as 5NN), {MYCALL}, {GRID} and {REF} (park reference) come from Settings.</p>
   </div>
@@ -484,6 +484,7 @@ table.imp th{color:var(--dim);font-weight:500}
     <div class="form">
       <label for="s_keyWpm">Keyer speed for the logger, wpm (0 = leave the radio's)</label><input id="s_keyWpm" inputmode="numeric">
       <label for="s_cwDecFreq">CW decoder pitch, Hz (the radio's CW pitch)</label><input id="s_cwDecFreq" inputmode="numeric" placeholder="700">
+      <label for="msetSel">Macro set</label><div class="row" style="margin:0"><select id="msetSel"></select><input id="msetName" maxlength="16" size="12" placeholder="Name"><button id="msetNew" title="A new set with that name, starting from the macros below">New set</button><button id="msetRen" title="Give the chosen set the name typed">Rename</button><button id="msetDel" title="Delete the chosen set">Delete</button></div>
       <label for="s_macro1">CW macro 1 (Label|text)</label><input id="s_macro1" maxlength="90">
       <label for="s_macro2">CW macro 2</label><input id="s_macro2" maxlength="90">
       <label for="s_macro3">CW macro 3</label><input id="s_macro3" maxlength="90">
@@ -493,6 +494,7 @@ table.imp th{color:var(--dim);font-weight:500}
       <label for="s_cwWpm">FT-CW speed, wpm (same at both stations)</label><input id="s_cwWpm" inputmode="numeric">
     </div>
     <p class="hint">The keyer speed and macros are for the SSB/CW logger (radio in CW). Macros are <code>Label|text</code>; {CALL}, {RST}, {MYCALL}, {GRID} and {REF} are filled in. FT-CW speed must be the same at both stations.</p>
+    <p class="hint"><b>Macro sets</b>: up to 8 sets of 6 macros (General and POTA to start with). The six fields above are the chosen set: choose a set, edit, Save. <b>New set</b> copies the six fields under the name typed; <b>Rename</b> renames the chosen set; <b>Delete</b> removes it (another set is chosen). The set in use is picked beside the macro buttons on the SSB/CW page and on the touch screen.</p>
   </div>
   <div class="setsub hide" data-st="aprs">
     <h3>APRS</h3>
@@ -787,6 +789,8 @@ function render(){
    $("qlWpm").textContent=r.wpm>0?r.wpm+" wpm":"-- wpm";
    rcShow(r);
    const d=(qlMode?qlMode==="CW":cw||r.rmode===4||r.rmode===8)?"599":"59";$("qlRs").placeholder=$("qlRr").placeholder=d;}
+  if(S.cfg){const nm=msets(),k=JSON.stringify(nm)+"/"+S.cfg.msetOn;
+    if(k!==render.mset){render.mset=k;for(const id of ["qlMset","msetSel"]){$(id).innerHTML=nm.map(([i,n])=>`<option value="${i}">${esc(n)}</option>`).join("");$(id).value=S.cfg.msetOn;}}}
   if(S.cfg){const h=[1,2,3,4,5,6].map(i=>S.cfg["macro"+i]||"").join("\n");
     if(h!==render.mac){render.mac=h;$("qlMacros").innerHTML=h.split("\n").map((m,i)=>`<button data-macro="${i+1}" title="${esc(m.slice(m.indexOf("|")+1))}">${esc(m.split("|")[0])}</button>`).join("");}}
   if(S.cfg) $("mycall").textContent=S.cfg.call?S.cfg.call+" "+S.cfg.grid:"Set your callsign in Settings";
@@ -1581,6 +1585,21 @@ $("qlSsb").onclick=()=>{qlMode="SSB";render();if(!S||!S.radio.civ)return;const f
 $("qlCw").onclick=()=>{qlMode="CW";render();if(S&&S.radio.civ)cmd("rmode",{m:"03",fil:1});};
 document.querySelectorAll("[data-wpm]").forEach(b=>b.onclick=()=>{const w=(S&&S.radio.wpm>0?S.radio.wpm:20)+(+b.dataset.wpm);cmd("cwspeed",{wpm:w});});
 $("qlStop").onclick=()=>cmd("cwstop");
+function msets(){const o=[];for(let i=1;i<=8;i++){const m=(S.cfg&&S.cfg["mset"+i])||"";if(m)o.push([i,m.split("~")[0]]);}return o;}
+function msetPick(n){const m=(S.cfg["mset"+n]||"").split("~");S.cfg.msetOn=String(n);
+  for(let i=1;i<=6;i++){S.cfg["macro"+i]=m[i]||"-|";$("s_macro"+i).value=S.cfg["macro"+i];}render.mset="";render.mac="";render();}
+async function msetUse(n){const j=await cmd("set",{msetOn:n});if(j&&j.ok)msetPick(n);}
+$("qlMset").onchange=e=>msetUse(e.target.value);
+$("msetSel").onchange=e=>msetUse(e.target.value);
+$("msetNew").onclick=async()=>{const n=$("msetName").value.trim();if(!n)return banner("Type a name for the new set");
+  let slot=0;for(let i=8;i>=1;i--)if(!(S.cfg["mset"+i]))slot=i;if(!slot)return banner("8 sets already: delete one first");
+  const v=[n].concat([1,2,3,4,5,6].map(i=>$("s_macro"+i).value.replace(/~/g,""))).join("~");
+  const j=await cmd("set",{["mset"+slot]:v,msetOn:slot});if(j&&j.ok){S.cfg["mset"+slot]=v;msetPick(slot);$("msetName").value="";}};
+$("msetRen").onclick=async()=>{const n=$("msetName").value.trim(),k="mset"+S.cfg.msetOn;if(!n)return banner("Type the new name");
+  const m=(S.cfg[k]||"").split("~");m[0]=n;const v=m.join("~");const j=await cmd("set",{[k]:v});if(j&&j.ok){S.cfg[k]=v;render.mset="";$("msetName").value="";}};
+$("msetDel").onclick=async()=>{const cur=+S.cfg.msetOn,other=msets().map(x=>x[0]).find(i=>i!==cur);if(!other)return banner("The last set cannot be deleted");
+  if(!confirm("Delete the macro set \""+(S.cfg["mset"+cur]||"").split("~")[0]+"\"?"))return;
+  let j=await cmd("set",{msetOn:other});if(!j||j.ok===false)return;msetPick(other);j=await cmd("set",{["mset"+cur]:""});if(j&&j.ok){S.cfg["mset"+cur]="";render.mset="";}};
 $("qlMacros").onclick=e=>{const b=e.target.closest("[data-macro]");if(b)cmd("macro",{n:b.dataset.macro,call:$("qlCall").value,rs:$("qlRs").value||"599"});};
 function qlSend(){const t=$("qlText").value.trim();if(t)cmd("cwsend",{text:t}).then(j=>{if(j.ok)$("qlText").value="";});}
 $("qlSend").onclick=qlSend;$("qlText").onkeydown=e=>{if(e.key==="Enter")qlSend();};
@@ -1794,7 +1813,7 @@ function demoState(){
   return {utc:now,clk:{ok:true,src:"demo",age:1},mode:dm,aprs,op:1,radio:{ser:true,aud:true,civ:true,model:"IC-7100",freq:14074000,band:"20m",rmode:1,data:1,ptt:false,s:95,po:0,swr:0,alc:0,wpm:22},
     slot:{len:15000,t,par:slot&1},tx:{en:false,on:false,msg:6,par:0,text:"",last:"",freq:1500,lvl:50,tune:false,wd:false,wdLeft:-1,wdMin:6},
     qso:{dx:"",grid:"",rs:-99,rr:-99,try:0,m:["","","","","","CQ W9XYZ EN37",""]},lvl:-22,dec:d,decId:demoState.id,decMs:640,
-    psk:{seq:0,f:1000,afc:1000,q:20,text:""},cwdec:{seq:0,clr:0,f:700,afc:700,wpm:0,q:0,key:false,text:""},log:{n:0,all:0,behind:false,ok:0,fail:0,last:[]},msg:"",net:"Preview mode: open this page from the device to control the radio",cfg:{rigName:"Shack",call:"W9XYZ",grid:"EN37",dnw:"EA3BB",prioOn:"1",prio:"pota,sota,dx,ses,-weak,strong",dxKm:"2500",txLevel:"50",macro1:"CQ|CQ CQ DE {MYCALL} {MYCALL} K",macro2:"His call|{CALL}",macro3:"Report|{CALL} UR {RST} {RST} BK",macro4:"TU 73|TU 73 DE {MYCALL} E E",macro5:"My call|{MYCALL}",macro6:"AGN?|AGN?"}};
+    psk:{seq:0,f:1000,afc:1000,q:20,text:""},cwdec:{seq:0,clr:0,f:700,afc:700,wpm:0,q:0,key:false,text:""},log:{n:0,all:0,behind:false,ok:0,fail:0,last:[]},msg:"",net:"Preview mode: open this page from the device to control the radio",cfg:{rigName:"Shack",call:"W9XYZ",grid:"EN37",dnw:"EA3BB",prioOn:"1",prio:"pota,sota,dx,ses,-weak,strong",dxKm:"2500",txLevel:"50",macro1:"CQ|CQ CQ DE {MYCALL} {MYCALL} K",macro2:"His call|{CALL}",macro3:"Report|{CALL} UR {RST} {RST} BK",macro4:"TU 73|TU 73 DE {MYCALL} E E",macro5:"My call|{MYCALL}",macro6:"AGN?|AGN?",msetOn:"1",mset1:"General~CQ|CQ CQ DE {MYCALL} {MYCALL} K~His call|{CALL}~Report|{CALL} UR {RST} {RST} BK~TU 73|TU 73 DE {MYCALL} E E~My call|{MYCALL}~AGN?|AGN?",mset2:"POTA~CQ POTA|CQ POTA CQ POTA DE {MYCALL} {MYCALL} K~His call|{CALL}~Report|{CALL} GM UR {RST} {RST} BK~TU 73|RR TU 73 DE {MYCALL} {REF} E E~QRZ|QRZ POTA DE {MYCALL} K~AGN?|AGN?"}};
 }
 demoState.id=0;
 poll(); setInterval(poll,700); setInterval(pollSpec,300); setTimeout(syncTime,1500); setInterval(syncTime,20000);

@@ -206,6 +206,11 @@ made by hand. Opening the screen turns automatic FT8 transmit off.
   `{RST}` the Sent box (9 is sent as N: 599 → 5NN), `{MYCALL}`, `{GRID}` (4 characters) and
   `{REF}` (the park reference, MY_SIG_INFO) come from Settings. Defaults: CQ, His call, Report,
   TU 73, My call, AGN?.
+- **Macro sets**: up to 8 named sets of 6 macros, to start with **General** (the defaults above) and
+  **POTA** (CQ POTA, His call, Report, TU 73 with {REF}, QRZ, AGN?). Pick the set beside the macro buttons
+  (web page: the list; touch screen: the amber set button, each tap the next set). Settings, CW: the six
+  macro fields are the chosen set; **New set** (copies the six fields under a new name, e.g. "Field Day"),
+  **Rename**, **Delete**.
 - "Keyer speed for the logger" in Settings is sent to the radio whenever it connects (0 leaves the
   radio's own speed alone).
 - The NAME field is written to ADIF as NAME; the note as COMMENT.

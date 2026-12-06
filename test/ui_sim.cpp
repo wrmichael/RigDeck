@@ -366,12 +366,22 @@ int main() {
     key(2, 7, 11); key(0, 0, 12); key(2, 0, 11); key(3, 4, 11); key(3, 2, 11);
     run(0.5);
     savePpm("test/out/ui/17_logger_call.ppm");
-    tap(10 + 80, 164);                                // macro 1: CQ
+    tap(146 + 70, 164);                               // macro 1: CQ (after the macro set button)
     run(1);
     CHECK(radio.cw.find("CQ CQ DE AC9HP") == 0);
-    tap(10 + 1 * 168 + 80, 164);                      // macro 2: his call
+    tap(146 + 145 + 70, 164);                         // macro 2: his call
     run(1);
     CHECK(radio.cw.find("K1ABC") != std::string::npos);
+    tap(10 + 65, 164);                                // the macro set button: General -> POTA
+    run(1);
+    CHECK(app.cfg.msetOn == 2);
+    tap(146 + 70, 164);                               // macro 1 of POTA
+    run(1);
+    CHECK(radio.cw.find("CQ POTA CQ POTA DE AC9HP") != std::string::npos);
+    savePpm("test/out/ui/17b_logger_pota.ppm");
+    tap(10 + 65, 164);                                // POTA -> General
+    run(1);
+    CHECK(app.cfg.msetOn == 1);
     tap(952, 101);                                    // LOG
     run(1);
     savePpm("test/out/ui/18_logged.ppm");

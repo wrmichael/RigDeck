@@ -845,7 +845,7 @@ void refreshRadioScreen(const App::UiState& s) {
 // ---- logger screen: hand-entered SSB / CW contacts and CW macros ---------------------------------
 // The keyboard is a custom layout (callsign characters, no shift), the macros go out through the
 // radio's own keyer, and the contact is written with whatever frequency and mode the radio reports.
-lv_obj_t *gInfo, *gSsb, *gCw, *gWpm, *gStatus, *gRecent, *gDupe, *gKb, *gMacroLbl[6];
+lv_obj_t *gInfo, *gSsb, *gCw, *gWpm, *gStatus, *gRecent, *gDupe, *gKb, *gMacroLbl[6], *gMsetLbl;
 lv_obj_t *gDec, *gDecInfo;                            // CW decoder copy, shown instead of recent contacts in CW
 std::string gShownDec;
 lv_obj_t *gField[6];                                  // call, sent, rcvd, name, note, frequency
@@ -907,6 +907,14 @@ void onLoggerKey(lv_event_t* e) {
     else lv_keyboard_def_event_cb(e);                 // characters, backspace, cursor keys
 }
 void onLoggerLog(lv_event_t*) { loggerLog(); }
+void onMacroSet(lv_event_t*) {                    // the next macro set
+    if (!g_app) return;
+    int cur = g_app->cfg.msetOn;
+    for (int k = 1; k <= Settings::kMsets; k++) {
+        int n = (cur - 1 + k) % Settings::kMsets + 1;
+        if (!g_app->cfg.msetName(n).empty()) { if (n != cur) cmd("set", {{"msetOn", num(n)}}); break; }
+    }
+}
 void onMacro(lv_event_t* e) {
     int n = (int)(intptr_t)lv_event_get_user_data(e);
     std::string rs = fieldText(1);
@@ -1017,10 +1025,15 @@ void buildLoggerScreen() {
     button(scrLogger, 890, 72, 124, 58, "LOG", onLoggerLog, &lLog, 0x1f6b45);
     lv_obj_set_style_text_font(lLog, f28, 0);
 
-    // CW macros
-    const int mw = (W - 20 - 5 * 6) / 6;
+    // CW macros, after the set button (tap: the next set)
+    const int setW = 130, mw = (W - 20 - setW - 6 * 6) / 6;
+    button(scrLogger, 10, 138, setW, 52, "", onMacroSet, &gMsetLbl, 0x3a2f12);
+    lv_label_set_long_mode(gMsetLbl, LV_LABEL_LONG_MODE_DOTS);
+    lv_obj_set_width(gMsetLbl, setW - 12);
+    lv_obj_set_style_text_align(gMsetLbl, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_set_style_text_color(gMsetLbl, C(AMB), 0);
     for (int i = 0; i < 6; i++) {
-        lv_obj_t* mb = button(scrLogger, 10 + i * (mw + 6), 138, mw, 52, "", onMacro, &gMacroLbl[i]);
+        lv_obj_t* mb = button(scrLogger, 10 + setW + 6 + i * (mw + 6), 138, mw, 52, "", onMacro, &gMacroLbl[i]);
         lv_obj_remove_event_cb(mb, onMacro);
         lv_obj_add_event_cb(mb, onMacro, LV_EVENT_CLICKED, (void*)(intptr_t)(i + 1));
         lv_label_set_long_mode(gMacroLbl[i], LV_LABEL_LONG_MODE_DOTS);
@@ -1101,11 +1114,12 @@ void refreshLogger(const App::UiState& s) {
     }
     if (s.wpm > 0) snprintf(b, sizeof b, "%d wpm", s.wpm); else snprintf(b, sizeof b, "-- wpm");
     setText(gWpm, b);
-    std::string macros;
+    std::string macros = g_app->cfg.msetName(g_app->cfg.msetOn) + "\n";
     for (int i = 0; i < 6; i++) macros += g_app->cfg.macro[i].substr(0, g_app->cfg.macro[i].find('|')) + "\n";
     if (macros != gShownMacros) {
         gShownMacros = macros;
         size_t p = 0;
+        { size_t e = macros.find('\n', p); setText(gMsetLbl, LV_SYMBOL_LOOP " " + macros.substr(p, e - p)); p = e + 1; }
         for (int i = 0; i < 6; i++) { size_t e = macros.find('\n', p); setText(gMacroLbl[i], macros.substr(p, e - p)); p = e + 1; }
     }
     bool noteOn = !noteText.empty() && (int32_t)(noteUntil - lv_tick_get()) > 0;
