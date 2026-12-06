@@ -1094,19 +1094,26 @@ void App::tick() {
     bool posNow = gpsPosMono_ && mono - gpsPosMono_ < 60000;
     if (!posNow) gpsFreshSince_ = 0;
     else if (!gpsFreshSince_) gpsFreshSince_ = mono;
-    if (cfg.gridGps && posNow && mono - gpsFreshSince_ >= 120000 && mono - gridGpsMono_ >= 60000 &&
+    // Moving (over 10 km/h between two checks, from the positions themselves, any source): checked every 15 s and
+    // a new square taken at once, so a mobile station is not a square behind.
+    if (cfg.gridGps && posNow && mono - gpsFreshSince_ >= 120000 && mono - gridGpsMono_ >= (gridKmh_ > 10 ? 15000 : 60000) &&
         seq.dxCall.empty() && txState_ != ST_TX) {
+        if (gridSampleMono_ && mono - gridSampleMono_ >= 10000)
+            gridKmh_ = aprs::distanceKm(gridSampleLat_, gridSampleLon_, gpsLat_, gpsLon_) / ((mono - gridSampleMono_) / 3600000.0);
+        gridSampleMono_ = mono; gridSampleLat_ = gpsLat_; gridSampleLon_ = gpsLon_;
         gridGpsMono_ = mono;
         std::string g = aprs::gridOf(gpsLat_, gpsLon_), old = cfg.grid;
         for (auto& ch : old) ch = (char)toupper((unsigned char)ch);
-        bool twice = g == gridCand_;
+        bool twice = g == gridCand_ || gridKmh_ > 10;
         gridCand_ = g;
         if (!g.empty() && g != old && twice) {
             bool square = old.substr(0, 4) != g.substr(0, 4);
             cfg.grid = g;
             syncSeq();
             if (square || mono - gridSavedMono_ >= 600000) { cfg.save(dir_ + "/settings.txt"); gridSavedMono_ = mono; }
-            logLine("grid: " + g + " from " + std::string(gpsSrc_) + (old.empty() ? "" : " (was " + old + ")"));
+            char kmh[32] = "";
+            if (gridKmh_ > 10) snprintf(kmh, sizeof kmh, ", moving %.0f km/h", gridKmh_);
+            logLine("grid: " + g + " from " + std::string(gpsSrc_) + (old.empty() ? "" : " (was " + old + ")") + kmh);
         }
     }
     if (radio.proto == RP_YAESU) {                                 // FTX-1 position from its menu: the raw answers and

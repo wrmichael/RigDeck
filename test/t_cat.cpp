@@ -921,10 +921,9 @@ int main() {
         auto fixes = [&](int secs, const char* lat, const char* lon) {
             for (int k = 0; k < secs; k++) {
                 static int t = 0;
-                int ts = 183006 + t++;
+                int ts = 18 * 3600 + 30 * 60 + 6 + t++;                            // 18:30:06 onwards, one second each
                 char body[120];
-                snprintf(body, sizeof body, "GPRMC,%02d%02d%02d.00,A,%s,N,%s,W,0.0,0.0,191126,,,A", ts / 10000 % 24, (ts / 100 % 100 + ts % 100 / 60) % 60,
-                         ts % 100 % 60, lat, lon);
+                snprintf(body, sizeof body, "GPRMC,%02d%02d%02d.00,A,%s,N,%s,W,0.0,0.0,191126,,,A", ts / 3600 % 24, ts / 60 % 60, ts % 60, lat, lon);
                 std::string m = nmea(body);
                 app.usbGpsRx((const uint8_t*)m.data(), m.size());
                 for (int i = 0; i < 100; i++) { simMs += 10; app.tick(); }
@@ -934,20 +933,37 @@ int main() {
         CHECK(app.cfg.grid == "EM69");
         fixes(130, "3946.000", "08609.000");                                       // then the right one
         CHECK(app.cfg.grid == "EM69WS" && app.seq.myGrid == "EM69WS");
+        {   // driving east at about 108 km/h (0.03 minutes of longitude a second): the next square within 30 s
+            double lonDeg = 86.15;                                                // west
+            std::string seen;
+            int lagMax = 0, since = -1;
+            for (int k = 0; k < 600; k++) {
+                char lon[16];
+                int d = (int)lonDeg;
+                snprintf(lon, sizeof lon, "%03d%06.3f", d, (lonDeg - d) * 60);
+                std::string want = aprs::gridOf(39.7667, -lonDeg);
+                fixes(1, "3946.000", lon);
+                lonDeg -= 0.0005;
+                if (app.cfg.grid != want) { if (since < 0) since = k; if (k - since > lagMax) lagMax = k - since; } else since = -1;
+            }
+            CHECK(app.cfg.grid == aprs::gridOf(39.7667, -(lonDeg + 0.0005)) && app.cfg.grid != "EM69WS");
+            CHECK(lagMax <= 35);
+            printf("    grid while driving: at most %d s behind, now %s, lon %.4f W\n", lagMax, app.cfg.grid.c_str(), lonDeg);
+        }
         {   // the GPS status: the USB GPS with its fix, position and grid
             App::GpsView v = app.gpsView();
             const App::GpsSrcView* u = nullptr;
             for (auto& s : v.src) if (s.name == "USB GPS") u = &s;
-            CHECK(u && u->seen && u->fix && u->hasPos && u->grid == "EM69WS" && u->info.satsUsed == 8);
+            CHECK(u && u->seen && u->fix && u->hasPos && !u->grid.empty() && u->info.satsUsed == 8);
             CHECK(v.havePos && v.posSrc == "USB GPS" && v.gridGps && app.gpsLive());
             std::string j = app.command("gpsinfo", {});
             CHECK(j.find("\"ok\":true") != std::string::npos && j.find("\"name\":\"USB GPS\"") != std::string::npos &&
-                  j.find("\"used\":8") != std::string::npos && j.find("\"alt\":250") != std::string::npos && j.find("\"grid\":\"EM69WS\"") != std::string::npos);
+                  j.find("\"used\":8") != std::string::npos && j.find("\"alt\":250") != std::string::npos && j.find("\"grid\":\"") != std::string::npos);
         }
         {
             App again;
             again.begin(dir);
-            CHECK(again.cfg.grid == "EM69WS" && again.cfg.gridGps == 1);
+            CHECK(again.cfg.grid.substr(0, 4) == app.cfg.grid.substr(0, 4) && again.cfg.gridGps == 1);
         }
     }
     {   // ---------------- GPS module: PPS pins the second, NMEA names it

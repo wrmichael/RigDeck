@@ -6,7 +6,10 @@
   many 20 ms blocks were written, refused, and the loudest sample: to find out where the sound stops.
 - Grid from GPS: a position is used only after it has been there for 2 minutes, and a new square only when two
   checks a minute apart agree. A first fix can be kilometres off (a GPS module set EM69MQ, then a minute later
-  EM69OW, 2026-12-06).
+  EM69OW, 2026-12-06; EM69OW was right).
+- Grid from GPS while driving: over 10 km/h (worked out from the positions, any GPS source) the square is checked
+  every 15 s and a new one taken at once; simulated at about 150 km/h it was never more than 13 s behind. The log
+  line names the speed. Between contacts only, as before.
 
 ## 1.1.34-beta
 - **CW macro sets**: up to 8 named sets of 6 macros, General and POTA to start with. Choose the set beside the
