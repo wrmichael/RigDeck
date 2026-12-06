@@ -31,6 +31,7 @@ struct FakeText {
     bool hasClock = false;                  // answers DT0 / DT1 (local time) and EX050101 (time zone), as the FTX-1
     int64_t clockUtc0 = 0;                  // radio's UTC at simMs 0
     int tzMin = 0;
+    int tzMenu = 9999;                      // what EX050101 says when not the clock's real offset (9999: tzMin)
     bool tzAns = true;
     bool clockStopped = false, menuRefused = false;
     bool minuteOnly = false;                          // DT1 gives hh:mm:00 (FTX-1 MAIN V01-10, 2026-12-06)
@@ -85,7 +86,7 @@ struct FakeText {
             say(b);
         }
         else if (menuRefused && c.compare(0, 6, "EX0501") == 0) say("?");
-        else if (hasClock && tzAns && c == "EX050101") { snprintf(b, sizeof b, "EX050101%+04d", tzMin / 6); say(b); }
+        else if (hasClock && tzAns && c == "EX050101") { snprintf(b, sizeof b, "EX050101%+04d", (tzMenu == 9999 ? tzMin : tzMenu) / 6); say(b); }
         else if (yid == "ID0800" && c.size() == 8 && c.compare(0, 6, "EX" + posBase) == 0) {
             int k = atoi(c.c_str() + 6) - (posBase == "0501" ? 8 : 1);
             if (k == 0) say(c + myPos); else if (k == 1) say(c + lat); else if (k == 2) say(c + lon); else say("?");
@@ -573,6 +574,27 @@ int main() {
         f.yaesu = false; r.setProto(RP_YAESU);
         run(r, 4000);
         CHECK(!r.connected());
+    }
+    {   // ---------------- FTX-1 clock through the app: whole minutes, its clock on UTC while TIME ZONE over CAT says
+        // -1.0 h (Wayne's radio 2026-12-06): with our clock set within a few minutes, the radio's precise time wins
+        const char* dir = "test/out/cat";
+        mkdir(dir, 0755);
+        cleanDir(dir);
+        App app; FakeText f; f.r = &app.radio; f.yid = "ID0800"; f.hasClock = true; f.minuteOnly = true; f.tzMin = 0; f.tzMenu = -60;
+        int64_t truth0 = 1796562000000LL + 23456;                                  // the radio's UTC at simMs 0 (plus now)
+        f.clockUtc0 = truth0 - simMs;
+        app.radio.write = [&f](const uint8_t* d, size_t n) { f.rx(d, n); return true; };
+        app.begin(dir);
+        app.command("set", {{"call", "AC9HP"}, {"grid", "EM69"}, {"gpsClock", "1"}});
+        app.radio.setProto(RP_YAESU);
+        app.radio.requestId();
+        clk::setUtcMs(f.clockUtc0 + simMs + 95000, "browser");                    // 95 s off
+        bool done = false;
+        int64_t start = simMs;
+        for (int i = 0; i < 20000 && !done; i++) { simMs += 10; app.tick(); done = !strcmp(clk::source(), "radio-clock"); }
+        CHECK(done && llabs(clk::utcMs() - (f.clockUtc0 + simMs)) < 100);
+        if (done) printf("    FTX-1 via the app: off by %lld ms after %lld s\n", (long long)(clk::utcMs() - (f.clockUtc0 + simMs)), (long long)((simMs - start) / 1000));
+        CHECK(done && simMs - start < 150000);                                     // within two and a half minutes
     }
     {   // ---------------- logger: macros and manual entries through the app
         const char* dir = "test/out/cat";

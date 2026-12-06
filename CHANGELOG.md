@@ -5,8 +5,10 @@
   from the moment the minute changes: DT1 once a second between the normal polls until the minute changes, then a
   minute later DT1 every 50 ms around the change, so the clock is set to about 50 ms. Every 10 minutes after that
   only the short window is needed.
-- Radio clock more than 10 minutes from a clock already set: not used, logged with the radio's TIME ZONE (a TIME
-  ZONE that does not match the radio's clock would put RigDeck hours off).
+- The radio's offset from UTC: with RigDeck's clock already set (chip clock, browser, internet), the nearest
+  quarter hour to the difference is used, so the radio's TIME ZONE menu need not match (on Wayne's FTX-1 the menu
+  shows 0.0 and the clock runs on UTC, but CAT answers "-010" for 05-01-01). The log names the offset. Without any
+  clock set, the TIME ZONE as read over CAT. Simulated: the clock set about 1.5 minutes after start, 9 ms off.
 - Console log: every FT8 / FT4 transmission ("TX: ...") and every received message to or from you or the station
   you are working ("RX -12 dB +0.1 s 1500 Hz: ..."), so a contact can be followed afterwards.
 

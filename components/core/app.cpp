@@ -1054,20 +1054,32 @@ void App::tick() {
             bool first = !radioClockMono_;
             radioClockMono_ = mono;
             int tzm = radio.yaesuTzMin();
-            if (clk::valid() && llabs(diff) > 600000 && strcmp(clk::source(), "none") != 0) {
-                // more than 10 minutes from a clock already set (internet, GPS, browser or the chip's clock): most
-                // likely the radio's TIME ZONE does not match its clock; not used
+            // The offset between the radio's clock and UTC: with our clock already set (chip clock, browser,
+            // internet), the nearest quarter hour to the difference, so the radio's TIME ZONE menu need not be
+            // right (Wayne's FTX-1 2026-12-06: TIME ZONE 0.0 on the radio, "-010" over CAT, clock on UTC);
+            // without a clock, the TIME ZONE as read.
+            int offMin = 0;
+            bool set = clk::valid() && strcmp(clk::source(), "none") != 0 && strcmp(clk::source(), "radio-clock") != 0;
+            if (set) {
+                int64_t local = utcNow + (tzm == 9999 ? 0 : (int64_t)tzm * 60000);
+                offMin = (int)llround((local - clk::utcMs()) / 900000.0) * 15;
+                utcNow = local - (int64_t)offMin * 60000;
+                diff = utcNow - clk::utcMs();
+            }
+            if (set && llabs(diff) > 300000) {
                 if (radioClockOffLogged_++ < 3) {
                     char b[200];
-                    snprintf(b, sizeof b, "radio clock: %+.1f min from our clock (set by %s); not used. Check the radio's TIME ZONE (it says %+.1f h)",
-                             diff / 60000.0, clk::source(), tzm == 9999 ? 0.0 : tzm / 60.0);
+                    snprintf(b, sizeof b, "radio clock: %+.1f min from our clock (set by %s) after the time zone; not used", diff / 60000.0, clk::source());
                     logLine(b);
                 }
             } else if (!clk::valid() || llabs(diff) > 100 || strcmp(clk::source(), "radio-clock") != 0) {
                 clk::setUtcMs(utcNow, "radio-clock");
-                int tz = radio.yaesuTzMin();
-                char tzs[40] = "";
-                if (tz != 9999) snprintf(tzs, sizeof tzs, ", radio TIME ZONE %+.1f h", tz / 60.0);
+                char tzs[96];
+                if (set) snprintf(tzs, sizeof tzs, ", the radio's clock is UTC %+.2f h", offMin / 60.0);
+                else snprintf(tzs, sizeof tzs, ", radio TIME ZONE %+.1f h", tzm == 9999 ? 0.0 : tzm / 60.0);
+                if (radioOffMin_ != (set ? offMin : 9999) && set && tzm != 9999 && offMin != tzm)
+                    snprintf(tzs + strlen(tzs), sizeof tzs - strlen(tzs), " (its TIME ZONE menu reads %+.1f h)", tzm / 60.0);
+                radioOffMin_ = set ? offMin : 9999;
                 logLine("radio clock: clock set from the radio's clock (" + std::string(diff >= 0 ? "+" : "") + std::to_string((long long)diff) + " ms" + tzs + ")" +
                         (first ? "; the radio keeps it on GPS time with GPS TIME SET AUTO" : ""));
             }
