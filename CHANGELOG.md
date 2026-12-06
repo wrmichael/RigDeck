@@ -1,5 +1,15 @@
 # Changes
 
+## 1.1.34-beta
+- FTX-1 clock: the radio's DT1 gives whole minutes only (hh:mm:00; MAIN V01-10). RigDeck now takes the time
+  from the moment the minute changes: DT1 once a second between the normal polls until the minute changes, then a
+  minute later DT1 every 50 ms around the change, so the clock is set to about 50 ms. Every 10 minutes after that
+  only the short window is needed.
+- Radio clock more than 10 minutes from a clock already set: not used, logged with the radio's TIME ZONE (a TIME
+  ZONE that does not match the radio's clock would put RigDeck hours off).
+- Console log: every FT8 / FT4 transmission ("TX: ...") and every received message to or from you or the station
+  you are working ("RX -12 dB +0.1 s 1500 Hz: ..."), so a contact can be followed afterwards.
+
 ## 1.1.33-beta
 - FTX-1 position: the radio (MAIN V01-10) answers MY POSITION / LATITUDE / LONGITUDE as menu **05-02-01..03**
   (found by 1.1.31's search), in the form "N 39-46-00" / "W 086-09-00". That form is now read (the dashes were

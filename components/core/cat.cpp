@@ -206,8 +206,8 @@ void Radio::textPoll() {                                                 // mtx_
     int step = pollStep_++;
     if (proto == RP_YAESU && clockWanted && !pttWanted && clockState >= 0) {
         int64_t now = clk::monoMs();
-        if (clkUntil_ || now >= clkNext_) { clockPoll(now); if (!q_.empty()) return; }
-    } else if (clkUntil_) clkUntil_ = 0;                               // not wanted any more, or transmitting
+        if (clkUntil_ || clkCoarseUntil_ || clkFineFrom_ || now >= clkNext_) { clockPoll(now); if (!q_.empty()) return; }
+    } else if (clkUntil_ || clkCoarseUntil_ || clkFineFrom_) { clkUntil_ = clkCoarseUntil_ = clkFineFrom_ = 0; }   // not wanted, or TX
     if (proto == RP_YAESU && !pttWanted && (textId_ == 800 || pcHead_ > 0) && clk::monoMs() >= posNext_) {   // FTX-1: its position, once a minute
         posNext_ = clk::monoMs() + 60000;
         const char* const* n = kPosItems[posSet_];
@@ -247,6 +247,7 @@ static int64_t daysFromCivil(int y, int m, int d) {                     // days 
 
 void Radio::clockPoll(int64_t now) {                                    // mtx_ is held
     auto push = [this](const char* s) { q_.emplace_back(s, s + strlen(s)); };
+    if (clkMinute_) { minutePoll(now); return; }
     if (!clkUntil_) {                                                    // a new reading
         if (clockState == 0 && ++clkTries_ > 3) { clockState = -1; return; }   // the radio does not answer DT
         clkUntil_ = now + 2600;
@@ -257,12 +258,64 @@ void Radio::clockPoll(int64_t now) {                                    // mtx_ 
     if (now > clkUntil_) {                                               // the seconds did not change: try later
         clkUntil_ = 0;
         clkNext_ = now + 60000;
-        char b[160];
-        if (clkSec_ >= 0)
+        char b[200];
+        if (clkSec_ >= 0 && clkSec_ % 60 == 0 && clkDays_ >= 0) {
+            // FTX-1 (MAIN V01-10, 2026-12-06): DT1 gives hh:mm:00, the seconds are always 00. The time is then
+            // taken from the moment the minute changes (see minutePoll).
+            clkMinute_ = true;
+            clkNext_ = now;
+            snprintf(b, sizeof b, "the radio's clock gives whole minutes only (DT1 %02d:%02d:00): the time is taken from the change of minute",
+                     clkSec_ / 3600, clkSec_ / 60 % 60);
+        } else if (clkSec_ >= 0)
             snprintf(b, sizeof b, "the radio's clock did not tick in 2.6 s (DT1 stayed %02d:%02d:%02d, %d time(s) so far); not used", clkSec_ / 3600,
                      clkSec_ / 60 % 60, clkSec_ % 60, ++clkStuck_);
         else snprintf(b, sizeof b, "the radio's date / time cannot be used: DT0 '%s', DT1 '%s' (%d time(s) so far)", clkDt0Raw_.c_str(),
                       clkDt1Raw_.c_str(), ++clkStuck_);
+        clkNote_ = b;
+        return;
+    }
+    push("DT1;");
+}
+
+// A radio whose DT1 shows whole minutes: first DT1 once a second (between the normal polls) until the minute
+// changes (within a second), then, a minute later, DT1 every 50 ms from 1.3 s before that change until it comes:
+// the time is then known to about 50 ms. After that only the fine window is needed (every 10 minutes).
+void Radio::minutePoll(int64_t now) {                                   // mtx_ is held
+    auto push = [this](const char* s) { q_.emplace_back(s, s + strlen(s)); };
+    if (!clkCoarseUntil_ && !clkFineFrom_ && !clkUntil_) {               // start a reading
+        clkSec_ = -1; clkDays_ = -1; clkTzOk_ = false;
+        push("EX050101;"); push("DT0;");
+        if (clkEdgeMono_ && now - clkEdgeMono_ < 1800000) {              // the minute change is known: the next one
+            int64_t at = clkEdgeMono_ + ((now + 2000 - clkEdgeMono_) / 60000 + 1) * 60000;
+            clkFineFrom_ = at - 1300;
+        } else {
+            clkCoarseUntil_ = now + 64000;
+            clkCoarseNext_ = now + 300;
+        }
+        return;
+    }
+    if (clkCoarseUntil_) {
+        if (now > clkCoarseUntil_) {
+            clkCoarseUntil_ = 0;
+            clkNext_ = now + 60000;
+            char b[120];
+            snprintf(b, sizeof b, "the radio's minute did not change in 64 s (DT1 '%s', %d time(s) so far); not used", clkDt1Raw_.c_str(), ++clkStuck_);
+            clkNote_ = b;
+            return;
+        }
+        if (now >= clkCoarseNext_) { push("DT1;"); clkCoarseNext_ = now + 1000; }
+        return;
+    }
+    if (clkFineFrom_ && !clkUntil_) {
+        if (now < clkFineFrom_) return;                                  // normal polls until shortly before
+        clkUntil_ = now + 2700;
+        clkSec_ = -1;
+    }
+    if (now > clkUntil_) {                                               // not where expected: find it again
+        clkUntil_ = 0; clkFineFrom_ = 0; clkEdgeMono_ = 0;
+        clkNext_ = now + 5000;
+        char b[120];
+        snprintf(b, sizeof b, "the radio's minute did not change when expected (DT1 '%s', %d time(s) so far)", clkDt1Raw_.c_str(), ++clkStuck_);
         clkNote_ = b;
         return;
     }
@@ -289,20 +342,32 @@ void Radio::clockAnswer(const std::string& a) {                         // "DT0Y
         if (h < 0 || h > 23 || mi < 0 || mi > 59 || s < 0 || s > 59) return;
         clockState = 1;
         int sec = h * 3600 + mi * 60 + s;
+        if (clkMinute_ && clkCoarseUntil_) {                             // whole minutes: the change within a second
+            if (clkSec_ >= 0 && sec != clkSec_) {
+                clkEdgeMono_ = now - 500;
+                clkCoarseUntil_ = 0;
+                clkFineFrom_ = clkEdgeMono_ + 60000 - 1300;
+            }
+            clkSec_ = sec;
+            return;
+        }
         if (!clkUntil_ || clkDays_ < 0) return;
         if (clkSec_ >= 0 && sec != clkSec_) {                            // this answer shows a new second
             if (!clkTzOk_) {                                             // no time zone: the local time cannot be used
                 clkUntil_ = 0;
+                clkFineFrom_ = 0;
                 clkNext_ = now + 60000;
                 if (++clkTzFails_ >= 3) clockState = -2;
                 return;
             }
             int64_t days = clkDays_ + (sec < clkSec_ ? 1 : 0);           // passed midnight since DT0
             clkUtc_ = (days * 86400 + sec) * 1000LL - (int64_t)clkTzMin_ * 60000;
-            clkMono_ = now - 20;                                         // the radio read its clock about when asked
+            clkMono_ = now - (clkMinute_ ? 45 : 20);                     // the radio read its clock about when asked
+            if (clkMinute_) clkEdgeMono_ = clkMono_;                     // (whole minutes: half a 50 ms poll earlier)
             clkNew_ = true;
             clkNote_.clear();
             clkUntil_ = 0;
+            clkFineFrom_ = 0;
             clkNext_ = now + 600000;                                     // again in 10 minutes
         }
         clkSec_ = sec;

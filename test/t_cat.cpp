@@ -33,6 +33,7 @@ struct FakeText {
     int tzMin = 0;
     bool tzAns = true;
     bool clockStopped = false, menuRefused = false;
+    bool minuteOnly = false;                          // DT1 gives hh:mm:00 (FTX-1 MAIN V01-10, 2026-12-06)
     std::string posBase = "0501";                     // the radio's MY POSITION numbering: "0501" 08..10, "0502" 01..03   // as Wayne's FTX-1 on 2026-12-05: DT1 stuck, "?" to EX0501xx
     std::string myPos = "0", lat = "N 39-46-00", lon = "W 086-09-00";   // MY POSITION / LATITUDE / LONGITUDE, as MAIN V01-10 answers
     std::string line, km, keyed;
@@ -80,7 +81,7 @@ struct FakeText {
             int64_t loc = clockUtc0 + (clockStopped ? 0 : simMs) + (int64_t)tzMin * 60000;
             time_t t = (time_t)(loc / 1000); struct tm tm; gmtime_r(&t, &tm);
             if (c == "DT0") snprintf(b, sizeof b, "DT0%04d%02d%02d", tm.tm_year + 1900, tm.tm_mon + 1, tm.tm_mday);
-            else snprintf(b, sizeof b, "DT1%02d%02d%02d", tm.tm_hour, tm.tm_min, tm.tm_sec);
+            else snprintf(b, sizeof b, "DT1%02d%02d%02d", tm.tm_hour, tm.tm_min, minuteOnly ? 0 : tm.tm_sec);
             say(b);
         }
         else if (menuRefused && c.compare(0, 6, "EX0501") == 0) say("?");
@@ -388,6 +389,23 @@ int main() {
                 run(r, 5000); CHECK(!r.radioClock(utc, at));                       // next reading in 10 minutes
             }
         }
+        for (int64_t base : {1796561932000LL, 1796561999990LL, 1796428770000LL}) {   // whole minutes only (FTX-1)
+            Radio r; FakeText f; f.r = &r; f.yid = "ID0800"; f.hasClock = true; f.minuteOnly = true; f.tzMin = -300;
+            f.clockUtc0 = base - simMs;
+            r.write = [&f](const uint8_t* d, size_t n) { f.rx(d, n); return true; };
+            r.setProto(RP_YAESU); r.requestId(); run(r, 1500);
+            r.clockWanted = true;
+            int64_t utc = 0, at = 0;
+            bool got = false;
+            for (int i = 0; i < 1400 && !got; i++) { run(r, 100); got = r.radioClock(utc, at); }
+            int64_t truth = f.clockUtc0 + at;
+            CHECK(got && llabs(utc - truth) < 80 && r.yaesuClockNote().empty());
+            if (got && llabs(utc - truth) >= 80) printf("    minutes, base %lld: off by %lld ms\n", (long long)base, (long long)(utc - truth));
+            got = false;                                                           // 10 minutes later: the fine window only
+            for (int i = 0; i < 7000 && !got; i++) { run(r, 100); got = r.radioClock(utc, at); }
+            truth = f.clockUtc0 + at;
+            CHECK(got && llabs(utc - truth) < 80);
+        }
         Radio r; FakeText f; f.r = &r; f.yid = "ID0840";                           // a Yaesu without DT
         r.write = [&f](const uint8_t* d, size_t n) { f.rx(d, n); return true; };
         r.setProto(RP_YAESU); r.requestId(); run(r, 1500);
@@ -425,12 +443,12 @@ int main() {
         CHECK(!z.radioClock(utc, at) && z.clockState == -2);
         // a stopped clock (DT1 the same for 2.6 s) and "?" to the menu reads: nothing used, both said why
         Radio w; FakeText m; m.r = &w; m.yid = "ID0800"; m.hasClock = true; m.clockStopped = true; m.menuRefused = true;
-        m.clockUtc0 = 1796442720000LL;                                             // 03:52:00 UTC
+        m.clockUtc0 = 1796442737000LL;                                             // 03:52:17 UTC
         w.write = [&m](const uint8_t* x, size_t n) { m.rx(x, n); return true; };
         w.setProto(RP_YAESU); w.requestId(); run(w, 1500);
         w.clockWanted = true; run(w, 5000);
         CHECK(!w.radioClock(utc, at) && w.yaesuClockNote().find("did not tick") != std::string::npos &&
-              w.yaesuClockNote().find("03:52:00") != std::string::npos);
+              w.yaesuClockNote().find("03:52:17") != std::string::npos);
         std::string ref = w.yaesuMenuRefused();
         CHECK(ref.find("EX050101") != std::string::npos && ref.find("EX050108") != std::string::npos &&
               ref.find("EX050201") != std::string::npos && ref.find("EX050208") != std::string::npos && !w.gpsPos(la, lo, pm) && w.clockState >= 0);

@@ -766,6 +766,7 @@ bool App::decodeOnce() {
         decoding_ = true;
     }
     std::vector<Decode> out;
+    std::string dxForLog;
     int64_t t0 = clk::monoMs();
     if (cw) { cwMon_[slot & 1].decode(out); cwMon_[slot & 1].busy = false; }
     else { mon_[slot & 1].decode(out); mon_[slot & 1].busy = false; }
@@ -782,6 +783,17 @@ bool App::decodeOnce() {
         while (decodes_.size() > 150) decodes_.pop_front();
         syncSeq();
         seq.onDecodes(out, (int)(slot & 1));
+        dxForLog = seq.dxCall;
+    }
+    if (logFn && !cfg.call.empty()) {                              // messages to us or from the station we work, for the log
+        for (const auto& d : out) {
+            std::string t = " " + d.text + " ";
+            if (t.find(" " + cfg.call + " ") == std::string::npos && t.find(" <" + cfg.call + "> ") == std::string::npos &&
+                (dxForLog.empty() || t.find(" " + dxForLog + " ") == std::string::npos)) continue;
+            char b[160];
+            snprintf(b, sizeof b, "RX %+03d dB %+.1f s %4d Hz: %s", d.snr, d.dt, (int)d.freq, d.text.c_str());
+            logFn(b);
+        }
     }
     decoding_ = false;
     return true;
@@ -1041,7 +1053,17 @@ void App::tick() {
             int64_t diff = utcNow - clk::utcMs();
             bool first = !radioClockMono_;
             radioClockMono_ = mono;
-            if (!clk::valid() || llabs(diff) > 100 || strcmp(clk::source(), "radio-clock") != 0) {
+            int tzm = radio.yaesuTzMin();
+            if (clk::valid() && llabs(diff) > 600000 && strcmp(clk::source(), "none") != 0) {
+                // more than 10 minutes from a clock already set (internet, GPS, browser or the chip's clock): most
+                // likely the radio's TIME ZONE does not match its clock; not used
+                if (radioClockOffLogged_++ < 3) {
+                    char b[200];
+                    snprintf(b, sizeof b, "radio clock: %+.1f min from our clock (set by %s); not used. Check the radio's TIME ZONE (it says %+.1f h)",
+                             diff / 60000.0, clk::source(), tzm == 9999 ? 0.0 : tzm / 60.0);
+                    logLine(b);
+                }
+            } else if (!clk::valid() || llabs(diff) > 100 || strcmp(clk::source(), "radio-clock") != 0) {
                 clk::setUtcMs(utcNow, "radio-clock");
                 int tz = radio.yaesuTzMin();
                 char tzs[40] = "";
@@ -1193,6 +1215,7 @@ void App::tick() {
         txCw_ = false;
     }
     txText_ = text;
+    if (logFn) logFn(("TX: " + text).c_str());
     txStartUtc_ = startUtc;
     txSlot_ = slot;
     maxTxMs_ = L - 300;

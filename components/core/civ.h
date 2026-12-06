@@ -187,6 +187,8 @@ private:
     int64_t gpsAskMono_ = 0, gpsMono_ = 0;
     int gpsUnanswered_ = 0;
     int64_t clkNext_ = 0, clkUntil_ = 0, clkUtc_ = 0, clkMono_ = 0, clkDays_ = -1;
+    bool clkMinute_ = false;                           // DT1 shows whole minutes (FTX-1): minutePoll
+    int64_t clkCoarseUntil_ = 0, clkCoarseNext_ = 0, clkFineFrom_ = 0, clkEdgeMono_ = 0;
     int clkSec_ = -1, clkTzMin_ = 0, clkTries_ = 0, clkTzFails_ = 0;
     bool clkNew_ = false, clkTzOk_ = false;
     int64_t posNext_ = 0;
@@ -197,7 +199,8 @@ private:
     std::string clkNote_, exRefused_, lastOut_, clkDt0Raw_, clkDt1Raw_;        // lastOut_: the last text command sent (what a "?" answers)
     int clkStuck_ = 0;
     void exAnswer(const std::string& a);
-    void clockPoll(int64_t now);                        // mtx_ is held
+    void clockPoll(int64_t now);
+    void minutePoll(int64_t now);                        // mtx_ is held
     void clockAnswer(const std::string& a);
     double gpsLat_ = 0, gpsLon_ = 0;
 };

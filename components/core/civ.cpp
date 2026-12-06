@@ -369,7 +369,7 @@ void Radio::setProto(int p) {
     line_.clear();
     parser_ = CivParser();
     gpsState = 0; gpsUnanswered_ = 0; gpsAskMono_ = 0; gpsMono_ = 0;
-    clockState = 0; clkTries_ = 0; clkNext_ = 0; clkUntil_ = 0; clkNew_ = false; clkTzFails_ = 0;
+    clockState = 0; clkTries_ = 0; clkNext_ = 0; clkUntil_ = 0; clkMinute_ = false; clkCoarseUntil_ = clkFineFrom_ = clkEdgeMono_ = 0; clkNew_ = false; clkTzFails_ = 0;
     posNext_ = 0; posSet_ = 0; myPosMode_ = -1; latRaw_.clear(); lonRaw_.clear(); posRaw_.clear();
     clkNote_.clear(); clkDt0Raw_.clear(); clkDt1Raw_.clear(); exRefused_.clear(); lastOut_.clear(); clkStuck_ = 0;
     pcHead_ = 0; yMode_ = 0; textId_ = 0; ecModel_ = -1; omAsked_ = false; vnAsked_ = false; fw_.clear(); pollStep_ = 0; extStep_ = 0;
