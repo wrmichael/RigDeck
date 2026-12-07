@@ -103,7 +103,14 @@ void Radio::ptt(bool on) {
         return;
     }
     if (m == PTT_VOX || proto == RP_NONE) { pttState = on; return; }   // the transmit audio keys it
-    if (proto == RP_YAESU) return sendText(on ? "TX1;" : "TX0;", true);
+    if (proto == RP_YAESU) {
+        sendText(on ? "TX1;" : "TX0;", true);
+        // FTX-1: transmit on MAIN, the side RigDeck tunes. If SUB was made the transmit side on the radio, TX1 would
+        // key SUB instead (2026-12-07: FT8 on 40 m with SUB on 2 m; the radio was found transmitting on 2 m).
+        // FT0 goes out first (the queue is filled from the front).
+        if (on && textId_ == 800) sendText("FT0;", true);
+        return;
+    }
     if (proto == RP_QMX) return sendText(on ? "TQ1;" : "TQ0;", true);
     // Kenwood: plain TX; transmits the microphone. TS-480 / TS-590 / TS-990 and radios that emulate them
     // (FX-4CR) take TX1; ("data send") to transmit the USB / rear audio. TS-2000 and Elecraft: TX;.

@@ -1,6 +1,11 @@
 # Changes
 
 ## 1.1.41-beta
+- **Safety, FTX-1:** before every transmission RigDeck now sends FT0 (transmit on MAIN), the side it tunes. With
+  SUB made the transmit side on the radio, TX1 keyed SUB: on 2026-12-07 the radio was found transmitting on 2 m
+  (SUB) while RigDeck ran FT8 on 40 m (MAIN), with the board restarting over and over.
+- **Safety, any radio:** when the radio's CAT port (re)connects, RigDeck sends "receive" at once, so a radio left
+  transmitting by a restart in the middle of a transmission is released as soon as RigDeck is back.
 - Mode change during a transmission: the radio now still moves to the new mode's frequency, once the
   transmission has stopped (2026-12-07: FT8 was left on 7.0475 MHz, the FT4 frequency). Band buttons pressed
   while transmitting also take effect when the transmission ends.

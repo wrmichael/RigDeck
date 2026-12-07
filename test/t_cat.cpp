@@ -421,7 +421,14 @@ int main() {
         Radio q; FakeText g; g.r = &q; g.yid = "ID0800"; g.hasClock = true; g.clockUtc0 = 1796400000000LL;
         q.write = [&g](const uint8_t* d, size_t n) { g.rx(d, n); return true; };
         q.setProto(RP_YAESU); q.requestId(); run(q, 1500);
-        q.ptt(true); run(q, 300); g.log.clear();
+        g.log.clear();
+        q.ptt(true); run(q, 300);
+        {                                                                          // FT0 (transmit on MAIN) right before TX1
+            int ft = -1, tx = -1;
+            for (int i = 0; i < (int)g.log.size(); i++) { if (g.log[i] == "FT0" && ft < 0) ft = i; if (g.log[i] == "TX1" && tx < 0) tx = i; }
+            CHECK(ft >= 0 && tx == ft + 1);
+        }
+        g.log.clear();
         q.clockWanted = true; run(q, 3000);
         CHECK(!sent(g, "DT1") && !sent(g, "EX050101"));
         q.ptt(false); run(q, 4000);

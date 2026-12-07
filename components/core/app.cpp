@@ -1134,6 +1134,10 @@ void App::tick() {
     if (saveDueMono_ && mono >= saveDueMono_) { saveDueMono_ = 0; cfg.save(dir_ + "/settings.txt"); }
     if (conn) levelTrack(mono);
     if (conn && !wasConn_ && cfg.keyWpm > 0) radio.setKeySpeed(cfg.keyWpm);
+    if (conn && !wasConn_ && txState_ != ST_TX) {                  // a radio (re)connected: make sure it is not left
+        radio.ptt(false);                                          // transmitting (after a restart in the middle of one)
+        logLine("radio connected: receive sent (in case it was left transmitting)");
+    }
     wasConn_ = conn;
     if (bandReqHz_ && radio.connected() && txState_ != ST_TX) {    // (a mode change during a transmission: after it)
         radio.setFreq((uint64_t)bandReqHz_);
