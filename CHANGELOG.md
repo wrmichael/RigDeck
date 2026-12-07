@@ -5,6 +5,8 @@
   is on (FT8 on 40 m -> FT4: 7.0475 MHz; FT-CW and PSK31 likewise), in USB-D. APRS goes to the APRS frequency in
   FM-D as before; leaving APRS goes back to the band used before it, in the new mode, and in USB-D. A band without
   a frequency for that mode (FT4 on 160 m) keeps the dial. The log line names the frequency.
+- FTX-1: the one-time listing of menu 05-01-01..07 shows refused items as "?" in its own line instead of adding
+  them to the "answers ?" line one by one.
 
 ## 1.1.36-beta
 - FTX-1 clock: the minute-change reading works on the radio (2026-12-07: "clock set from the radio's clock"), but

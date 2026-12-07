@@ -496,6 +496,10 @@ void Radio::textAnswer(const std::string& a) {
         std::lock_guard<std::mutex> lk(mtx_);
         if (proto == RP_YAESU && lastOut_.size() >= 8 && !lastOut_.compare(0, 2, "EX")) {   // a menu read the radio refuses
             std::string item = lastOut_.substr(0, 8);
+            if (item.compare(0, 7, "EX05010") == 0 && item[7] >= '2' && item[7] <= '7') {   // the one-time 05-01-0x listing
+                if (menuDump_.find(item.substr(6) + "=") == std::string::npos) menuDump_ += (menuDump_.empty() ? "" : " ") + item.substr(6) + "=?";
+                return;
+            }
             if (exRefused_.find(item) == std::string::npos) exRefused_ += (exRefused_.empty() ? "" : " ") + item;
             if (item.compare(2, 6, kPosItems[posSet_][0]) == 0) {                    // MY POSITION refused: next numbering
                 posSet_ = (posSet_ + 1) % 3;

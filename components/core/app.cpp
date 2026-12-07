@@ -1118,8 +1118,7 @@ void App::tick() {
         std::string pr = radio.yaesuPosRaw();                       // the decoded position, whenever they change
         if (!pr.empty() && pr != yaesuPosKey_) { yaesuPosKey_ = pr; logLine("FTX-1 position: " + pr); }
         std::string dump = radio.yaesuMenuDump();
-        int got = (int)std::count(dump.begin(), dump.end(), '=');
-        { std::string r = radio.yaesuMenuRefused(); for (size_t p = r.find("EX05010"); p != std::string::npos; p = r.find("EX05010", p + 1)) got++; }
+        int got = (int)std::count(dump.begin(), dump.end(), '=') + (radio.yaesuMenuRefused().find("EX050101") != std::string::npos);
         if (dump != yaesuDumpKey_ && got >= 7) {
             yaesuDumpKey_ = dump;
             logLine("FTX-1 menu 05-01-01..07 (to find the TIME ZONE item; the radio's clock is taken as UTC): " + dump);
@@ -1127,7 +1126,7 @@ void App::tick() {
         std::string ref = radio.yaesuMenuRefused();
         if (ref != yaesuRefusedKey_) {
             yaesuRefusedKey_ = ref;
-            if (!ref.empty()) logLine("FTX-1 menu: the radio answers ? to " + ref + " (05-01-01 TIME ZONE; MY POSITION, LATITUDE, LONGITUDE: 05-01-08..10 per the manual, also tried as 05-02-01..03 and 05-02-08..10)");
+            if (!ref.empty()) logLine("FTX-1 menu: the radio answers ? to " + ref + " (MY POSITION, LATITUDE, LONGITUDE: 05-01-08..10 per the manual, also tried as 05-02-01..03 and 05-02-08..10)");
         }
     } else { yaesuPosKey_.clear(); yaesuRefusedKey_.clear(); yaesuDumpKey_.clear(); }
     if (pttOffRepeat_ && mono >= pttOffRepeat_ && txState_ == ST_IDLE) { pttOffRepeat_ = 0; radio.ptt(false); }
