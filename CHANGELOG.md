@@ -1,5 +1,10 @@
 # Changes
 
+## 1.1.39-beta
+- Log: the radio's audio, left and right channel compared (level of each and how alike they are), every minute
+  for the first 10 minutes of the stream, then every 10. First step towards APRS on the FTX-1's SUB receiver
+  while FT8 runs on MAIN: it shows whether the radio's USB audio carries SUB on its own channel.
+
 ## 1.1.38 (Stable)
 - Stable release: everything from 1.0.0 to 1.1.37-beta below, tried on Wayne's boards (7B with FTX-1, 7B with GPS
   module, NANO). Not yet tried on hardware, but only active when used: the 7B board speaker, FTDI / RT Systems

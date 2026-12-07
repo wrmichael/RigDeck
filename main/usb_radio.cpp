@@ -1228,6 +1228,26 @@ static void audioTask(void*) {
                 const uint8_t* in = raw + (size_t)i * mch * mbps + (mbps - 2);
                 mono[i] = (int16_t)(in[0] | (in[1] << 8));
             }
+            // Left and right compared, for radios with two receivers (FTX-1 MAIN / SUB): whether the right channel
+            // carries different audio. Logged every minute for the first 10 minutes of a stream, then every 10.
+            static double sL = 0, sR = 0, sLR = 0, nS = 0;
+            static int64_t lrFrom = 0, lrStart = 0;
+            if (mch >= 2 && !s_app->txActive()) {
+                for (int i = 0; i < frames; i++) {
+                    const uint8_t* in = raw + (size_t)i * mch * mbps + (mbps - 2);
+                    double l = mono[i], r = (int16_t)(in[mbps] | (in[mbps + 1] << 8));
+                    sL += l * l; sR += r * r; sLR += l * r; nS++;
+                }
+                if (!lrFrom) { lrFrom = nowMs; if (!lrStart) lrStart = nowMs; }
+                int64_t every = nowMs - lrStart < 600000 ? 60000 : 600000;
+                if (nowMs - lrFrom >= every && nS > 0) {
+                    double n = nS, alike = sL > 0 && sR > 0 ? sLR / sqrt(sL * sR) : 0;
+                    ESP_LOGI(TAG, "audio from radio, left / right: %.1f / %.1f dBFS, alike %.2f (1.00 = the same audio on both)",
+                             sL > 0 ? 10 * log10(sL / n) - 90.3 : -120.0, sR > 0 ? 10 * log10(sR / n) - 90.3 : -120.0, alike);
+                    sL = sR = sLR = nS = 0;
+                    lrFrom = nowMs;
+                }
+            }
             if (!s_app->txActive()) s_app->rxAudio48k(mono, frames);
             rxstream_push48k(mono, frames);              // web pages listening (Listen on the SSB / CW page)
             spk_radio48k(mono, frames);                  // the board's speaker, when switched on
