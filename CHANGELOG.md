@@ -1,5 +1,10 @@
 # Changes
 
+## 1.1.38-beta
+- Log: the radio's audio, left and right channel compared (level of each and how alike they are), every minute
+  for the first 10 minutes of the stream, then every 10. First step towards APRS on the FTX-1's SUB receiver
+  while FT8 runs on MAIN: it shows whether the radio's USB audio carries SUB on its own channel.
+
 ## 1.1.37-beta
 - Changing the mode moves the radio too (touch screen and web page): to the new mode's frequency on the band it
   is on (FT8 on 40 m -> FT4: 7.0475 MHz; FT-CW and PSK31 likewise), in USB-D. APRS goes to the APRS frequency in
