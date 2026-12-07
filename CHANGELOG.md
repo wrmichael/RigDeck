@@ -4,6 +4,8 @@
 - Mode change during a transmission: the radio now still moves to the new mode's frequency, once the
   transmission has stopped (2026-12-07: FT8 was left on 7.0475 MHz, the FT4 frequency). Band buttons pressed
   while transmitting also take effect when the transmission ends.
+- The left / right audio log line also gives the right channel's quietest and loudest 10 ms block (a receiver with
+  squelch and packets swings widely; a steady noise does not) and whether APRS on the second receiver is on.
 
 ## 1.1.40-beta
 - **APRS on the second receiver** (Settings, Radio / APRS: "APRS on the second receiver"): APRS is decoded from

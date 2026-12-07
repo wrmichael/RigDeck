@@ -1230,21 +1230,25 @@ static void audioTask(void*) {
             }
             // Left and right compared, for radios with two receivers (FTX-1 MAIN / SUB): whether the right channel
             // carries different audio. Logged every minute for the first 10 minutes of a stream, then every 10.
-            static double sL = 0, sR = 0, sLR = 0, nS = 0;
+            static double sL = 0, sR = 0, sLR = 0, nS = 0, rBlkMax = 0, rBlkMin = 1e30;
             static int64_t lrFrom = 0, lrStart = 0;
             if (mch >= 2 && !s_app->txActive()) {
+                double rb = 0;
                 for (int i = 0; i < frames; i++) {
                     const uint8_t* in = raw + (size_t)i * mch * mbps + (mbps - 2);
                     double l = mono[i], r = (int16_t)(in[mbps] | (in[mbps + 1] << 8));
-                    sL += l * l; sR += r * r; sLR += l * r; nS++;
+                    sL += l * l; sR += r * r; sLR += l * r; nS++; rb += r * r;
                 }
+                if (frames > 0) { rb /= frames; if (rb > rBlkMax) rBlkMax = rb; if (rb < rBlkMin) rBlkMin = rb; }   // 10 ms blocks
                 if (!lrFrom) { lrFrom = nowMs; if (!lrStart) lrStart = nowMs; }
                 int64_t every = nowMs - lrStart < 600000 ? 60000 : 600000;
                 if (nowMs - lrFrom >= every && nS > 0) {
                     double n = nS, alike = sL > 0 && sR > 0 ? sLR / sqrt(sL * sR) : 0;
-                    ESP_LOGI(TAG, "audio from radio, left / right: %.1f / %.1f dBFS, alike %.2f (1.00 = the same audio on both)",
-                             sL > 0 ? 10 * log10(sL / n) - 90.3 : -120.0, sR > 0 ? 10 * log10(sR / n) - 90.3 : -120.0, alike);
-                    sL = sR = sLR = nS = 0;
+                    auto db = [](double ms) { return ms > 0 ? 10 * log10(ms) - 90.3 : -120.0; };
+                    ESP_LOGI(TAG, "audio from radio, left / right: %.1f / %.1f dBFS, alike %.2f (1.00 = the same audio on both); right in 10 ms "
+                                  "blocks %.1f to %.1f dBFS; APRS on the second receiver %s",
+                             db(sL / n), db(sR / n), alike, db(rBlkMin), db(rBlkMax), s_app->cfg.aprsSub ? "on" : "off");
+                    sL = sR = sLR = nS = 0; rBlkMax = 0; rBlkMin = 1e30;
                     lrFrom = nowMs;
                 }
             }
