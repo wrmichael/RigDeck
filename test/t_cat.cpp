@@ -619,6 +619,23 @@ int main() {
         CHECK(done && llabs(clk::utcMs() - (f.clockUtc0 + simMs)) < 100);
         if (done) printf("    FTX-1 via the app: off by %lld ms after %lld s\n", (long long)(clk::utcMs() - (f.clockUtc0 + simMs)), (long long)((simMs - start) / 1000));
         CHECK(done && simMs - start < 150000);                                     // within two and a half minutes
+        // the mode buttons move the radio: FT8 40 m -> FT4 7.0475, -> APRS 144.39 FM-D, -> FT8 back to 7.074 USB-D
+        auto ticks = [&](int ms) { for (int i = 0; i < ms / 10; i++) { simMs += 10; app.tick(); } };
+        app.command("band", {{"hz", "7074000"}}); ticks(3000);
+        CHECK(f.freq == 7074000);
+        app.command("mode", {{"m", "FT4"}}); ticks(3000);
+        CHECK(f.freq == 7047500 && f.mode == 'C');
+        app.command("mode", {{"m", "APRS"}}); ticks(3000);
+        // (the APRS tuning itself runs in the audio task's aprsTick, not here; on the radio: "radio to FM-D 144390000")
+        f.freq = 144390000; f.mode = 'B'; ticks(3000);                             // as the radio would be
+        app.command("mode", {{"m", "FT8"}}); ticks(3000);
+        CHECK(f.freq == 7074000 && f.mode == 'C');
+        app.command("mode", {{"m", "PSK31"}}); ticks(3000);
+        CHECK(f.freq == 7070000);
+        app.command("band", {{"hz", "1840000"}}); ticks(3000);
+        app.command("mode", {{"m", "FT4"}}); ticks(3000);                           // no FT4 on 160 m: stays
+        CHECK(f.freq == 1840000);
+        printf("    mode buttons: freq %lld, mode %c\n", (long long)f.freq, f.mode);
     }
     {   // ---------------- logger: macros and manual entries through the app
         const char* dir = "test/out/cat";

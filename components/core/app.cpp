@@ -1993,12 +1993,39 @@ void App::netLoop() {
 }
 
 // ---- web API ------------------------------------------------------------------------------------
+// Dial frequencies per mode and band (the same as the web page's band buttons). Changing the mode moves the radio
+// to the new mode's frequency on the band it is on, so FT8 on 40 m -> FT4 goes to 7.0475 MHz; APRS goes to the
+// APRS frequency in FM-D, and leaving APRS goes back to the band used before it.
+static long long modeBandHz(int mode, const std::string& band) {
+    struct E { const char* b; long long ft8, ft4, cw, psk; };
+    static const E t[] = {{"160m", 1840000, 0, 1835000, 0}, {"80m", 3573000, 3575000, 3565000, 3580000},
+                          {"60m", 5357000, 0, 0, 0}, {"40m", 7074000, 7047500, 7065000, 7070000},
+                          {"30m", 10136000, 10140000, 10125000, 10142000}, {"20m", 14074000, 14080000, 14065000, 14070000},
+                          {"17m", 18100000, 18104000, 18095000, 18100000}, {"15m", 21074000, 21140000, 21065000, 21070000},
+                          {"12m", 24915000, 24919000, 24910000, 24920000}, {"10m", 28074000, 28180000, 28065000, 28120000},
+                          {"6m", 50313000, 50318000, 50095000, 0}, {"2m", 144174000, 144170000, 144065000, 0}};
+    for (const E& e : t)
+        if (band == e.b) return mode == DM_FT4 ? e.ft4 : mode == DM_CW ? e.cw : mode == DM_PSK31 ? e.psk : e.ft8;
+    return 0;
+}
+
 void App::setMode(int m) {
     if (m < 0 || m > DM_APRS || m == mode_) return;
+    long long cur = radio.proto != RP_NONE && radio.freq ? (long long)radio.freq.load() : cfg.dialHz;
+    if (m == DM_APRS) {
+        if (mode_ != DM_APRS && cur) preAprsHz_ = cur;              // to come back to
+    } else {
+        long long from = mode_ == DM_APRS && preAprsHz_ ? preAprsHz_ : cur;
+        long long hz = from ? modeBandHz(m, bandName((uint64_t)from)) : 0;
+        if (!hz && mode_ == DM_APRS) hz = from;                      // no frequency for this mode there: the old one
+        if (hz && hz != cur && txState_ != ST_TX) bandReqHz_ = hz;   // set in tick(), with USB-D
+        else if (hz && mode_ == DM_APRS) bandReqHz_ = hz;            // same frequency: still back to USB-D
+    }
     if (m == DM_APRS) { aprsTuneReq_ = true; aprsNextBeacon_ = 0; }
     if (m == DM_CW) { cwDecFreq_ = cfg.txFreq; cwDecFreqDirty_ = true; }   // FT-CW: the decoder follows the tapped tone
     else if (mode_ == DM_CW) { cwDecFreq_ = cfg.cwDecFreq; cwDecFreqDirty_ = true; }
-    logLine(std::string("mode ") + modeName(mode_) + " -> " + modeName(m) + (m == DM_APRS ? ", radio to FM-D " + std::to_string(cfg.aprsFreq) + " Hz" : ""));
+    logLine(std::string("mode ") + modeName(mode_) + " -> " + modeName(m) +
+            (m == DM_APRS ? ", radio to FM-D " + std::to_string(cfg.aprsFreq) + " Hz" : bandReqHz_ ? ", radio to USB-D " + std::to_string(bandReqHz_) + " Hz" : ""));
     if (txState_ == ST_TX) haltReq_ = true;
     seq.txEnabled = false;
     seq.clearQso();

@@ -1,5 +1,11 @@
 # Changes
 
+## 1.1.37-beta
+- Changing the mode moves the radio too (touch screen and web page): to the new mode's frequency on the band it
+  is on (FT8 on 40 m -> FT4: 7.0475 MHz; FT-CW and PSK31 likewise), in USB-D. APRS goes to the APRS frequency in
+  FM-D as before; leaving APRS goes back to the band used before it, in the new mode, and in USB-D. A band without
+  a frequency for that mode (FT4 on 160 m) keeps the dial. The log line names the frequency.
+
 ## 1.1.36-beta
 - FTX-1 clock: the minute-change reading works on the radio (2026-12-07: "clock set from the radio's clock"), but
   with no clock set yet RigDeck used the TIME ZONE it read over CAT, "-1.0 h", and was an hour ahead: the radio's

@@ -334,6 +334,7 @@ private:
     int64_t gridGpsMono_ = 0, gridSavedMono_ = 0;      // grid square from GPS: last check, last save
     std::atomic<int64_t> gpsLiveUntil_{0};
     std::string yaesuRefusedKey_, radioClockNote_, yaesuDumpKey_;
+    long long preAprsHz_ = 0;                          // the dial before APRS, to go back to
     int64_t gpsFreshSince_ = 0, gridSampleMono_ = 0;
     double gridSampleLat_ = 0, gridSampleLon_ = 0, gridKmh_ = 0;
     std::string gridCand_;
