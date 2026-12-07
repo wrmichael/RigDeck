@@ -580,6 +580,14 @@ a minute of averaging), then closes and opens again an hour later for a fresh sy
 internet time (NTP, when RigDeck is on your home network) it is not opened at all. This keeps
 USB and memory free for the audio and the microSD card. It is meant for the ESP32-P4.
 
+**Yaesu FTX-1** (GPS antenna fitted, menu GPS TIME SET: AUTO): the same setting, **Clock from
+radio's GPS: On**, reads the radio's own clock over CAT (no second port). The FTX-1 gives whole
+minutes only, so RigDeck catches the change of minute: the clock is set about 2 minutes after the
+radio connects, to about 50 ms, and checked every 10 minutes. Leave the radio's TIME ZONE at
+**0.0** (UTC). A radio on local time works too once RigDeck's clock is roughly set (internet,
+browser, or the board's own clock): the offset is found to the nearest quarter hour. Contacts are
+always logged in UTC.
+
 ## Logging
 
 - On the board, every contact is written to two ADIF files, named after the **station callsign**:
