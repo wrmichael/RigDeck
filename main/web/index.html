@@ -502,6 +502,7 @@ table.imp th{color:var(--dim);font-weight:500}
       <label for="s_aprsCall">APRS call-SSID</label><input id="s_aprsCall" maxlength="9" placeholder="e.g. AC9HP-9 (empty = callsign)" style="text-transform:uppercase">
       <label for="s_aprsFreq">APRS frequency, MHz</label><input id="s_aprsFreq" inputmode="decimal" placeholder="144.390">
       <label for="s_aprsBeaconMin">Beacon interval, minutes (0 = none)</label><input id="s_aprsBeaconMin" inputmode="numeric">
+      <label for="s_aprsSub">APRS on the second receiver</label><select id="s_aprsSub"><option value="0">Off</option><option value="1">On: hear APRS on the radio's right audio channel (FTX-1 SUB) while FT8 runs</option></select>
       <label for="s_aprsSym">Symbol</label><select id="s_aprsSym"><option value="/-">House</option><option value="/&gt;">Car</option><option value="/[">Person (walking)</option><option value="/k">Truck</option><option value="/v">Van</option><option value="/R">RV</option><option value="/b">Bicycle</option><option value="/s">Boat</option><option value="/;">Portable (tent)</option><option value="/y">House with Yagi</option></select>
       <label for="s_aprsComment">Beacon comment</label><input id="s_aprsComment" maxlength="40">
       <label for="s_aprsPath">Path</label><input id="s_aprsPath" maxlength="60" placeholder="WIDE1-1,WIDE2-1" style="text-transform:uppercase">

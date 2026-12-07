@@ -1249,6 +1249,14 @@ static void audioTask(void*) {
                 }
             }
             if (!s_app->txActive()) s_app->rxAudio48k(mono, frames);
+            if (mch >= 2 && s_app->cfg.aprsSub) {          // right channel: the second receiver's APRS
+                static int16_t right[960];
+                for (int i = 0; i < frames; i++) {
+                    const uint8_t* in = raw + (size_t)i * mch * mbps + mbps + (mbps - 2);
+                    right[i] = (int16_t)(in[0] | (in[1] << 8));
+                }
+                s_app->rxAudioRight48k(right, frames);
+            }
             rxstream_push48k(mono, frames);              // web pages listening (Listen on the SSB / CW page)
             spk_radio48k(mono, frames);                  // the board's speaker, when switched on
         }

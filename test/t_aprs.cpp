@@ -166,6 +166,36 @@ int main() {
         CHECK(app.command("set", {{"aprsPath", "WIDE1-1,,"}}).find("\"ok\":false") != std::string::npos);
     }
 
+    {   // APRS on the second receiver (right channel) while in FT8: heard (the log says so); off: not heard
+        static std::string logged;
+        App app;
+        app.logFn = [](const char* l) { logged += l; logged += "\n"; };
+        app.begin("test/out/aprs3");
+        app.usbSerial = true;
+        app.usbAudio = true;
+        app.command("set", {{"call", "AC9HP"}, {"grid", "EM69"}, {"aprsSub", "1"}});
+        Frame a; a.src = "W9SUB-9"; a.dst = "APRS"; a.path = {"WIDE1-1"};
+        a.info = encodePosition(39.8, -86.1, '/', '>', "heard on SUB", false);
+        AfskMod m;
+        m.start({encodeFrame(a)}, 48000, 300);
+        std::vector<int16_t> pcm;
+        while (!m.done()) pcm.push_back((int16_t)(8000 * m.next()));
+        for (int i = 0; i < 4800; i++) pcm.push_back(0);
+        for (size_t p = 0; p < pcm.size(); p += 480) app.rxAudioRight48k(pcm.data() + p, std::min<size_t>(480, pcm.size() - p));
+        app.tick();
+        std::string js = app.stateJson(0, 0, false);
+        CHECK(js.find("\"mode\":\"FT8\"") != std::string::npos);
+        CHECK(logged.find("APRS heard: W9SUB-9>APRS") != std::string::npos && logged.find("second receiver: first packet") != std::string::npos);
+        logged.clear();
+        App off;
+        off.begin("test/out/aprs4");
+        off.logFn = app.logFn;
+        off.command("set", {{"call", "AC9HP"}, {"grid", "EM69"}, {"aprsSub", "0"}});
+        for (size_t p = 0; p < pcm.size(); p += 480) off.rxAudioRight48k(pcm.data() + p, std::min<size_t>(480, pcm.size() - p));
+        off.tick();
+        CHECK(logged.find("W9SUB-9") == std::string::npos);
+    }
+
     {   // packet on the same modem: a station connects to us, the monitor and KISS see it, we answer UA
         App app;
         app.begin("test/out/aprs2");

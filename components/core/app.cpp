@@ -1183,6 +1183,20 @@ void App::tick() {
         return;
     }
 
+    if (mode_ != DM_APRS && cfg.aprsSub) {                         // APRS heard on the second receiver: stations, map,
+        std::vector<std::vector<uint8_t>> in;                       // messages to us, KISS (no beacons yet)
+        { std::lock_guard<std::mutex> lk(aprsInMtx_); in.swap(aprsIn_); }
+        for (const auto& b : in) {
+            ax25::Frame g;
+            if (!ax25::decodeFcs(b.data(), b.size(), g)) continue;
+            if (kissClients.load() > 0) { std::lock_guard<std::mutex> lk(kissMtx_); if (kissRx_.size() < 50) kissRx_.emplace_back(b.begin(), b.end() - 2); }
+            aprs::Frame f;
+            if (g.kind() == ax25::K_UI && aprs::decodeFrame(b.data(), b.size(), f)) {
+                if (!aprsSubHeard_++) logLine("APRS on the second receiver: first packet heard (right audio channel)");
+                aprsHandle(f);
+            }
+        }
+    }
     if (mode_ == DM_APRS) { aprsTick(mono); return; }
     if (!clk::valid() || !radio.connected() || !seq.txEnabled) return;
     const int64_t L = slotLen();
@@ -1330,6 +1344,22 @@ bool App::aprsMyPos(double& lat, double& lon, std::string& src) const {
     if (gpsPosMono_ && clk::monoMs() - gpsPosMono_ < 600000) { lat = gpsLat_; lon = gpsLon_; src = gpsSrc_; return true; }
     if (aprs::gridCentre(cfg.grid, lat, lon)) { src = "grid " + cfg.grid; return true; }
     return false;
+}
+
+void App::rxAudioRight48k(const int16_t* s, size_t n) {
+    if (!cfg.aprsSub || mode_ == DM_APRS || txOn_.load()) return;
+    float buf[256];
+    while (n > 0) {
+        size_t chunk = n > 960 ? 960 : n;
+        size_t n12 = dec2_.process(s, chunk, buf);
+        s += chunk;
+        n -= chunk;
+        std::vector<std::vector<uint8_t>> got;
+        aprsDem2_.feed(buf, n12, got);
+        if (got.empty()) continue;
+        std::lock_guard<std::mutex> lk(aprsInMtx_);
+        for (auto& g : got) if (aprsIn_.size() < 20) aprsIn_.push_back(std::move(g));
+    }
 }
 
 void App::aprsRx(const float* s, size_t n) {

@@ -1,5 +1,12 @@
 # Changes
 
+## 1.1.40-beta
+- **APRS on the second receiver** (Settings, Radio / APRS: "APRS on the second receiver"): APRS is decoded from
+  the radio's right USB audio channel while FT8 / FT4 / FT-CW run on the left. On the FTX-1 the two channels carry
+  different audio (1.1.39's comparison: left -32 to -35 dBFS, right -32.0, alike 0.00), most likely MAIN and SUB.
+  Stations heard go to the APRS list and map, messages to you are shown, KISS clients get the frames. Receive
+  only for now: beacons and messages out on SUB come next. The log says when the first packet is heard there.
+
 ## 1.1.39-beta
 - Log: the radio's audio, left and right channel compared (level of each and how alike they are), every minute
   for the first 10 minutes of the stream, then every 10. First step towards APRS on the FTX-1's SUB receiver

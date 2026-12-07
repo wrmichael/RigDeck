@@ -1188,6 +1188,7 @@ const SField kSet[] = {
     {"pttMethod", "PTT", 2, SK_DROP, 0, "CAT command\nSerial RTS (Digirig)\nSerial DTR\nVOX (sound card keys it)", "0|1|2|3", nullptr},
     {"catRts", "CAT cable RTS", 2, SK_DROP, 0, "Off\nOn (TS-2000 handshake)", "0|1", nullptr},
     {"spkRadio", "Radio audio on the speaker", 2, SK_DROP, 0, "Off\nOn (muted while transmitting)", "0|1", nullptr},
+    {"aprsSub", "APRS on 2nd receiver", 2, SK_DROP, 0, "Off\nOn (right audio channel: FTX-1 SUB)", "0|1", nullptr},
     {"spkVol", "Speaker volume", 2, SK_NUM, 3, nullptr, nullptr, "0 - 100"},
     {"catBaud", "CAT rate tried first", 2, SK_DROP, 0, "4800\n9600\n19200\n38400\n57600\n115200", "4800|9600|19200|38400|57600|115200", nullptr},
     {"civAddr", "CI-V address (hex)", 2, SK_HEX, 4, nullptr, nullptr, "88 7100 A4 705 94 7300 A2 9700"},

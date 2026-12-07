@@ -42,6 +42,9 @@ public:
 
     // --- audio thread -------------------------------------------------------------------------
     void rxAudio48k(const int16_t* mono, size_t n);
+    // The radio's right channel (FTX-1: its SUB receiver), with Settings, APRS, "APRS on the second receiver": APRS
+    // heard there while FT8 / FT4 / FT-CW run on the left (MAIN).
+    void rxAudioRight48k(const int16_t* s, size_t n);
     bool txActive() const { return txOn_.load(); }
     float txLevelNow() const;
     float alcLearned(const std::string& key) const { auto it = alcLevel_.find(key); return it == alcLevel_.end() ? 0 : it->second.level; }                       // TX audio level in use, % (automatic when cfg.autoAlc)
@@ -281,7 +284,8 @@ private:
     enum { GEN_FTX, GEN_TUNE, GEN_PSK, GEN_APRS };
 
     // APRS: frames heard (audio thread -> control thread), stations, messages, what to send.
-    aprs::AfskDemod aprsDem_;
+    aprs::AfskDemod aprsDem_, aprsDem2_;
+    Decimator4 dec2_;
     aprs::AfskMod aprsMod_;
     std::mutex aprsInMtx_;
     std::vector<std::vector<uint8_t>> aprsIn_;
@@ -334,7 +338,8 @@ private:
     int64_t gridGpsMono_ = 0, gridSavedMono_ = 0;      // grid square from GPS: last check, last save
     std::atomic<int64_t> gpsLiveUntil_{0};
     std::string yaesuRefusedKey_, radioClockNote_, yaesuDumpKey_;
-    long long preAprsHz_ = 0;                          // the dial before APRS, to go back to
+    long long preAprsHz_ = 0;
+    int aprsSubHeard_ = 0;                          // the dial before APRS, to go back to
     int64_t gpsFreshSince_ = 0, gridSampleMono_ = 0;
     double gridSampleLat_ = 0, gridSampleLon_ = 0, gridKmh_ = 0;
     std::string gridCand_;
