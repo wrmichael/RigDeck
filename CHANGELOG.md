@@ -1,5 +1,10 @@
 # Changes
 
+## 1.1.41-beta
+- Mode change during a transmission: the radio now still moves to the new mode's frequency, once the
+  transmission has stopped (2026-12-07: FT8 was left on 7.0475 MHz, the FT4 frequency). Band buttons pressed
+  while transmitting also take effect when the transmission ends.
+
 ## 1.1.40-beta
 - **APRS on the second receiver** (Settings, Radio / APRS: "APRS on the second receiver"): APRS is decoded from
   the radio's right USB audio channel while FT8 / FT4 / FT-CW run on the left. On the FTX-1 the two channels carry

@@ -1135,7 +1135,7 @@ void App::tick() {
     if (conn) levelTrack(mono);
     if (conn && !wasConn_ && cfg.keyWpm > 0) radio.setKeySpeed(cfg.keyWpm);
     wasConn_ = conn;
-    if (bandReqHz_ && radio.connected()) {
+    if (bandReqHz_ && radio.connected() && txState_ != ST_TX) {    // (a mode change during a transmission: after it)
         radio.setFreq((uint64_t)bandReqHz_);
         if (mode_ == DM_APRS) { radio.setMode(5, 1); radio.setData(true); }   // FM with DATA: the USB audio goes to the modulator
         else radio.setUsbData();
@@ -2025,7 +2025,7 @@ void App::setMode(int m) {
         long long from = mode_ == DM_APRS && preAprsHz_ ? preAprsHz_ : cur;
         long long hz = from ? modeBandHz(m, bandName((uint64_t)from)) : 0;
         if (!hz && mode_ == DM_APRS) hz = from;                      // no frequency for this mode there: the old one
-        if (hz && hz != cur && txState_ != ST_TX) bandReqHz_ = hz;   // set in tick(), with USB-D
+        if (hz && hz != cur) bandReqHz_ = hz;                        // set in tick() once not transmitting, with USB-D
         else if (hz && mode_ == DM_APRS) bandReqHz_ = hz;            // same frequency: still back to USB-D
     }
     if (m == DM_APRS) { aprsTuneReq_ = true; aprsNextBeacon_ = 0; }

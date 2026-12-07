@@ -610,6 +610,9 @@ int main() {
         app.command("band", {{"hz", "1840000"}}); ticks(3000);
         app.command("mode", {{"m", "FT4"}}); ticks(3000);                           // no FT4 on 160 m: stays
         CHECK(f.freq == 1840000);
+        app.command("band", {{"hz", "7047500"}}); ticks(3000);                     // FT4 on 40 m, then FT8 chosen while
+        app.command("mode", {{"m", "FT8"}}); ticks(3000);                           // ... (the 2026-12-07 log: FT8 left on 7.0475)
+        CHECK(f.freq == 7074000);
         printf("    mode buttons: freq %lld, mode %c\n", (long long)f.freq, f.mode);
     }
     {   // ---------------- logger: macros and manual entries through the app
