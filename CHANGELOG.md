@@ -6,8 +6,8 @@
   different audio (1.1.39's comparison: left -32 to -35 dBFS, right -32.0, alike 0.00), most likely MAIN and SUB.
   Stations heard go to the APRS list and map, messages to you are shown, KISS clients get the frames. Receive
   only for now: beacons and messages out on SUB come next. The log says when the first packet is heard there.
-- Tried on hardware: the 7B board speaker plays the CW trainer (a user, 1.1.39-beta, no radio connected). The
-  radio's audio on the speaker (Spkr on) is still to be tried.
+- Tried on hardware: the 7B board speaker plays the CW trainer and the radio's receive audio (Spkr on) (a user,
+  1.1.39-beta).
 
 ## 1.1.39-beta
 - Log: the radio's audio, left and right channel compared (level of each and how alike they are), every minute
