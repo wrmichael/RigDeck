@@ -144,6 +144,7 @@ public:
     // For the log: why a clock reading was not used ("the seconds did not change ...", with the DT1 answer), and the
     // FTX-1 menu items the radio refused to read (answered "?"), e.g. "EX050108 EX050109".
     std::string yaesuClockNote() { std::lock_guard<std::mutex> lk(mtx_); return clkNote_; }
+    std::string yaesuMenuDump() { std::lock_guard<std::mutex> lk(mtx_); return menuDump_; }
     std::string yaesuMenuRefused() { std::lock_guard<std::mutex> lk(mtx_); return exRefused_; }
     int yaesuTzMin() { std::lock_guard<std::mutex> lk(mtx_); return clkTzOk_ ? clkTzMin_ : 9999; }
     bool radioClock(int64_t& utc, int64_t& mono) {
@@ -198,6 +199,9 @@ private:
     std::string latRaw_, lonRaw_, posRaw_;
     std::string clkNote_, exRefused_, lastOut_, clkDt0Raw_, clkDt1Raw_;        // lastOut_: the last text command sent (what a "?" answers)
     int clkStuck_ = 0;
+    std::string menuDump_;                             // FTX-1 05-01-01..07 answers, "01=-010 02=..."
+    int menuAsked_ = 0;
+    int64_t menuNext_ = 0;
     void exAnswer(const std::string& a);
     void clockPoll(int64_t now);
     void minutePoll(int64_t now);                        // mtx_ is held

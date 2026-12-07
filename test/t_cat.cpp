@@ -86,6 +86,7 @@ struct FakeText {
             say(b);
         }
         else if (menuRefused && c.compare(0, 6, "EX0501") == 0) say("?");
+        else if (yid == "ID0800" && c.size() == 8 && c.compare(0, 7, "EX05010") == 0 && c[7] >= '2' && c[7] <= '7') say(c + "0");
         else if (hasClock && tzAns && c == "EX050101") { snprintf(b, sizeof b, "EX050101%+04d", (tzMenu == 9999 ? tzMin : tzMenu) / 6); say(b); }
         else if (yid == "ID0800" && c.size() == 8 && c.compare(0, 6, "EX" + posBase) == 0) {
             int k = atoi(c.c_str() + 6) - (posBase == "0501" ? 8 : 1);
@@ -383,7 +384,8 @@ int main() {
                 r.clockWanted = true; run(r, 3000);
                 bool got = r.radioClock(utc, at);
                 CHECK(got && r.clockState == 1);
-                int64_t truth = f.clockUtc0 + at;                                  // the radio's UTC at that moment
+                int64_t truth = f.clockUtc0 + at + (int64_t)tz * 60000;            // the radio's clock (taken as UTC; the app
+                                                                                   // works out the offset)
                 CHECK(got && llabs(utc - truth) < 80);
                 if (got && llabs(utc - truth) >= 80) printf("    tz %d base %lld: off by %lld ms\n", tz, (long long)base, (long long)(utc - truth));
                 CHECK(!r.radioClock(utc, at));                                     // handed over once
@@ -399,12 +401,12 @@ int main() {
             int64_t utc = 0, at = 0;
             bool got = false;
             for (int i = 0; i < 1400 && !got; i++) { run(r, 100); got = r.radioClock(utc, at); }
-            int64_t truth = f.clockUtc0 + at;
+            int64_t truth = f.clockUtc0 + at - 300 * 60000;                       // the radio's clock as it reads (local)
             CHECK(got && llabs(utc - truth) < 80 && r.yaesuClockNote().empty());
             if (got && llabs(utc - truth) >= 80) printf("    minutes, base %lld: off by %lld ms\n", (long long)base, (long long)(utc - truth));
             got = false;                                                           // 10 minutes later: the fine window only
             for (int i = 0; i < 7000 && !got; i++) { run(r, 100); got = r.radioClock(utc, at); }
-            truth = f.clockUtc0 + at;
+            truth = f.clockUtc0 + at - 300 * 60000;
             CHECK(got && llabs(utc - truth) < 80);
         }
         Radio r; FakeText f; f.r = &r; f.yid = "ID0840";                           // a Yaesu without DT
@@ -454,13 +456,15 @@ int main() {
         CHECK(ref.find("EX050101") != std::string::npos && ref.find("EX050108") != std::string::npos &&
               ref.find("EX050201") != std::string::npos && ref.find("EX050208") != std::string::npos && !w.gpsPos(la, lo, pm) && w.clockState >= 0);
         m.menuRefused = false; run(w, 61000);                                       // answered later: no longer listed
-        CHECK(w.yaesuMenuRefused().find("EX05010") == std::string::npos && w.yaesuPosRaw().find("MY POSITION GPS") != std::string::npos);
+        CHECK(w.yaesuMenuRefused().find("EX050108") == std::string::npos && w.yaesuPosRaw().find("MY POSITION GPS") != std::string::npos);
         // MY POSITION numbered 05-02-01..03 (the manual's table may be misprinted): found after one refusal
         Radio v; FakeText o; o.r = &v; o.yid = "ID0800"; o.posBase = "0502";
         v.write = [&o](const uint8_t* x, size_t n) { o.rx(x, n); return true; };
         v.setProto(RP_YAESU); v.requestId(); run(v, 6000);
         CHECK(v.gpsPos(la, lo, pm) && fabs(la - 39.7667) < 0.001 && v.yaesuPosRaw().find("(menu 05-02-01) MY POSITION GPS") == 0);
-        CHECK(v.yaesuMenuRefused().empty());                                        // 05-01-08 refused, then 05-02-01 answered
+        CHECK(v.yaesuMenuRefused().find("EX050108") == std::string::npos);         // 05-01-08 refused, then 05-02-01 answered
+        run(v, 12000);
+        CHECK(v.yaesuMenuDump().find("02=0") != std::string::npos && v.yaesuMenuDump().find("07=0") != std::string::npos);
         // no fix yet: the radio answers 0, 0 (2026-12-05: "N 00-00-00", "E 000-00-00"); not used, said so
         Radio u; FakeText p; p.r = &u; p.yid = "ID0800"; p.posBase = "0502"; p.lat = "N 00-00-00"; p.lon = "E 000-00-00";
         u.write = [&p](const uint8_t* x, size_t n) { p.rx(x, n); return true; };

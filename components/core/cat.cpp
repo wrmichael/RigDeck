@@ -208,6 +208,13 @@ void Radio::textPoll() {                                                 // mtx_
         int64_t now = clk::monoMs();
         if (clkUntil_ || clkCoarseUntil_ || clkFineFrom_ || now >= clkNext_) { clockPoll(now); if (!q_.empty()) return; }
     } else if (clkUntil_ || clkCoarseUntil_ || clkFineFrom_) { clkUntil_ = clkCoarseUntil_ = clkFineFrom_ = 0; }   // not wanted, or TX
+    if (proto == RP_YAESU && !pttWanted && (textId_ == 800 || pcHead_ > 0) && menuAsked_ < 7 && clk::monoMs() >= menuNext_) {
+        menuNext_ = clk::monoMs() + 2000;                                // FTX-1 05-01-01..07 for the log, one every 2 s
+        char c[16];
+        snprintf(c, sizeof c, "EX05010%d;", ++menuAsked_);
+        q_.emplace_back(c, c + strlen(c));
+        return;
+    }
     if (proto == RP_YAESU && !pttWanted && (textId_ == 800 || pcHead_ > 0) && clk::monoMs() >= posNext_) {   // FTX-1: its position, once a minute
         posNext_ = clk::monoMs() + 60000;
         const char* const* n = kPosItems[posSet_];
@@ -399,10 +406,16 @@ void Radio::exAnswer(const std::string& a) {
     std::lock_guard<std::mutex> lk(mtx_);
     size_t at = exRefused_.find("EX" + item);                            // answered now: no longer refused
     if (at != std::string::npos) { exRefused_.erase(at, 8); while (!exRefused_.empty() && exRefused_[0] == ' ') exRefused_.erase(0, 1); }
-    if (item == "050101") {                                              // TIME ZONE
-        if (v.empty()) return;
-        int x = atoi(v.c_str());
-        if (x >= -120 && x <= 140) { clkTzMin_ = x * 6; clkTzOk_ = true; }
+    if (item.compare(0, 4, "0501") == 0 && item[4] == '0' && item[5] >= '1' && item[5] <= '7') {
+        // 05-01-01..07 (DATE & TIME per the manual). The manual's TIME ZONE is 05-01-01, but Wayne's FTX-1
+        // (MAIN V01-10, TIME ZONE 0.0 in its menu, clock on UTC) answers "-010" there: which item holds the
+        // time zone is not known yet, so the radio's clock is taken as UTC. The answers go to the log (once) so
+        // the item can be found by changing TIME ZONE on the radio.
+        if (item == "050101") { clkTzMin_ = 0; clkTzOk_ = true; }
+        std::string e = item.substr(4) + "=" + v;
+        size_t at = menuDump_.find(item.substr(4) + "=");
+        if (at == std::string::npos) menuDump_ += (menuDump_.empty() ? "" : " ") + e;
+        else menuDump_.replace(at, menuDump_.find(' ', at) == std::string::npos ? std::string::npos : menuDump_.find(' ', at) - at, e);
         return;
     }
     const char* const* n = kPosItems[posSet_];

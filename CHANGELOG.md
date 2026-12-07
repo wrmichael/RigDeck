@@ -1,5 +1,13 @@
 # Changes
 
+## 1.1.36-beta
+- FTX-1 clock: the minute-change reading works on the radio (2026-12-07: "clock set from the radio's clock"), but
+  with no clock set yet RigDeck used the TIME ZONE it read over CAT, "-1.0 h", and was an hour ahead: the radio's
+  menu says 0.0 and its clock runs on UTC. Menu 05-01-01 is not the time zone on this firmware (05-01-08 was not
+  MY POSITION either). The radio's clock is now taken as UTC when nothing else has set the clock; with a clock
+  already set, the offset is worked out to the nearest quarter hour as before. The answers of 05-01-01..07 go to
+  the log once (one every 2 s), to find the real TIME ZONE item.
+
 ## 1.1.35-beta
 - Speaker (7B): the amplifier enable (GPIO 53, NS4150B) is now driven by RigDeck itself as well, and the codec is
   unmuted when opened. The log says when the speaker goes on (radio / tone, volume) and, when it goes off, how
