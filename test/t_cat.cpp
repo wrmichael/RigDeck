@@ -426,18 +426,10 @@ int main() {
         CHECK(!sent(g, "DT1") && !sent(g, "EX050101"));
         q.ptt(false); run(q, 4000);
         CHECK(q.radioClock(utc, at));
-        // FTX-1 position from its menu (MY POSITION GPS): the radio's GPS position
+        // FTX-1 position: not read (its LATITUDE / LONGITUDE menu items are the manual position, 0, 0 with a GPS fix)
         double la, lo; int64_t pm;
         run(q, 61000);
-        CHECK(q.gpsPos(la, lo, pm) && fabs(la - 39.7667) < 0.001 && fabs(lo + 86.15) < 0.001 && q.gpsState == 1);
-        CHECK(q.yaesuPosRaw().find("(menu 05-01-08) MY POSITION GPS") == 0);
-        // the hemisphere as a digit (format not known): shown raw, not used
-        Radio d; FakeText h; h.r = &d; h.yid = "ID0800"; h.lat = "0394600"; h.lon = "10860900";
-        d.write = [&h](const uint8_t* x, size_t n) { h.rx(x, n); return true; };
-        d.setProto(RP_YAESU); d.requestId(); run(d, 3000);
-        CHECK(!d.gpsPos(la, lo, pm) && d.yaesuPosRaw().find("not understood") != std::string::npos);
-        h.myPos = "1"; h.lat = "N 39-46-00"; h.lon = "W 086-09-00"; run(d, 61000);        // MANUAL: not taken as GPS
-        CHECK(!d.gpsPos(la, lo, pm) && d.yaesuPosRaw().find("MY POSITION MANUAL") != std::string::npos);
+        CHECK(!q.gpsPos(la, lo, pm) && !sent(g, "EX050108") && !sent(g, "EX050201") && !sent(g, "EX050102"));
         // a radio without a time zone answer: no clock reading, marked after 3 tries
         Radio z; FakeText k; k.r = &z; k.yid = "ID0800"; k.hasClock = true; k.tzAns = false; k.clockUtc0 = 1796400000000LL;
         z.write = [&k](const uint8_t* x, size_t n) { k.rx(x, n); return true; };
@@ -452,24 +444,7 @@ int main() {
         w.clockWanted = true; run(w, 5000);
         CHECK(!w.radioClock(utc, at) && w.yaesuClockNote().find("did not tick") != std::string::npos &&
               w.yaesuClockNote().find("03:52:17") != std::string::npos);
-        std::string ref = w.yaesuMenuRefused();
-        CHECK(ref.find("EX050101") != std::string::npos && ref.find("EX050108") != std::string::npos &&
-              ref.find("EX050201") != std::string::npos && ref.find("EX050208") != std::string::npos && !w.gpsPos(la, lo, pm) && w.clockState >= 0);
-        m.menuRefused = false; run(w, 61000);                                       // answered later: no longer listed
-        CHECK(w.yaesuMenuRefused().find("EX050108") == std::string::npos && w.yaesuPosRaw().find("MY POSITION GPS") != std::string::npos);
-        // MY POSITION numbered 05-02-01..03 (the manual's table may be misprinted): found after one refusal
-        Radio v; FakeText o; o.r = &v; o.yid = "ID0800"; o.posBase = "0502";
-        v.write = [&o](const uint8_t* x, size_t n) { o.rx(x, n); return true; };
-        v.setProto(RP_YAESU); v.requestId(); run(v, 6000);
-        CHECK(v.gpsPos(la, lo, pm) && fabs(la - 39.7667) < 0.001 && v.yaesuPosRaw().find("(menu 05-02-01) MY POSITION GPS") == 0);
-        CHECK(v.yaesuMenuRefused().find("EX050108") == std::string::npos);         // 05-01-08 refused, then 05-02-01 answered
-        run(v, 12000);
-        CHECK(v.yaesuMenuDump().find("02=0") != std::string::npos && v.yaesuMenuDump().find("07=0") != std::string::npos);
-        // no fix yet: the radio answers 0, 0 (2026-12-05: "N 00-00-00", "E 000-00-00"); not used, said so
-        Radio u; FakeText p; p.r = &u; p.yid = "ID0800"; p.posBase = "0502"; p.lat = "N 00-00-00"; p.lon = "E 000-00-00";
-        u.write = [&p](const uint8_t* x, size_t n) { p.rx(x, n); return true; };
-        u.setProto(RP_YAESU); u.requestId(); run(u, 6000);
-        CHECK(!u.gpsPos(la, lo, pm) && u.yaesuPosRaw().find("no GPS position yet") != std::string::npos);
+        CHECK(w.yaesuMenuRefused().find("EX050101") != std::string::npos && !w.gpsPos(la, lo, pm) && w.clockState >= 0);
         // a clock not set yet (no GPS): DT0 with a date before 2020; the note shows both answers
         Radio c; FakeText cf; cf.r = &c; cf.yid = "ID0800"; cf.hasClock = true; cf.clockUtc0 = 946684800000LL;   // 2000-01-01
         c.write = [&cf](const uint8_t* x, size_t n) { cf.rx(x, n); return true; };

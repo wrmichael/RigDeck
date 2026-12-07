@@ -208,19 +208,9 @@ void Radio::textPoll() {                                                 // mtx_
         int64_t now = clk::monoMs();
         if (clkUntil_ || clkCoarseUntil_ || clkFineFrom_ || now >= clkNext_) { clockPoll(now); if (!q_.empty()) return; }
     } else if (clkUntil_ || clkCoarseUntil_ || clkFineFrom_) { clkUntil_ = clkCoarseUntil_ = clkFineFrom_ = 0; }   // not wanted, or TX
-    if (proto == RP_YAESU && !pttWanted && (textId_ == 800 || pcHead_ > 0) && menuAsked_ < 7 && clk::monoMs() >= menuNext_) {
-        menuNext_ = clk::monoMs() + 2000;                                // FTX-1 05-01-01..07 for the log, one every 2 s
-        char c[16];
-        snprintf(c, sizeof c, "EX05010%d;", ++menuAsked_);
-        q_.emplace_back(c, c + strlen(c));
-        return;
-    }
-    if (proto == RP_YAESU && !pttWanted && (textId_ == 800 || pcHead_ > 0) && clk::monoMs() >= posNext_) {   // FTX-1: its position, once a minute
-        posNext_ = clk::monoMs() + 60000;
-        const char* const* n = kPosItems[posSet_];
-        for (int i = 0; i < 3; i++) { std::string c = std::string("EX") + n[i] + ";"; q_.emplace_back(c.begin(), c.end()); }
-        return;
-    }
+    // (FTX-1 position: not read. Its LATITUDE / LONGITUDE menu items (05-02-02/03 on MAIN V01-10) are the
+    // position typed in for MY POSITION: MANUAL; with a GPS fix they still read 0, 0 (Wayne, 2026-12-07), and CAT
+    // has no command for the GPS position.)
     if (proto == RP_YAESU) {
         static const char* rx[] = {"FA;", "SM0;", "MD0;", "SM0;", "TX;", "BI;", "PC;", "KS;"};
         static const char* tx[] = {"RM4;", "RM5;", "RM4;", "RM6;", "RM4;", "TX;"};
