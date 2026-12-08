@@ -6,6 +6,11 @@
   (SUB) while RigDeck ran FT8 on 40 m (MAIN), with the board restarting over and over.
 - **Safety, any radio:** when the radio's CAT port (re)connects, RigDeck sends "receive" at once, so a radio left
   transmitting by a restart in the middle of a transmission is released as soon as RigDeck is back.
+- **Restart reports:** the console's last 2 KB are kept in RAM that a restart does not clear. After a fault or a
+  restart RigDeck did not ask for, the next start logs "the last lines before this restart", and how many times
+  in a row it restarted within a minute of starting. A software restart requested by something other than
+  RigDeck (a library, e.g. after an error with the Wi-Fi chip or the USB host) is now reported like a crash: which
+  task asked, from which address, how long after start. Before, such a restart left only "software restart".
 - Mode change during a transmission: the radio now still moves to the new mode's frequency, once the
   transmission has stopped (2026-12-07: FT8 was left on 7.0475 MHz, the FT4 frequency). Band buttons pressed
   while transmitting also take effect when the transmission ends.

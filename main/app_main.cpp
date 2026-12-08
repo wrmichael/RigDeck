@@ -15,6 +15,7 @@
 #include "esp_timer.h"
 #include "esp_log.h"
 #include "esp_system.h"
+#include <cstring>
 #include "esp_heap_caps.h"
 #include "esp_spiffs.h"
 #include "esp_app_desc.h"
@@ -150,6 +151,7 @@ static void controlTask(void*) {
             for (int i = 0; i < 60; i++) { s_app.tick(); vTaskDelay(pdMS_TO_TICKS(10)); }   // let PTT-off go out
             usbradio_stop_for_restart();
             vTaskDelay(pdMS_TO_TICKS(700));                  // the console log task writes the last lines to the card
+            crashinfo_planned();
             esp_restart();
         }
         vTaskDelay(pdMS_TO_TICKS(10));
@@ -157,6 +159,7 @@ static void controlTask(void*) {
 }
 
 extern "C" void app_main(void) {
+    crashinfo_tail_save(esp_reset_reason() != ESP_RST_POWERON);   // the previous run's last lines (before new ones come)
 #if CONFIG_IDF_TARGET_ESP32P4
     sdlog_capture();                                  // console log text is kept from here on (for the card)
 #endif
@@ -209,6 +212,18 @@ extern "C" void app_main(void) {
         int r = (int)esp_reset_reason();
         kResetName = r >= 0 && r < (int)(sizeof kReset / sizeof kReset[0]) ? kReset[r] : "?";
         ESP_LOGI(TAG, "started after: %s (%d)", kResetName, r);
+        int quick = crashinfo_quick_restarts();
+        if (quick > 1) ESP_LOGE(TAG, "restarted %d times in a row, each within a minute of starting", quick);
+        const char* tail = crashinfo_tail_saved();
+        if (tail[0] && quick >= 1) {                   // after a fault or an unplanned restart: what the previous run logged last
+            ESP_LOGW(TAG, "the last lines before this restart:");
+            for (const char* p = tail; *p;) {
+                const char* e = strchr(p, '\n');
+                int len = e ? (int)(e - p) : (int)strlen(p);
+                if (len > 0) ESP_LOGW(TAG, "  | %.*s", len, p);
+                p = e ? e + 1 : p + len;
+            }
+        }
         static char crash[420];
         if (crashinfo_take(crash, sizeof crash)) {
             ESP_LOGE(TAG, "last crash: %s", crash);

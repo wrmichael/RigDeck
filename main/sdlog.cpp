@@ -5,6 +5,7 @@
 // than 7 days back are removed. Log calls only copy their text into a buffer in PSRAM; a task writes it to the card, so
 // logging never waits for the card and the card driver's own messages cannot loop.
 #include "sdlog.h"
+#include "crashinfo.h"
 #include "clock.h"
 #include "adif.h"
 #include <cstdio>
@@ -58,6 +59,7 @@ static int teeVprintf(const char* fmt, va_list ap) {
     if (n > 8 && line[0] == 'E' && strstr(line, "ENUM:")) g_usbEnumErrors++;
     if (n > 0 && s_recent) {
         portENTER_CRITICAL_SAFE(&s_mux);
+        crashinfo_tail_add(line, (size_t)n);                    // kept across a restart (crashinfo.c)
         for (int i = 0; i < n; i++) s_recent[(s_rHead + i) % RECENT] = line[i];
         s_rHead += n;
         portEXIT_CRITICAL_SAFE(&s_mux);

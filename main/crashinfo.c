@@ -6,6 +6,9 @@
 #include "esp_attr.h"
 #include "esp_err.h"
 #include "esp_private/panic_internal.h"
+#include "esp_timer.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
 #include "crashinfo.h"
 
 #define CRASH_MAGIC 0x52444b43u
@@ -14,6 +17,25 @@ typedef struct {
     char text[400];
 } crash_t;
 static __NOINIT_ATTR crash_t s_crash;
+
+// The console's last lines and the count of quick restarts, kept across a restart.
+#define TAIL_MAGIC 0x5244544cu
+#define TAIL 2048
+typedef struct {
+    uint32_t magic;
+    uint32_t head;                                   // bytes ever written (position mod TAIL)
+    int32_t quick;                                   // restarts in a row within a minute of starting
+    uint32_t planned;                                // RigDeck asked for this restart
+    char buf[TAIL];
+} tail_t;
+static __NOINIT_ATTR tail_t s_tail;
+static char s_saved[TAIL + 1];
+static int s_quickAtStart;
+
+static IRAM_ATTR void noteRestart(void) {           // a fault or an unplanned restart: count it if it came early
+    if (s_tail.magic != TAIL_MAGIC) return;
+    s_tail.quick = esp_timer_get_time() < 60000000LL ? s_tail.quick + 1 : 1;
+}
 
 static IRAM_ATTR void put(const char* a) {
     if (!a) return;
@@ -60,6 +82,7 @@ void __wrap__esp_error_check_failed(esp_err_t rc, const char* file, int line, co
 
 void __real_esp_panic_handler(panic_info_t* info);
 IRAM_ATTR void __wrap_esp_panic_handler(panic_info_t* info) {
+    noteRestart();
     start();
     if (g_panic_abort_details) put(g_panic_abort_details);
     else {
@@ -72,6 +95,52 @@ IRAM_ATTR void __wrap_esp_panic_handler(panic_info_t* info) {
     }
     __real_esp_panic_handler(info);
 }
+
+// A software restart that RigDeck did not ask for (a library calling esp_restart(), e.g. after an error with
+// the Wi-Fi chip or the USB host): which task asked, and from where (the address can be looked up in the ELF).
+void __real_esp_restart(void) __attribute__((__noreturn__));
+void __wrap_esp_restart(void) {
+    if (s_tail.magic == TAIL_MAGIC && s_tail.planned) s_tail.quick = 0;
+    else {
+        noteRestart();
+        start();
+        put("software restart not asked for by RigDeck: task ");
+        const char* t = pcTaskGetName(NULL);
+        put(t ? t : "?");
+        put(", called from ");
+        putHex((uint32_t)(uintptr_t)__builtin_return_address(0));
+        put(", ");
+        putDec((int)(esp_timer_get_time() / 1000000));
+        put(" s after start");
+    }
+    __real_esp_restart();
+}
+
+void crashinfo_planned(void) { if (s_tail.magic == TAIL_MAGIC) s_tail.planned = 1; }
+
+void crashinfo_tail_add(const char* a, size_t n) {
+    if (s_tail.magic != TAIL_MAGIC) return;
+    for (size_t i = 0; i < n; i++) s_tail.buf[(s_tail.head + i) % TAIL] = a[i];
+    s_tail.head += n;
+}
+
+void crashinfo_tail_save(bool keep) {
+    s_saved[0] = 0;
+    s_quickAtStart = 0;
+    if (s_tail.magic == TAIL_MAGIC && keep) {
+        uint32_t n = s_tail.head < TAIL ? s_tail.head : TAIL, from = s_tail.head - n;
+        for (uint32_t i = 0; i < n; i++) s_saved[i] = s_tail.buf[(from + i) % TAIL];
+        s_saved[n] = 0;
+        char* nl = n == TAIL ? strchr(s_saved, '\n') : NULL;        // start at a whole line
+        if (nl) memmove(s_saved, nl + 1, strlen(nl + 1) + 1);
+        s_quickAtStart = s_tail.quick;
+    }
+    if (!keep || s_tail.magic != TAIL_MAGIC) { s_tail.magic = TAIL_MAGIC; s_tail.quick = 0; }
+    s_tail.head = 0;
+    s_tail.planned = 0;
+}
+const char* crashinfo_tail_saved(void) { return s_saved; }
+int crashinfo_quick_restarts(void) { return s_quickAtStart; }
 
 bool crashinfo_take(char* out, size_t len) {
     if (s_crash.magic != CRASH_MAGIC) return false;

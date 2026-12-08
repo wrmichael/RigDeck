@@ -18,8 +18,8 @@ idf_component_register(
     EMBED_FILES "web/icon.png")
 target_compile_options(${COMPONENT_LIB} PRIVATE -Wno-error -Wno-format -Wno-missing-field-initializers)
 # Crash report kept across the restart (crashinfo.c)
-target_link_libraries(${COMPONENT_LIB} INTERFACE "-Wl,--wrap=esp_panic_handler" "-Wl,--wrap=_esp_error_check_failed"
-    "-Wl,-u,__wrap_esp_panic_handler" "-Wl,-u,__wrap__esp_error_check_failed")
+target_link_libraries(${COMPONENT_LIB} INTERFACE "-Wl,--wrap=esp_panic_handler" "-Wl,--wrap=_esp_error_check_failed" "-Wl,--wrap=esp_restart"
+    "-Wl,-u,__wrap_esp_panic_handler" "-Wl,-u,__wrap__esp_error_check_failed" "-Wl,-u,__wrap_esp_restart")
 
 # The web pages are kept in flash gzip-compressed (index.html 137 kB -> about 49 kB) and sent with
 # Content-Encoding: gzip; every browser unpacks them. They are compressed at build time from main/web.
