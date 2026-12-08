@@ -1,5 +1,10 @@
 # Changes
 
+## 1.1.42-beta
+- Update page: "Install latest Stable/Beta" says "no stable release for this board yet" when the site has none,
+  instead of "Could not reach the RigDeck site (Unexpected token '<' ...)". The NANO had no Stable on the site:
+  it now has 1.1.38 (docs/nano/stable), on the flasher page too.
+
 ## 1.1.41-beta
 - **Safety, FTX-1:** before every transmission RigDeck now sends FT0 (transmit on MAIN), the side it tunes. With
   SUB made the transmit side on the radio, TX1 keyed SUB: on 2026-12-07 the radio was found transmitting on 2 m
