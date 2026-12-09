@@ -274,6 +274,25 @@ int main() {
     q2.onDecodes(D("W9XYZ K1ABC 73", -12), 1);                      // stray 73: no reply
     CHECK(q2.nextTx(0, tx) && tx == "CQ W9XYZ EN37");
 
+    // --- running CQ: a station answers straight away with an R-report (no report from us yet): ours goes first ---
+    {
+        Sequencer q;
+        std::vector<QsoLog> rl;
+        q.myCall = "AC9HP"; q.myGrid = "EM69"; q.opMode = 1; q.txEnabled = true;
+        q.now = q1.now;
+        q.onLog = [&](const QsoLog& l) { rl.push_back(l); };
+        q.startCq();
+        std::string t;
+        CHECK(q.nextTx(0, t) && t == "CQ AC9HP EM69");
+        q.txDone();
+        q.onDecodes(D("AC9HP AA5HH R-14", -6), 1);
+        CHECK(q.nextTx(0, t) && t == "AA5HH AC9HP R-06" && rl.empty());
+        q.txDone();
+        q.onDecodes(D("AC9HP AA5HH RR73", -6), 1);
+        CHECK(rl.size() == 1 && rl[0].call == "AA5HH" && rl[0].rptRcvd == -14 && rl[0].rptSent == -6);
+        CHECK(q.nextTx(0, t) && t == "AA5HH AC9HP 73");
+    }
+
     // --- directed CQ: setting and message ---
     {
         Settings s;

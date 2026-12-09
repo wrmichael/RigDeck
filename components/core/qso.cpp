@@ -158,7 +158,13 @@ void Sequencer::respondTo(const ParsedMsg& p, int snr, int parity) {
     switch (p.kind) {
     case K_GRID: if (!p.grid.empty()) dxGrid = p.grid; setTx(2); break;
     case K_REPORT: rptRcvd = p.report; setTx(3); break;
-    case K_RREPORT: rptRcvd = p.report; setTx(4); break;
+    case K_RREPORT:
+        rptRcvd = p.report;
+        // R-report from a station we have not sent a report to (it called with an R-report straight away,
+        // 2026-12-09: "AC9HP AA5HH R-14" after our CQ): send ours with the roger (R-xx) first, so the
+        // contact has both reports; they answer RR73. A repeat after our RR73 (logged) still gets RR73.
+        setTx(!sentReport && !logged ? 3 : 4);
+        break;
     case K_RRR: case K_RR73: logQso(); setTx(5); break;
     case K_73: logQso(); finish(); break;
     default: break;

@@ -1,6 +1,10 @@
 # Changes
 
 ## 1.1.42-beta
+- FT8 / FT4: a station that answers our CQ straight away with an R-report ("AC9HP AA5HH R-14", 2026-12-09) now
+  gets our report with the roger (R-06) before the contact ends, instead of RR73 at once: the contact then has
+  reports both ways. (Wayne's question from 2026-12-06: "I am not returning a signal report".) A station
+  repeating its R-report after our RR73 still gets RR73.
 - Update page: "Install latest Stable/Beta" says "no stable release for this board yet" when the site has none,
   instead of "Could not reach the RigDeck site (Unexpected token '<' ...)". The NANO had no Stable on the site:
   it now has 1.1.38 (docs/nano/stable), on the flasher page too.
