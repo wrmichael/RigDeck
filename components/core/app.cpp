@@ -1,4 +1,5 @@
 #include "app.h"
+#include "cwtrain.h"
 #include "version.h"
 #include <ctime>
 #include <thread>
@@ -1013,6 +1014,20 @@ void App::txAudio48k(int16_t* out, size_t n) {
     }
 }
 
+int64_t App::macroMs(const std::string& text) const {
+    int wpm = radio.keySpeed.load();                                   // the radio's keyer speed if it reported one
+    if (wpm <= 0) wpm = cfg.keyWpm > 0 ? cfg.keyWpm : 20;
+    return cwt::totalMs(cwt::play(upperTrim(text), wpm, wpm, 0));
+}
+
+void App::stopRepeat(const char* why) {
+    if (rptText_.empty()) return;
+    if (why) logLine(std::string("CW repeat stopped after ") + std::to_string(rptDone_) + "/" + std::to_string(rptN_) + ": " + why);
+    rptText_.clear();
+    rptLeft_ = rptDone_ = rptN_ = 0;
+    rptNext_ = 0;
+}
+
 void App::tick() {
     radio.poll();
     int64_t mono = clk::monoMs();
@@ -1138,7 +1153,22 @@ void App::tick() {
         radio.ptt(false);                                          // transmitting (after a restart in the middle of one)
         logLine("radio connected: receive sent (in case it was left transmitting)");
     }
+    if (!conn && wasConn_) stopRepeat("radio disconnected");
     wasConn_ = conn;
+    if (!rptText_.empty() && mono >= rptNext_) {                       // a long-pressed CW macro: the next one
+        int rm = radio.mode.load();
+        if (!conn) stopRepeat("radio disconnected");
+        else if (rm != 3 && rm != 7) { stopRepeat("radio left CW mode"); status("CW repeat stopped: the radio is not in CW mode"); }
+        else if (txState_ == ST_TX || radio.pttState.load()) rptNext_ = mono + 500;   // still sending: a little later
+        else {
+            radio.sendCw(rptText_);
+            rptDone_++;
+            rptLeft_--;
+            status("CW repeat " + std::to_string(rptDone_) + "/" + std::to_string(rptN_) + ": " + upperTrim(rptText_));
+            if (rptLeft_ <= 0) { logLine("CW repeat done: " + std::to_string(rptN_) + " times"); rptText_.clear(); rptNext_ = 0; }
+            else rptNext_ = mono + macroMs(rptText_) + cfg.macroRptSec * 1000LL;
+        }
+    }
     if (bandReqHz_ && radio.connected() && txState_ != ST_TX) {    // (a mode change during a transmission: after it)
         radio.setFreq((uint64_t)bandReqHz_);
         if (mode_ == DM_APRS) { radio.setMode(5, 1); radio.setData(true); }   // FM with DATA: the USB audio goes to the modulator
@@ -2038,6 +2068,7 @@ void App::setMode(int m) {
     logLine(std::string("mode ") + modeName(mode_) + " -> " + modeName(m) +
             (m == DM_APRS ? ", radio to FM-D " + std::to_string(cfg.aprsFreq) + " Hz" : bandReqHz_ ? ", radio to USB-D " + std::to_string(bandReqHz_) + " Hz" : ""));
     if (txState_ == ST_TX) haltReq_ = true;
+    stopRepeat("mode changed");
     seq.txEnabled = false;
     seq.clearQso();
     mode_ = m;
@@ -2342,12 +2373,31 @@ std::string App::command(const std::string& c, const std::map<std::string, std::
         } else text = arg(a, "text");
         if (upperTrim(text).empty()) return err("nothing to send");
         if (text.size() > Radio::cwMax(radio.proto)) return err("Too long for this radio's keyer");
+        bool wasRpt = !rptText_.empty();
+        stopRepeat(nullptr);                                           // any macro or text sent ends a repeat
         seq.txEnabled = false;
         radio.sendCw(text);
-        status("CW: " + upperTrim(text));
+        if (c == "macro" && arg(a, "repeat") == "1" && cfg.macroRptN > 1) {   // long press: send it again and again
+            rptText_ = text;
+            rptN_ = cfg.macroRptN;
+            rptDone_ = 1;
+            rptLeft_ = cfg.macroRptN - 1;
+            rptNext_ = clk::monoMs() + macroMs(text) + cfg.macroRptSec * 1000LL;
+            status("CW repeat 1/" + std::to_string(rptN_) + ": " + upperTrim(text));
+            logLine("CW repeat: " + upperTrim(text) + ", " + std::to_string(rptN_) + " times, " + std::to_string(cfg.macroRptSec) + " s apart");
+        } else {
+            if (wasRpt) logLine("CW repeat stopped: another message sent");
+            status("CW: " + upperTrim(text));
+        }
         return ok();
     }
-    if (c == "cwstop") { radio.stopCw(); status("CW stopped"); return ok(); }
+    if (c == "cwstop") {
+        bool wasRpt = !rptText_.empty();
+        stopRepeat(wasRpt ? "Stop" : nullptr);
+        radio.stopCw();
+        status(wasRpt ? "CW repeat stopped" : "CW stopped");
+        return ok();
+    }
     // ---- APRS ----
     if (c == "aprsbeacon" || c == "aprsmsg") {
         if (mode_ != DM_APRS) return err("Switch to APRS first");
@@ -2701,6 +2751,7 @@ void App::uiState(UiState& u) {
     u.model = radio.connected() ? radio.modelName() : "";
     u.radioFw = radio.connected() ? radioFw_ : "";
     u.wpm = radio.keySpeed;
+    if (!rptText_.empty()) { u.rptN = rptDone_; u.rptOf = rptN_; }
     u.txLvl = (int)lroundf(txLevelNow());
     u.staState = sta_.state; u.staIp = sta_.ip; u.staReason = sta_.reason; u.staRssi = sta_.rssi; u.wchipVer = wchipVer_;
     u.smeter = radio.smeter; u.po = radio.po; u.swr = radio.swr; u.alc = radio.alc;
@@ -2948,6 +2999,7 @@ std::string App::stateJson(uint32_t sinceDecode, uint32_t sincePsk, bool withCfg
     o += ",\"swr\":" + jnum(radio.swr.load()) + ",\"alc\":" + jnum(radio.alc.load()) + ",\"ng\":" + jnum(radio.ng.load());
     o += ",\"proto\":" + jnum(radio.proto.load()) + ",\"wpm\":" + jnum(radio.keySpeed.load()) + ",\"bk\":" + jnum(radio.breakIn()) +
          ",\"cwp\":" + jnum(radio.canPracticeCw() ? 1 : 0);
+    if (!rptText_.empty()) o += ",\"rpt\":{\"n\":" + jnum(rptDone_) + ",\"of\":" + jnum(rptN_) + ",\"t\":" + jstr(upperTrim(rptText_)) + "}";
     if (radio.extPoll.load()) {                                        // front-panel settings, while a radio page is open
         o += ",\"rc\":{\"w\":" + jnum(radio.widthHz.load()) + ",\"p\":" + jnum(radio.pitchHz.load()) + ",\"rit\":" + jnum(radio.ritHz.load()) +
              ",\"ritOn\":" + jnum(radio.ritOn.load()) + ",\"pre\":" + jnum(radio.func[0x02].load()) + ",\"agc\":" + jnum(radio.func[0x12].load()) +

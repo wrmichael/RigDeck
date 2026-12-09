@@ -653,6 +653,38 @@ int main() {
         for (size_t i = 0; i < f.keyed.size(); i += 24) k += trimRight(f.keyed.substr(i, 24)) + "|";
         CHECK(k == "CQ CQ DE AC9HP AC9HP K|K1ABC UR 5NN 5NN BK|TU|");
         CHECK(f.ks == 30);
+        {   // long press: the macro repeats, macroRptSec after it ends, macroRptN times; Stop CW or another message ends it
+            CHECK(okr(app.command("set", {{"macroRptSec", "2"}, {"macroRptN", "3"}})));
+            CHECK(!okr(app.command("set", {{"macroRptN", "0"}})) && app.cfg.macroRptN == 3);
+            size_t k0 = f.keyed.size();
+            CHECK(okr(app.command("macro", {{"n", "1"}, {"repeat", "1"}})));
+            int64_t one = app.macroMs("CQ CQ DE AC9HP AC9HP K");
+            CHECK(one > 5000 && one < 12000);                          // 30 wpm
+            int sent2At = 0, n = 0;
+            for (int i = 0; i < 6000; i++) {                           // 60 s
+                simMs += 10; app.tick();
+                int now = (int)((f.keyed.size() - k0) / 24);
+                if (now == 2 && !sent2At) sent2At = i * 10;
+                n = now;
+            }
+            CHECK(n == 3);                                             // three times, then it stops
+            CHECK(sent2At >= one + 2000 && sent2At < one + 2600);      // after the first one ended + 2 s
+            CHECK(app.stateJson(0, 0, false, 0).find("\"rpt\"") == std::string::npos);
+            k0 = f.keyed.size();
+            CHECK(okr(app.command("macro", {{"n", "1"}, {"repeat", "1"}})));
+            CHECK(app.stateJson(0, 0, false, 0).find("\"rpt\":{\"n\":1,\"of\":3") != std::string::npos);
+            for (int i = 0; i < 300; i++) { simMs += 10; app.tick(); }
+            CHECK(okr(app.command("cwstop", {})));
+            for (int i = 0; i < 3000; i++) { simMs += 10; app.tick(); }
+            CHECK((f.keyed.size() - k0) / 24 == 2);                    // Stop CW (24 spaces stop this keyer): no more
+            CHECK(trimRight(f.keyed.substr(f.keyed.size() - 24)).empty());
+            k0 = f.keyed.size();
+            CHECK(okr(app.command("macro", {{"n", "1"}, {"repeat", "1"}})));
+            CHECK(okr(app.command("cwsend", {{"text", "tu"}})));       // another message ends the repeat
+            for (int i = 0; i < 3000; i++) { simMs += 10; app.tick(); }
+            CHECK((f.keyed.size() - k0) / 24 == 2);
+            printf("    macro repeat: %lld ms per CQ, second one at %d ms\n", (long long)one, sent2At);
+        }
         CHECK(okr(app.command("logqso", {{"call", "K1ABC"}, {"mode", "CW"}, {"rs", "579"}})));
         CHECK(okr(app.command("set", {{"macro2", "Park|{CALL} {REF} {GRID}"}})) && !okr(app.command("set", {{"macro2", "no label"}})));
         CHECK(app.expandMacro(app.cfg.macro[1], "N0P", "599") == "N0P US-1234 EM69");

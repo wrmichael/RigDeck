@@ -202,6 +202,9 @@ made by hand. Opening the screen turns automatic FT8 transmit off.
   59 (voice) or 599 (CW). A callsign already worked on this band is flagged in red.
 - Six **macro** buttons send CW through the radio's own keyer (radio must be in CW mode); **Stop CW**
   aborts. The keyer speed is shown and set with − / +. On the web page you can also type free text.
+- **Long press** a macro to repeat it (a CQ, say): it is sent again 3 seconds after it ends, 99 times in all,
+  while the button shows how far (**Stop 5/99**). Stop CW, any other macro or text, a mode change or the radio
+  leaving CW ends it. Seconds between and times in all: Settings, CW.
 - Macros are edited in Settings as `Label|text`. In the text, `{CALL}` is the callsign box,
   `{RST}` the Sent box (9 is sent as N: 599 → 5NN), `{MYCALL}`, `{GRID}` (4 characters) and
   `{REF}` (the park reference, MY_SIG_INFO) come from Settings. Defaults: CQ, His call, Report,

@@ -845,7 +845,7 @@ void refreshRadioScreen(const App::UiState& s) {
 // ---- logger screen: hand-entered SSB / CW contacts and CW macros ---------------------------------
 // The keyboard is a custom layout (callsign characters, no shift), the macros go out through the
 // radio's own keyer, and the contact is written with whatever frequency and mode the radio reports.
-lv_obj_t *gInfo, *gSsb, *gCw, *gWpm, *gStatus, *gRecent, *gDupe, *gKb, *gMacroLbl[6], *gMsetLbl;
+lv_obj_t *gStopLbl, *gInfo, *gSsb, *gCw, *gWpm, *gStatus, *gRecent, *gDupe, *gKb, *gMacroLbl[6], *gMsetLbl;
 lv_obj_t *gDec, *gDecInfo;                            // CW decoder copy, shown instead of recent contacts in CW
 std::string gShownDec;
 lv_obj_t *gField[6];                                  // call, sent, rcvd, name, note, frequency
@@ -915,10 +915,17 @@ void onMacroSet(lv_event_t*) {                    // the next macro set
         if (!g_app->cfg.msetName(n).empty()) { if (n != cur) cmd("set", {{"msetOn", num(n)}}); break; }
     }
 }
+bool gMacroLong = false;                              // a long press started a repeat: skip the click that follows
 void onMacro(lv_event_t* e) {
     int n = (int)(intptr_t)lv_event_get_user_data(e);
+    if (lv_event_get_code(e) == LV_EVENT_PRESSED) { gMacroLong = false; return; }
+    bool lng = lv_event_get_code(e) == LV_EVENT_LONG_PRESSED;
+    if (!lng && gMacroLong) { gMacroLong = false; return; }
+    if (lng) gMacroLong = true;
     std::string rs = fieldText(1);
-    cmd("macro", {{"n", num(n)}, {"call", fieldText(0)}, {"rs", rs.empty() ? "599" : rs}});
+    std::map<std::string, std::string> a = {{"n", num(n)}, {"call", fieldText(0)}, {"rs", rs.empty() ? "599" : rs}};
+    if (lng) a["repeat"] = "1";
+    cmd("macro", a);
 }
 void onCwStop(lv_event_t*) { cmd("cwstop"); }
 // SSB / CW choose the mode that is logged, whatever the radio says, and switch the radio too when it
@@ -994,7 +1001,7 @@ void buildLoggerScreen() {
     b = button(head, 702, 8, 56, 48, LV_SYMBOL_PLUS, onWpm);
     lv_obj_remove_event_cb(b, onWpm);
     lv_obj_add_event_cb(b, onWpm, LV_EVENT_CLICKED, (void*)(intptr_t)1);
-    button(head, 776, 8, 110, 48, "Stop CW", onCwStop, nullptr, 0x7a2020);
+    button(head, 776, 8, 110, 48, "Stop CW", onCwStop, &gStopLbl, 0x7a2020);
     button(head, 896, 8, 118, 48, "Radio " LV_SYMBOL_RIGHT, onLoggerRadio);
 
     // entry fields
@@ -1036,6 +1043,8 @@ void buildLoggerScreen() {
         lv_obj_t* mb = button(scrLogger, 10 + setW + 6 + i * (mw + 6), 138, mw, 52, "", onMacro, &gMacroLbl[i]);
         lv_obj_remove_event_cb(mb, onMacro);
         lv_obj_add_event_cb(mb, onMacro, LV_EVENT_CLICKED, (void*)(intptr_t)(i + 1));
+        lv_obj_add_event_cb(mb, onMacro, LV_EVENT_LONG_PRESSED, (void*)(intptr_t)(i + 1));   // long press: repeat
+        lv_obj_add_event_cb(mb, onMacro, LV_EVENT_PRESSED, (void*)(intptr_t)(i + 1));
         lv_label_set_long_mode(gMacroLbl[i], LV_LABEL_LONG_MODE_DOTS);
         lv_obj_set_width(gMacroLbl[i], mw - 12);
         lv_obj_set_style_text_align(gMacroLbl[i], LV_TEXT_ALIGN_CENTER, 0);
@@ -1114,6 +1123,8 @@ void refreshLogger(const App::UiState& s) {
     }
     if (s.wpm > 0) snprintf(b, sizeof b, "%d wpm", s.wpm); else snprintf(b, sizeof b, "-- wpm");
     setText(gWpm, b);
+    if (s.rptOf) snprintf(b, sizeof b, "Stop %d/%d", s.rptN, s.rptOf); else snprintf(b, sizeof b, "Stop CW");
+    setText(gStopLbl, b);                             // a long-pressed macro repeating: how far
     std::string macros = g_app->cfg.msetName(g_app->cfg.msetOn) + "\n";
     for (int i = 0; i < 6; i++) macros += g_app->cfg.macro[i].substr(0, g_app->cfg.macro[i].find('|')) + "\n";
     if (macros != gShownMacros) {
@@ -1194,6 +1205,8 @@ const SField kSet[] = {
     {"civAddr", "CI-V address (hex)", 2, SK_HEX, 4, nullptr, nullptr, "88 7100 A4 705 94 7300 A2 9700"},
     {"civBaud", "CI-V baud", 2, SK_DROP, 0, "4800\n9600\n19200\n38400\n57600\n115200", "4800|9600|19200|38400|57600|115200", nullptr},
     {"keyWpm", "Keyer speed for logger, wpm", 3, SK_NUM, 2, nullptr, nullptr, "0 = leave the radio's"},
+    {"macroRptSec", "Macro repeat: seconds between", 3, SK_NUM, 3, nullptr, nullptr, "long press a macro to repeat"},
+    {"macroRptN", "Macro repeat: times", 3, SK_NUM, 3, nullptr, nullptr, "1 - 999"},
     {"cwDecFreq", "CW decoder pitch, Hz", 3, SK_NUM, 4, nullptr, nullptr, "200 - 2900, the radio's CW pitch"},
     {"macro1", "Macro 1", 3, SK_MACRO, 80, nullptr, nullptr, "text to send"},
     {"macro2", "Macro 2", 3, SK_MACRO, 80, nullptr, nullptr, "text to send"},

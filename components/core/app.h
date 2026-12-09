@@ -73,6 +73,7 @@ public:
     // Copies what came after byte position `from` (or the last 0.3 s) into out; returns the end position.
     uint32_t audioRead(uint32_t from, std::vector<uint8_t>& out, size_t maxBytes);
     std::string command(const std::string& c, const std::map<std::string, std::string>& args);
+    int64_t macroMs(const std::string& text) const;            // how long the radio's keyer takes to send a CW text
     std::string expandMacro(const std::string& macro, const std::string& call, const std::string& rst) const;
     // Log files are per station callsign ("AC9HP_log.adi"): changing the callsign switches logs.
     std::string logPath() const { return stationFile("log.adi"); }          // current log: cleared by "clearlog"
@@ -89,6 +90,7 @@ public:
         int64_t utc = 0;
         bool clkOk = false, ser = false, aud = false, civ = false, ptt = false;
         bool txEn = false, txOn = false, tune = false, wd = false;
+        int rptN = 0, rptOf = 0;                                 // a CW macro repeating: sent so far / in all
         int mode = 0, op = 0, rmode = -1, data = -1, wpm = -1, smeter = 0, po = 0, swr = 0, alc = 0;
         int slotLen = 15000, slotT = 0, txMsg = 0, txPar = 0, txFreq = 1500, tries = 0;
         int rptSent = -99, rptRcvd = -99, lvlDb = -99, decodeMs = 0, logN = 0, logAll = 0, netOk = 0, netFail = 0, unsent = 0;
@@ -242,6 +244,10 @@ private:
     FtxMonitor mon_[2];
     CwMonitor cwMon_[2];
     int cwWpmInUse_ = 0;
+    std::string rptText_;                                      // logger: a CW macro repeating (long press)
+    int rptLeft_ = 0, rptDone_ = 0, rptN_ = 0;
+    int64_t rptNext_ = 0;
+    void stopRepeat(const char* why);
     bool jobCw_ = false;
     std::atomic<bool> reinit_{true};
     int64_t curSlot_ = -1;

@@ -483,6 +483,8 @@ table.imp th{color:var(--dim);font-weight:500}
     <h3>CW</h3>
     <div class="form">
       <label for="s_keyWpm">Keyer speed for the logger, wpm (0 = leave the radio's)</label><input id="s_keyWpm" inputmode="numeric">
+      <label for="s_macroRptSec">Macro repeat (long press a macro): seconds between</label><input id="s_macroRptSec" inputmode="numeric" placeholder="3">
+      <label for="s_macroRptN">Macro repeat: times in all (1 - 999)</label><input id="s_macroRptN" inputmode="numeric" placeholder="99">
       <label for="s_cwDecFreq">CW decoder pitch, Hz (the radio's CW pitch)</label><input id="s_cwDecFreq" inputmode="numeric" placeholder="700">
       <label for="msetSel">Macro set</label><div class="row" style="margin:0"><select id="msetSel"></select><input id="msetName" maxlength="16" size="12" placeholder="Name"><button id="msetNew" title="A new set with that name, starting from the macros below">New set</button><button id="msetRen" title="Give the chosen set the name typed">Rename</button><button id="msetDel" title="Delete the chosen set">Delete</button></div>
       <label for="s_macro1">CW macro 1 (Label|text)</label><input id="s_macro1" maxlength="90">
@@ -788,12 +790,13 @@ function render(){
    const lcw=qlMode?qlMode==="CW":cw, lssb=qlMode?qlMode==="SSB":(r.rmode===0||r.rmode===1)&&r.data!==1;
    $("qlCw").classList.toggle("on",lcw);$("qlSsb").classList.toggle("on",lssb);
    $("qlWpm").textContent=r.wpm>0?r.wpm+" wpm":"-- wpm";
+   $("qlStop").textContent=r.rpt?`Stop ${r.rpt.n}/${r.rpt.of}`:"Stop CW";
    rcShow(r);
    const d=(qlMode?qlMode==="CW":cw||r.rmode===4||r.rmode===8)?"599":"59";$("qlRs").placeholder=$("qlRr").placeholder=d;}
   if(S.cfg){const nm=msets(),k=JSON.stringify(nm)+"/"+S.cfg.msetOn;
     if(k!==render.mset){render.mset=k;for(const id of ["qlMset","msetSel"]){$(id).innerHTML=nm.map(([i,n])=>`<option value="${i}">${esc(n)}</option>`).join("");$(id).value=S.cfg.msetOn;}}}
   if(S.cfg){const h=[1,2,3,4,5,6].map(i=>S.cfg["macro"+i]||"").join("\n");
-    if(h!==render.mac){render.mac=h;$("qlMacros").innerHTML=h.split("\n").map((m,i)=>`<button data-macro="${i+1}" title="${esc(m.slice(m.indexOf("|")+1))}">${esc(m.split("|")[0])}</button>`).join("");}}
+    if(h!==render.mac){render.mac=h;$("qlMacros").innerHTML=h.split("\n").map((m,i)=>`<button data-macro="${i+1}" title="${esc(m.slice(m.indexOf("|")+1))} (long press: repeat)">${esc(m.split("|")[0])}</button>`).join("");}}
   if(S.cfg) $("mycall").textContent=S.cfg.call?S.cfg.call+" "+S.cfg.grid:"Set your callsign in Settings";
 }
 
@@ -1601,7 +1604,12 @@ $("msetRen").onclick=async()=>{const n=$("msetName").value.trim(),k="mset"+S.cfg
 $("msetDel").onclick=async()=>{const cur=+S.cfg.msetOn,other=msets().map(x=>x[0]).find(i=>i!==cur);if(!other)return banner("The last set cannot be deleted");
   if(!confirm("Delete the macro set \""+(S.cfg["mset"+cur]||"").split("~")[0]+"\"?"))return;
   let j=await cmd("set",{msetOn:other});if(!j||j.ok===false)return;msetPick(other);j=await cmd("set",{["mset"+cur]:""});if(j&&j.ok){S.cfg["mset"+cur]="";render.mset="";}};
-$("qlMacros").onclick=e=>{const b=e.target.closest("[data-macro]");if(b)cmd("macro",{n:b.dataset.macro,call:$("qlCall").value,rs:$("qlRs").value||"599"});};
+{let lpT=0,lpDone=false;const mac=(n,rep)=>{const a={n,call:$("qlCall").value,rs:$("qlRs").value||"599"};if(rep)a.repeat="1";cmd("macro",a);};
+ const lpEnd=()=>{clearTimeout(lpT);lpT=0;};
+ $("qlMacros").addEventListener("pointerdown",e=>{const b=e.target.closest("[data-macro]");lpDone=false;lpEnd();if(b)lpT=setTimeout(()=>{lpT=0;lpDone=true;mac(b.dataset.macro,true);},600);});
+ ["pointerup","pointerleave","pointercancel"].forEach(t=>$("qlMacros").addEventListener(t,lpEnd));
+ $("qlMacros").addEventListener("contextmenu",e=>{if(e.target.closest("[data-macro]"))e.preventDefault();});
+ $("qlMacros").onclick=e=>{const b=e.target.closest("[data-macro]");if(!b)return;if(lpDone){lpDone=false;return;}mac(b.dataset.macro,false);};}
 function qlSend(){const t=$("qlText").value.trim();if(t)cmd("cwsend",{text:t}).then(j=>{if(j.ok)$("qlText").value="";});}
 $("qlSend").onclick=qlSend;$("qlText").onkeydown=e=>{if(e.key==="Enter")qlSend();};
 // Send as I type: each finished word (and the space after it) goes to the radio's keyer; the rest stays editable.

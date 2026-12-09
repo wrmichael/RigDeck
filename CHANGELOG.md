@@ -1,6 +1,10 @@
 # Changes
 
 ## 1.1.42-beta
+- Logger, CW macros: **long press** a macro to repeat it (touch screen and web page). It is sent again
+  "Macro repeat: seconds between" (default 3) after it ends, "times in all" (default 99) times; Settings, CW. The
+  Stop CW button shows how far (Stop 5/99) and ends it; so do another macro or text, a mode change, the radio
+  leaving CW or disconnecting.
 - Update page: "Install latest Stable/Beta" says "no stable release for this board yet" when the site has none,
   instead of "Could not reach the RigDeck site (Unexpected token '<' ...)". The NANO had no Stable on the site:
   it now has 1.1.38 (docs/nano/stable), on the flasher page too.
