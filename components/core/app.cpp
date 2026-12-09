@@ -835,7 +835,7 @@ float App::txLevelNow() const {
 }
 
 void App::alcStartTx() {
-    alcBand_ = std::string(radio.modelName()) + " " + bandName(radio.freq.load());   // each radio has its own levels
+    alcBand_ = std::string(radio.modelName()) + " " + (subTxNow_ ? std::string("APRS on SUB") : bandName(radio.freq.load()));   // each radio has its own levels
     auto it = alcLevel_.find(alcBand_);
     float g = it != alcLevel_.end() ? it->second.level : (float)cfg.txLevel;
     txGain_ = std::min(g, (float)cfg.txLevel);
@@ -881,7 +881,7 @@ void App::alcTick(int64_t mono) {
 
 bool App::alcAdjusts() const {
     int m = mode_.load();
-    return cfg.autoAlc && radio.proto.load() != RP_QMX && (m == DM_FT8 || m == DM_FT4);
+    return cfg.autoAlc && radio.proto.load() != RP_QMX && (m == DM_FT8 || m == DM_FT4) && gen_ != GEN_APRS;
 }
 float App::alcFloor() const { return std::max(2.0f, cfg.txLevel * 0.12f); }
 
@@ -971,7 +971,9 @@ void App::alcSave() {
 void App::stopTx(const char* why) {
     if (txOn_) alcEndTx();
     txOn_ = false;
-    radio.ptt(false);
+    radio.ptt(false);                               // (after APRS on SUB: FT0, MAIN the transmit side again)
+    radio.txSub = false;
+    subTxNow_ = false;
     pttOffRepeat_ = clk::monoMs() + 300;            // belt and braces: send "receive" a second time
     txState_ = ST_IDLE;
     tuneReq_ = false;
@@ -1155,6 +1157,7 @@ void App::tick() {
     }
     if (!conn && wasConn_) stopRepeat("radio disconnected");
     wasConn_ = conn;
+    radio.subWanted = cfg.aprsSub > 0 && mode_ != DM_APRS;         // FTX-1: SUB's frequency and mode read
     if (!rptText_.empty() && mono >= rptNext_) {                       // a long-pressed CW macro: the next one
         int rm = radio.mode.load();
         if (!conn) stopRepeat("radio disconnected");
@@ -1204,6 +1207,22 @@ void App::tick() {
     if (!usbSerial || !usbAudio) { tuneReq_ = false; return; }
     if (tuneReq_) { maxTxMs_ = 10000; tunePhase_ = 0; startTx(GEN_TUNE); return; }
 
+    if (mode_ != DM_APRS && cfg.aprsSub) {                         // APRS heard on the second receiver: stations, map,
+        std::vector<std::vector<uint8_t>> in;                       // messages to us, KISS
+        { std::lock_guard<std::mutex> lk(aprsInMtx_); in.swap(aprsIn_); }
+        for (const auto& b : in) {
+            ax25::Frame g;
+            if (!ax25::decodeFcs(b.data(), b.size(), g)) continue;
+            if (kissClients.load() > 0) { std::lock_guard<std::mutex> lk(kissMtx_); if (kissRx_.size() < 50) kissRx_.emplace_back(b.begin(), b.end() - 2); }
+            aprs::Frame f;
+            if (g.kind() == ax25::K_UI && aprs::decodeFrame(b.data(), b.size(), f)) {
+                if (!aprsSubHeard_++) logLine("APRS on the second receiver: first packet heard (right audio channel)");
+                aprsHandle(f);
+            }
+        }
+    }
+    if (aprsSubTick(mono)) return;                                 // APRS on SUB, between FT transmissions
+
     if (mode_ == DM_PSK31) {
         if (!pskPending_.empty()) {
             pskTx_.start((float)pskFreq_.load(), 48000);
@@ -1217,20 +1236,6 @@ void App::tick() {
         return;
     }
 
-    if (mode_ != DM_APRS && cfg.aprsSub) {                         // APRS heard on the second receiver: stations, map,
-        std::vector<std::vector<uint8_t>> in;                       // messages to us, KISS (no beacons yet)
-        { std::lock_guard<std::mutex> lk(aprsInMtx_); in.swap(aprsIn_); }
-        for (const auto& b : in) {
-            ax25::Frame g;
-            if (!ax25::decodeFcs(b.data(), b.size(), g)) continue;
-            if (kissClients.load() > 0) { std::lock_guard<std::mutex> lk(kissMtx_); if (kissRx_.size() < 50) kissRx_.emplace_back(b.begin(), b.end() - 2); }
-            aprs::Frame f;
-            if (g.kind() == ax25::K_UI && aprs::decodeFrame(b.data(), b.size(), f)) {
-                if (!aprsSubHeard_++) logLine("APRS on the second receiver: first packet heard (right audio channel)");
-                aprsHandle(f);
-            }
-        }
-    }
     if (mode_ == DM_APRS) { aprsTick(mono); return; }
     if (!clk::valid() || !radio.connected() || !seq.txEnabled) return;
     const int64_t L = slotLen();
@@ -1450,6 +1455,117 @@ void App::aprsHandle(const aprs::Frame& f) {                      // mtx_ held
     }
 }
 
+void App::aprsMsgRetries(int64_t mono) {                          // mtx_ held
+    for (auto& m : aprsMsgs_)
+        if (m.out && !m.acked && m.tries < 3 && m.nextMono >= 0 && mono >= m.nextMono) {
+            std::string info = aprs::encodeMessage(m.to, m.text, m.id);
+            if (std::find(aprsOut_.begin(), aprsOut_.end(), info) != aprsOut_.end()) continue;
+            aprsOut_.push_back(info);
+            m.tries++;
+            logLine("APRS message to " + m.to + " queued, try " + std::to_string(m.tries) + " of 3");
+            m.nextMono = -1;                                               // set again when this copy is sent
+        }
+}
+
+// Up to 3 queued APRS frames. With send false only built (to know how long they take on the air); with send true
+// also logged and taken off the queue.
+void App::aprsBuildFrames(std::vector<std::vector<uint8_t>>& frames, size_t& na, bool send, int64_t mono) {
+    std::vector<std::string> path;
+    { std::string p = cfg.aprsPath, cur; for (size_t i = 0; i <= p.size(); i++) { if (i == p.size() || p[i] == ',') { if (!cur.empty()) path.push_back(cur); cur.clear(); } else cur += p[i]; } }
+    na = 0;
+    for (size_t i = 0; i < aprsOut_.size() && i < 3; i++, na++) {
+        aprs::Frame f;
+        f.src = aprsMyCall(); f.dst = "APZRDK"; f.path = path; f.info = aprsOut_[i];
+        frames.push_back(aprs::encodeFrame(f));
+        if (!send) continue;
+        aprsRaw_.push_back({clk::utcMs(), "TX " + aprs::tnc2(f).substr(0, 200)});
+        logLine(std::string(subTxNow_ ? "APRS sent on SUB: " : "APRS sent: ") + aprs::tnc2(f).substr(0, 160));
+        aprsFileLog("TX", aprs::tnc2(f));
+        for (auto& m : aprsMsgs_)                                          // a message copy left: the next try in 30 s
+            if (m.out && !m.acked && m.nextMono < 0 && aprs::encodeMessage(m.to, m.text, m.id) == aprsOut_[i]) m.nextMono = mono + 30000;
+    }
+    if (!send) return;
+    while (aprsRaw_.size() > 30) aprsRaw_.pop_front();
+    aprsOut_.erase(aprsOut_.begin(), aprsOut_.begin() + (long)na);
+}
+
+bool App::aprsBeaconsOn() const {
+    return mode_ == DM_APRS ? seq.txEnabled : cfg.aprsSub == 2 && radio.isFtx1();
+}
+
+// APRS on the FTX-1's SUB side while an FT mode runs on MAIN (Settings, APRS: second receiver "receive and
+// transmit"). FT8 comes first: APRS goes out only in the last part of a slot, after the FT signals of the slot have
+// ended (FT8 13.0 s, FT4 5.2 s) and done 0.3 s before the next slot, never while RigDeck transmits, and only when
+// it is not heard on the SUB channel. SUB must be on the APRS frequency in FM: RigDeck does not tune SUB, it checks.
+// Beacons every "beacon interval" minutes, the first one a minute after it is switched on; messages and acks too.
+bool App::aprsSubTick(int64_t mono) {                              // mtx_ held, not transmitting
+    if (cfg.aprsSub != 2 || mode_ == DM_APRS || !radio.connected()) { subNextBeacon_ = 0; return false; }
+    auto note = [&](const std::string& t) {                        // why it waits: logged when it changes, or every 10 min
+        if (t != subNote_ || mono - subNoteMono_ > 600000) { logLine("APRS on SUB: " + t); subNote_ = t; subNoteMono_ = mono; }
+    };
+    if (!radio.isFtx1()) { note("transmitting is for the FTX-1's SUB side only"); return false; }
+    if (!subNextBeacon_) subNextBeacon_ = mono + 60000;
+    if (cfg.aprsBeaconMin > 0 && mono >= subNextBeacon_) {
+        double la, lo;
+        std::string src;
+        if (aprs::validCallSsid(aprsMyCall()) && aprsMyPos(la, lo, src)) {
+            aprsQueueBeacon(aprs::encodePosition(la, lo, cfg.aprsSym[0], cfg.aprsSym[1], cfg.aprsComment, true));
+            logLine("APRS beacon queued (SUB), position from " + src);
+        } else logLine(aprs::validCallSsid(aprsMyCall()) ? "APRS beacon skipped: no position (Settings, APRS)" : "APRS beacon skipped: callsign-SSID not valid");
+        subNextBeacon_ = mono + (int64_t)cfg.aprsBeaconMin * 60000;
+    }
+    aprsMsgRetries(mono);
+    if (aprsOut_.empty()) return false;
+    if (!aprs::validCallSsid(aprsMyCall())) { aprsOut_.clear(); return false; }
+    uint64_t sf = radio.subFreq.load();
+    int sm = radio.subMode.load();
+    if (!sf || sm < 0) { note("waiting for the radio to report SUB's frequency and mode"); return false; }
+    if (llabs((long long)sf - cfg.aprsFreq) >= 5000 || sm != 5) {
+        char b[160];
+        snprintf(b, sizeof b, "not sent: SUB is on %.3f MHz %s, not on %.3f MHz FM (set SUB on the radio)", sf / 1e6, sm == 5 ? "FM" : "not FM", cfg.aprsFreq / 1e6);
+        note(b);
+        aprsOut_.clear();
+        for (auto& m : aprsMsgs_) if (m.out && !m.acked && m.nextMono < 0) m.nextMono = mono + 30000;   // try again later
+        return false;
+    }
+    if (!usbSerial || !usbAudio) return false;
+    if (mode_ == DM_PSK31 && !pskPending_.empty()) return false;   // PSK31 text waiting: it goes first
+    if (aprsDem2_.busy()) { aprsClearSince_ = 0; return false; }   // someone on the APRS channel
+    if (!aprsClearSince_) aprsClearSince_ = mono + 300 + (mono % 7) * 100;
+    if (mono < aprsClearSince_ || mono - aprsLastTx_ < 3000) return false;
+    std::vector<std::vector<uint8_t>> frames;
+    size_t na = 0;
+    aprsBuildFrames(frames, na, false, mono);
+    aprsMod_.start(frames, 48000, 300);
+    int64_t airMs = (int64_t)(aprsMod_.seconds() * 1000) + 400;     // + the radio switching to SUB and to transmit
+    if (mode_ != DM_PSK31) {                                        // FT8, FT4, FT-CW: in the quiet end of the slot
+        if (!clk::valid()) { note("waiting for the clock (FT slots)"); return false; }
+        const int64_t L = slotLen();
+        int64_t tIn = clk::utcMs() % L, from = L == 7500 ? 5200 : 13000;
+        if (from + airMs > L - 300) {                               // too long for one gap: one frame at a time
+            while (frames.size() > 1) frames.pop_back();
+            na = std::min<size_t>(na, 1);
+            aprsMod_.start(frames, 48000, 300);
+            airMs = (int64_t)(aprsMod_.seconds() * 1000) + 400;
+            if (from + airMs > L - 300) { note("not sent: the packet is too long for the gap between FT slots"); aprsOut_.erase(aprsOut_.begin()); return false; }
+        }
+        if (tIn < from || tIn + airMs > L - 300) return false;
+    }
+    frames.clear();
+    subTxNow_ = true;
+    aprsBuildFrames(frames, na, true, mono);                        // (the same frames, now logged and taken off)
+    while (frames.size() > na) frames.pop_back();
+    aprsMod_.start(frames, 48000, 300);
+    maxTxMs_ = (int64_t)(aprsMod_.seconds() * 1000) + 2000;
+    aprsLastTx_ = mono;
+    aprsClearSince_ = 0;
+    aprsSeq_++;
+    subNote_.clear();
+    radio.txSub = true;
+    startTx(GEN_APRS);
+    return true;
+}
+
 void App::aprsTick(int64_t mono) {                                 // mtx_ held, not transmitting
     if (aprsTuneReq_ && radio.connected()) { bandReqHz_ = cfg.aprsFreq; aprsTuneReq_ = false; }
     std::vector<std::vector<uint8_t>> in;
@@ -1483,15 +1599,7 @@ void App::aprsTick(int64_t mono) {                                 // mtx_ held,
     }
     // Outgoing messages: up to 3 sends, 30 s apart (counted from the send), until acknowledged. The next copy is
     // queued only after the last one went out, so a busy channel does not stack them up.
-    for (auto& m : aprsMsgs_)
-        if (m.out && !m.acked && m.tries < 3 && m.nextMono >= 0 && mono >= m.nextMono) {
-            std::string info = aprs::encodeMessage(m.to, m.text, m.id);
-            if (std::find(aprsOut_.begin(), aprsOut_.end(), info) != aprsOut_.end()) continue;
-            aprsOut_.push_back(info);
-            m.tries++;
-            logLine("APRS message to " + m.to + " queued, try " + std::to_string(m.tries) + " of 3");
-            m.nextMono = -1;                                               // set again when this copy is sent
-        }
+    aprsMsgRetries(mono);
     // Send when the channel has been clear for a moment (a random wait, so stations do not collide).
     if (aprsDem_.busy()) { aprsClearSince_ = 0; return; }
     if (!aprsClearSince_) aprsClearSince_ = mono + 300 + (mono % 7) * 100;
@@ -1503,20 +1611,7 @@ void App::aprsTick(int64_t mono) {                                 // mtx_ held,
     pktOut_.erase(pktOut_.begin(), pktOut_.begin() + (long)np);
     if (!aprs::validCallSsid(aprsMyCall()) || !onAprs) aprsOut_.clear();   // APRS only on its own frequency
     size_t na = 0;
-    std::vector<std::string> path;
-    { std::string p = cfg.aprsPath, cur; for (size_t i = 0; i <= p.size(); i++) { if (i == p.size() || p[i] == ',') { if (!cur.empty()) path.push_back(cur); cur.clear(); } else cur += p[i]; } }
-    for (size_t i = 0; i < aprsOut_.size() && i < 3; i++, na++) {
-        aprs::Frame f;
-        f.src = aprsMyCall(); f.dst = "APZRDK"; f.path = path; f.info = aprsOut_[i];
-        frames.push_back(aprs::encodeFrame(f));
-        aprsRaw_.push_back({clk::utcMs(), "TX " + aprs::tnc2(f).substr(0, 200)});
-        logLine("APRS sent: " + aprs::tnc2(f).substr(0, 160));
-        aprsFileLog("TX", aprs::tnc2(f));
-        for (auto& m : aprsMsgs_)                                          // a message copy left: the next try in 30 s
-            if (m.out && !m.acked && m.nextMono < 0 && aprs::encodeMessage(m.to, m.text, m.id) == aprsOut_[i]) m.nextMono = mono + 30000;
-    }
-    while (aprsRaw_.size() > 30) aprsRaw_.pop_front();
-    aprsOut_.erase(aprsOut_.begin(), aprsOut_.begin() + (long)na);
+    aprsBuildFrames(frames, na, true, mono);
     if (frames.empty()) return;
     aprsSeq_++;
     // Packet frames get a longer start (TX delay): the radio takes a moment to switch to transmit over USB and the
@@ -1736,13 +1831,14 @@ App::AprsView App::aprsView(bool withLists) {
     AprsView v;
     v.me = aprsMyCall();
     v.havePos = aprsMyPos(v.lat, v.lon, v.src);
-    v.dcd = aprsDem_.busy();
+    v.dcd = mode_ == DM_APRS ? aprsDem_.busy() : aprsDem2_.busy();
     v.queued = (int)aprsOut_.size();
     v.txEn = seq.txEnabled;
     v.freq = cfg.aprsFreq;
     v.seq = aprsSeq_;
     int64_t mono = clk::monoMs();
-    v.nextS = seq.txEnabled && cfg.aprsBeaconMin > 0 && aprsNextBeacon_ ? (int)std::max<int64_t>(0, (aprsNextBeacon_ - mono) / 1000) : -1;
+    int64_t nb = mode_ == DM_APRS ? aprsNextBeacon_ : subNextBeacon_;
+    v.nextS = aprsBeaconsOn() && cfg.aprsBeaconMin > 0 && nb ? (int)std::max<int64_t>(0, (nb - mono) / 1000) : -1;
     if (!withLists) return v;
     for (const auto& kv : aprsSta_) {
         const AprsSta& s = kv.second;
@@ -1765,8 +1861,11 @@ std::string App::aprsJson() {                                     // mtx_ held
     char b[96];
     if (havePos) { snprintf(b, sizeof b, ",\"lat\":%.5f,\"lon\":%.5f,\"src\":", la, lo); o += b; o += jstr(src); }
     int64_t mono = clk::monoMs();
-    o += ",\"next\":" + jnum(seq.txEnabled && cfg.aprsBeaconMin > 0 && aprsNextBeacon_ ? std::max<int64_t>(0, (aprsNextBeacon_ - mono) / 1000) : -1);
-    o += std::string(",\"dcd\":") + jbool(aprsDem_.busy()) + ",\"queued\":" + jnum((int64_t)aprsOut_.size()) + ",\"freq\":" + jnum(cfg.aprsFreq);
+    int64_t nb = mode_ == DM_APRS ? aprsNextBeacon_ : subNextBeacon_;
+    o += ",\"next\":" + jnum(aprsBeaconsOn() && cfg.aprsBeaconMin > 0 && nb ? std::max<int64_t>(0, (nb - mono) / 1000) : -1);
+    if (mode_ != DM_APRS && cfg.aprsSub)                               // the second receiver: SUB as the radio reports it
+        o += ",\"sub\":{\"f\":" + jnum((long long)radio.subFreq.load()) + ",\"m\":" + jnum(radio.subMode.load()) + ",\"tx\":" + jbool(cfg.aprsSub == 2 && radio.isFtx1()) + "}";
+    o += std::string(",\"dcd\":") + jbool(mode_ == DM_APRS ? aprsDem_.busy() : aprsDem2_.busy()) + ",\"queued\":" + jnum((int64_t)aprsOut_.size()) + ",\"freq\":" + jnum(cfg.aprsFreq);
     std::vector<const AprsSta*> v;
     for (const auto& kv : aprsSta_) v.push_back(&kv.second);
     std::sort(v.begin(), v.end(), [](const AprsSta* x, const AprsSta* y) { return x->utc > y->utc; });
@@ -2400,7 +2499,8 @@ std::string App::command(const std::string& c, const std::map<std::string, std::
     }
     // ---- APRS ----
     if (c == "aprsbeacon" || c == "aprsmsg") {
-        if (mode_ != DM_APRS) return err("Switch to APRS first");
+        if (mode_ != DM_APRS && !(cfg.aprsSub == 2 && radio.isFtx1()))   // or on the FTX-1's SUB, between FT transmissions
+            return err("Switch to APRS first (or Settings, APRS: second receiver, receive and transmit)");
         if (!aprs::validCallSsid(aprsMyCall())) return err("Set your callsign in Settings first");
         if (c == "aprsbeacon") {
             double la, lo;
@@ -2759,7 +2859,7 @@ void App::uiState(UiState& u) {
     u.txEn = seq.txEnabled; u.txOn = txState_ == ST_TX; u.tune = tuneReq_; u.wd = watchdogTripped_;
     u.waitNext = seq.waitNext;
     u.txMsg = seq.txMsg; u.txPar = seq.txParity; u.txFreq = cfg.txFreq; u.tries = seq.retries;
-    u.txText = u.txOn ? (gen_ == GEN_TUNE ? "TUNE" : (gen_ == GEN_PSK ? "PSK31" : (gen_ == GEN_APRS ? "APRS" : txText_))) : "";
+    u.txText = u.txOn ? (gen_ == GEN_TUNE ? "TUNE" : (gen_ == GEN_PSK ? "PSK31" : (gen_ == GEN_APRS ? (subTxNow_ ? "APRS on SUB" : "APRS") : txText_))) : "";
     u.nextText = seq.compose(seq.txMsg);
     u.dx = seq.dxCall; u.grid = seq.dxGrid; u.rptSent = seq.rptSent; u.rptRcvd = seq.rptRcvd;
     int pk = rxPeak_.load();
@@ -3009,7 +3109,7 @@ std::string App::stateJson(uint32_t sinceDecode, uint32_t sincePsk, bool withCfg
     o += "}";
     o += ",\"slot\":{\"len\":" + jnum(L) + ",\"t\":" + jnum(now % L) + ",\"par\":" + jnum((now / L) & 1) + "}";
     o += std::string(",\"tx\":{\"en\":") + jbool(seq.txEnabled) + ",\"wait\":" + jbool(seq.waitNext) + ",\"on\":" + jbool(txState_ == ST_TX) + ",\"msg\":" + jnum(seq.txMsg) + ",\"par\":" + jnum(seq.txParity);
-    o += ",\"text\":" + jstr(txState_ == ST_TX ? (gen_ == GEN_TUNE ? "TUNE" : (gen_ == GEN_PSK ? "PSK31" : (gen_ == GEN_APRS ? "APRS" : txText_))) : "") + ",\"last\":" + jstr(lastTx_);
+    o += ",\"text\":" + jstr(txState_ == ST_TX ? (gen_ == GEN_TUNE ? "TUNE" : (gen_ == GEN_PSK ? "PSK31" : (gen_ == GEN_APRS ? (subTxNow_ ? "APRS on SUB" : "APRS") : txText_))) : "") + ",\"last\":" + jstr(lastTx_);
     o += ",\"freq\":" + jnum(cfg.txFreq) + ",\"lvl\":" + jnum(cfg.txLevel) + ",\"txLvl\":" + jnum((int)lroundf(txLevelNow())) + std::string(",\"tune\":") + jbool(tuneReq_) + std::string(",\"wd\":") + jbool(watchdogTripped_) +
          ",\"wdLeft\":" + jnum(wdLeftSec()) + ",\"wdMin\":" + jnum(cfg.watchdogMin) + "}";
     o += ",\"qso\":{\"dx\":" + jstr(seq.dxCall) + ",\"grid\":" + jstr(seq.dxGrid) + ",\"rs\":" + jnum(seq.rptSent) + ",\"rr\":" + jnum(seq.rptRcvd) + ",\"try\":" + jnum(seq.retries) + ",\"m\":[";

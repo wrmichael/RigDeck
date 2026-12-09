@@ -38,6 +38,11 @@ struct FakeText {
     std::string posBase = "0501";                     // the radio's MY POSITION numbering: "0501" 08..10, "0502" 01..03   // as Wayne's FTX-1 on 2026-12-05: DT1 stuck, "?" to EX0501xx
     std::string myPos = "0", lat = "N 39-46-00", lon = "W 086-09-00";   // MY POSITION / LATITUDE / LONGITUDE, as MAIN V01-10 answers
     std::string line, km, keyed;
+    uint64_t subFreq = 144390000;                      // FTX-1 SUB side (FB, MD1), and which side transmits (FT0/FT1)
+    char subMode = 'A';                               // DATA-FM
+    int ftSide = 0;
+    struct TxEv { int64_t ms; int side; };
+    std::vector<TxEv> txEv;                           // every TX1: when, on which side
     std::vector<std::string> log;
     void say(const std::string& s) { std::string t = s + ";"; r->onRx((const uint8_t*)t.data(), t.size()); }
     void rx(const uint8_t* d, size_t n) {
@@ -58,8 +63,11 @@ struct FakeText {
         else if (c == "MD0") say(std::string("MD0") + mode);
         else if (c.compare(0, 3, "MD0") == 0 && c.size() == 4) mode = c[3];
         else if (c == "TX") say(tx ? "TX1" : "TX0");
-        else if (c == "TX1") tx = true;
+        else if (c == "TX1") { tx = true; txEv.push_back({simMs, ftSide}); }
         else if (c == "TX0") tx = false;
+        else if (c == "FT0" || c == "FT1") ftSide = c[2] - '0';
+        else if (c == "FB" && yid == "ID0800") { snprintf(b, sizeof b, "FB%09llu", (unsigned long long)subFreq); say(b); }
+        else if (c == "MD1" && yid == "ID0800") say(std::string("MD1") + subMode);
         else if (c == "SM0") say("SM0120");
         else if (c == "RM5") say("RM5150000");
         else if (c == "RM6") say("RM6010000");
@@ -621,6 +629,49 @@ int main() {
         app.command("mode", {{"m", "FT8"}}); ticks(3000);                           // ... (the 2026-12-07 log: FT8 left on 7.0475)
         CHECK(f.freq == 7074000);
         printf("    mode buttons: freq %lld, mode %c\n", (long long)f.freq, f.mode);
+    }
+    {   // ---------------- APRS on the FTX-1's SUB while FT8 runs on MAIN: beacons only in the quiet end of a slot,
+        // SUB made the transmit side for them (FT1) and MAIN again after (FT0); FT8 itself always on MAIN
+        const char* dir = "test/out/cat";
+        mkdir(dir, 0755);
+        cleanDir(dir);
+        App app; FakeText f; f.r = &app.radio; f.yid = "ID0800"; f.freq = 7074000; f.mode = 'C';
+        f.subFreq = 146520000;                                                     // SUB not on the APRS frequency yet
+        app.radio.write = [&f](const uint8_t* d, size_t n) { f.rx(d, n); return true; };
+        app.begin(dir);
+        auto okr = [](const std::string& s) { return s.find("\"ok\":true") != std::string::npos; };
+        CHECK(okr(app.command("set", {{"call", "AC9HP"}, {"grid", "EM69ow"}, {"aprsCall", "AC9HP-9"}, {"aprsSub", "2"}, {"aprsBeaconMin", "2"}})));
+        CHECK(!okr(app.command("set", {{"aprsSub", "3"}})));
+        app.radio.setProto(RP_YAESU);
+        app.radio.requestId();
+        app.usbSerial = true; app.usbAudio = true;
+        clk::setUtcMs(1796600000000LL, "test");                                    // on a 15 s slot edge
+        const int64_t s0 = simMs;
+        int16_t pcm[480];
+        auto ticks = [&](int ms) { for (int i = 0; i < ms / 10; i++) { simMs += 10; app.tick(); if (app.txActive()) app.txAudio48k(pcm, 480); } };
+        ticks(90000);                                                              // first beacon due after a minute
+        CHECK(f.txEv.empty());                                                     // SUB on 146.52: nothing sent
+        CHECK(app.stateJson(0, 0, false, 0).find("\"sub\":{\"f\":146520000,\"m\":5,\"tx\":true}") != std::string::npos);
+        f.subFreq = 144390000;
+        ticks(150000);                                                             // the next beacon (2 min)
+        CHECK(f.txEv.size() == 1);
+        int64_t inSlot = -1;
+        if (f.txEv.size() == 1) {
+            inSlot = (1796600000000LL + f.txEv[0].ms - s0) % 15000;
+            CHECK(f.txEv[0].side == 1);                                            // SUB transmits
+        }
+        CHECK(f.ftSide == 0 && !f.tx);                                             // MAIN the transmit side again, receiving
+        // FT8 calling CQ on MAIN: TX on MAIN (FT0), and the beacon still only in the gap
+        f.txEv.clear();
+        CHECK(okr(app.command("cq", {})) && okr(app.command("txen", {{"v", "1"}})));
+        ticks(150000);
+        int sub = 0, mainTx = 0, badGap = 0;
+        for (auto& e : f.txEv) {
+            int64_t t = (1796600000000LL + e.ms - s0) % 15000;
+            if (e.side == 1) { sub++; if (t < 13000) badGap++; } else mainTx++;
+        }
+        CHECK(sub == 1 && badGap == 0 && mainTx >= 4);
+        printf("    APRS on SUB: beacon at %lld ms into the slot; with FT8 CQ: %d FT8 on MAIN, %d APRS on SUB\n", (long long)inSlot, mainTx, sub);
     }
     {   // ---------------- logger: macros and manual entries through the app
         const char* dir = "test/out/cat";

@@ -361,6 +361,14 @@ footer{margin-top:56px;color:var(--dim);font-size:14px}
     <b>Remove map</b> deletes it from the card. A unit without a microSD card shows rings and stations only.</li>
   <li>The top bar has Enable TX, HALT TX and <b>Beacon now</b>, and shows whether the channel is busy, how many packets are waiting to go out and when the next beacon is due.</li>
 </ul>
+<h3>APRS on the FTX-1's SUB while FT8 runs on MAIN</h3>
+<p>Settings, APRS, <b>APRS on the second receiver</b>. RigDeck stays in FT8, FT4, FT-CW or PSK31 on MAIN and decodes APRS from the radio's right USB audio channel (SUB on the FTX-1 in dual receive). Stations, messages and the map are on the APRS screen and the web page's APRS section as usual.</p>
+<ul>
+  <li><b>Receive:</b> APRS heard on SUB only.</li>
+  <li><b>Receive and transmit:</b> also your position beacon every "Beacon interval" minutes (the first a minute after it is switched on), messages you send and acks to messages to you, on SUB. FT comes first: a packet goes out only in the quiet end of a slot, after the FT signals have ended (13.0 s into an FT8 slot, 5.2 s into an FT4 slot) and finished 0.3 s before the next slot, never while RigDeck transmits, and only when the APRS channel is clear. For it RigDeck makes SUB the transmit side (FT1), keys, and makes MAIN the transmit side again (FT0). FT8 itself always goes out on MAIN. Beacons here do not wait for Enable TX.</li>
+  <li><b>On the radio:</b> dual receive with SUB on the APRS frequency (144.390 MHz) in FM with DATA, SUB BAND MUTE off, MOD SOURCE for DATA (and FM) on USB or AUTO, and the radio's own APRS modem (MODEM SELECT) off so it does not beacon as well. RigDeck does not tune SUB: it checks SUB's frequency and mode, and sends nothing, with a line in the log, while SUB is elsewhere.</li>
+  <li>Transmitting on SUB is new and not yet tried on the air (1.1.42-beta).</li>
+</ul>
 <div class="note">In the first on-air tests (IC-705, 2026-11-25) RigDeck decoded the local traffic and its beacons were repeated by digipeaters. Other radios may need the audio level or their FM data settings adjusted.</div>
 
 <h2 id="trainer">CW trainer <span class="pill">BETA</span></h2>

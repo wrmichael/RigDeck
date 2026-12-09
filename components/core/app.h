@@ -345,7 +345,14 @@ private:
     std::atomic<int64_t> gpsLiveUntil_{0};
     std::string yaesuRefusedKey_, radioClockNote_, yaesuDumpKey_;
     long long preAprsHz_ = 0;
-    int aprsSubHeard_ = 0;                          // the dial before APRS, to go back to
+    int aprsSubHeard_ = 0;
+    bool aprsSubTick(int64_t mono);                 // APRS sent on the FTX-1's SUB side between FT transmissions
+    void aprsMsgRetries(int64_t mono);
+    void aprsBuildFrames(std::vector<std::vector<uint8_t>>& frames, size_t& na, bool send, int64_t mono);
+    bool aprsBeaconsOn() const;
+    int64_t subNextBeacon_ = 0, subNoteMono_ = -1000000;
+    bool subTxNow_ = false;                         // this transmission is APRS on SUB
+    std::string subNote_;                          // the dial before APRS, to go back to
     int64_t gpsFreshSince_ = 0, gridSampleMono_ = 0;
     double gridSampleLat_ = 0, gridSampleLon_ = 0, gridKmh_ = 0;
     std::string gridCand_;

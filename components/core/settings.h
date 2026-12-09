@@ -100,7 +100,8 @@ struct Settings {
     int bbsOn = 0;                       // packet BBS (mailbox) on the microSD card, answering on bbsCall
     std::string bbsCall;                 // BBS call-SSID (empty = the packet call with -1)
     long long aprsFreq = 144390000;      // North America; 144.800 in Europe
-    int aprsSub = 0;                     // APRS heard on the radio's second receiver (right USB audio channel) in FT modes
+    int aprsSub = 0;                     // APRS on the radio's second receiver (right USB audio channel) in FT modes:
+                                         // 0 off, 1 receive, 2 receive and transmit (FTX-1 SUB, in the FT gaps)
     int aprsBeaconMin = 10;              // position beacon interval while TX is enabled (0 = no beacons)
     std::string aprsSym = "/-";          // symbol table and code: /- house, /> car, /[ person, /k truck
     std::string aprsComment = "RigDeck";

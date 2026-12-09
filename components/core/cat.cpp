@@ -215,6 +215,7 @@ void Radio::textPoll() {                                                 // mtx_
         static const char* rx[] = {"FA;", "SM0;", "MD0;", "SM0;", "TX;", "BI;", "PC;", "KS;"};
         static const char* tx[] = {"RM4;", "RM5;", "RM4;", "RM6;", "RM4;", "TX;"};
         push(pttWanted ? tx[step % 6] : rx[step % 8]);
+        if (subWanted && !pttWanted && textId_ == 800 && step % 8 == 3) push(step % 16 == 3 ? "FB;" : "MD1;");   // the SUB side
         if (extPoll && !pttWanted && (step & 1)) {
             static const char* ext[] = {"AG0;", "RG0;", "SQ0;", "MG;", "RL0;", "GT0;", "NL0;", "BC0;", "PR0;", "VX;", "RA0;", "PA"};
             const char* e = ext[extStep_++ % 12];
@@ -538,6 +539,8 @@ void Radio::textAnswer(const std::string& a) {
     if (c == "KS") { keySpeed = num(a, 2); return; }
     if (y) {
         if (c == "MD" && a.size() >= 4 && a[2] == '0') { yMode_ = a[3]; fromYaesuMode(a[3], mode, dataMode); }
+        else if (c == "MD" && a.size() >= 4 && a[2] == '1') fromYaesuMode(a[3], subMode, subData);
+        else if (c == "FB" && a.size() >= 5) subFreq = strtoull(a.c_str() + 2, nullptr, 10);
         else if (c == "TX") { pttState = a[2] != '0'; txReport(a[2] != '0'); }
         else if (c == "SM" && a[2] == '0') smeter = num(a, 3, 3);
         else if (c == "RM" && a.size() >= 6) {

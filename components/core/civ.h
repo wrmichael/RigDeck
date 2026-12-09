@@ -120,6 +120,12 @@ public:
     std::atomic<int> txSaidOn{0}, txSaidOff{0};
     void txReport(bool on) { if (pttWanted.load()) (on ? txSaidOn : txSaidOff)++; }
     std::atomic<bool> pttWanted{false};
+    // FTX-1 SUB side (APRS on the second receiver): its frequency and mode are read while subWanted is set. With
+    // txSub set, ptt(true) makes SUB the transmit side (FT1) instead of MAIN (FT0); the next ptt(false) puts it back.
+    bool isFtx1() const { return proto.load() == RP_YAESU && textId_ == 800; }
+    std::atomic<bool> subWanted{false}, txSub{false};
+    std::atomic<uint64_t> subFreq{0};
+    std::atomic<int> subMode{-1}, subData{-1};
     std::atomic<int64_t> lastRxMono{-100000};
     std::atomic<int> ng{0};                            // count of FA (rejected) replies
     // Position from the radio's own GPS (Icom command 23 00), asked every 30 s. Stops asking after three
@@ -175,6 +181,7 @@ private:
     std::string line_;
     int pcHead_ = 0;                                   // Yaesu FTX-1: 1 = field head (10 W), 2 = SPA-1 (100 W)
     int yMode_ = 0;                                    // last raw mode character from a text radio
+    bool subKeyed_ = false;                            // SUB made the transmit side by ptt(true): FT0 after it
     int textId_ = 0;                                   // the radio's answer to ID; (model number)
     int ecModel_ = -1;                                 // Elecraft (ID 017) from OM;: 0 K3, 1 KX3, 2 KX2, 3 other; -1 K2 / not asked
     bool omAsked_ = false, vnAsked_ = false;

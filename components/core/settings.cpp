@@ -201,7 +201,7 @@ bool Settings::set(const std::string& k, const std::string& v) {
     if (k == "aprsCall") { std::string c = upperTrim(v); if (!c.empty() && !aprs::validCallSsid(c)) return false; aprsCall = c; return true; }
     if (k == "aprsFreq") { long long hz = atoll(v.c_str()); if (hz < 28000000 || hz > 450000000) return false; aprsFreq = hz; return true; }
     if (k == "aprsBeaconMin") return toInt(v, 0, 120, aprsBeaconMin);
-    if (k == "aprsSub") return toInt(v, 0, 1, aprsSub);
+    if (k == "aprsSub") return toInt(v, 0, 2, aprsSub);
     if (k == "aprsSym") { if (v.size() != 2 || v[0] < 33 || v[0] > 126 || v[1] < 33 || v[1] > 126) return false; aprsSym = v; return true; }
     if (k == "aprsComment") { if (v.size() > 40) return false; for (unsigned char ch : v) if (ch < 32 || ch > 126 || ch == '|' || ch == '~') return false; aprsComment = v; return true; }
     if (k == "aprsPath") {                              // e.g. WIDE1-1,WIDE2-1 (empty = direct only)

@@ -1,6 +1,13 @@
 # Changes
 
 ## 1.1.42-beta
+- **APRS on the FTX-1's SUB, transmitting too** (Settings, APRS: second receiver "Receive and transmit"): while
+  FT8 / FT4 / FT-CW / PSK31 run on MAIN, position beacons (every "Beacon interval" minutes), messages and acks go
+  out on SUB. FT comes first: only in the quiet end of a slot (from 13.0 s in FT8, 5.2 s in FT4, done 0.3 s before
+  the next slot), never while RigDeck transmits, only on a clear channel. RigDeck sends FT1 (SUB transmits) before
+  the TX1 and FT0 after it. SUB's frequency and mode are read (FB, MD1): nothing is sent unless SUB is on the
+  APRS frequency in FM, and the log says why. Messages can be sent from the APRS page without switching to APRS.
+  Not yet tried on the air.
 - Logger, CW macros: **long press** a macro to repeat it (touch screen and web page). It is sent again
   "Macro repeat: seconds between" (default 3) after it ends, "times in all" (default 99) times; Settings, CW. The
   Stop CW button shows how far (Stop 5/99) and ends it; so do another macro or text, a mode change, the radio

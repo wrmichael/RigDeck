@@ -15,7 +15,8 @@ ESP32-P4-NANO is in Beta). Plug it into your radio's USB port with one cable and
 - runs **packet radio** on 2 m FM: a connected-mode terminal for BBSs and nodes, a monitor, and a KISS TNC over
   Wi-Fi for Winlink Express and other programs, and can be a small packet BBS (mailbox) on its microSD card;
 - runs **APRS** on 2 m FM: stations heard on a map (countries, states, counties and highways, fetched
-  once onto the microSD card), messages and position beacons;
+  once onto the microSD card), messages and position beacons. On the FTX-1 it can also run on the SUB receiver
+  while FT8 runs on MAIN, beacons sent in the gaps between FT transmissions (Settings, APRS: second receiver);
 - logs **SSB / CW** contacts by hand, with CW macros sent through the radio's keyer;
 - acts as a **control head**: band, frequency, mode, filters, levels and DSP from the touch screen;
 - keeps an **ADIF log** on the board (current log + archive, downloadable), and can send each contact to

@@ -504,7 +504,7 @@ table.imp th{color:var(--dim);font-weight:500}
       <label for="s_aprsCall">APRS call-SSID</label><input id="s_aprsCall" maxlength="9" placeholder="e.g. AC9HP-9 (empty = callsign)" style="text-transform:uppercase">
       <label for="s_aprsFreq">APRS frequency, MHz</label><input id="s_aprsFreq" inputmode="decimal" placeholder="144.390">
       <label for="s_aprsBeaconMin">Beacon interval, minutes (0 = none)</label><input id="s_aprsBeaconMin" inputmode="numeric">
-      <label for="s_aprsSub">APRS on the second receiver</label><select id="s_aprsSub"><option value="0">Off</option><option value="1">On: hear APRS on the radio's right audio channel (FTX-1 SUB) while FT8 runs</option></select>
+      <label for="s_aprsSub">APRS on the second receiver</label><select id="s_aprsSub"><option value="0">Off</option><option value="1">Receive: hear APRS on the radio's right audio channel (FTX-1 SUB) while FT8 runs</option><option value="2">Receive and transmit: also beacons, messages and acks on the FTX-1's SUB, in the gaps between FT transmissions</option></select>
       <label for="s_aprsSym">Symbol</label><select id="s_aprsSym"><option value="/-">House</option><option value="/&gt;">Car</option><option value="/[">Person (walking)</option><option value="/k">Truck</option><option value="/v">Van</option><option value="/R">RV</option><option value="/b">Bicycle</option><option value="/s">Boat</option><option value="/;">Portable (tent)</option><option value="/y">House with Yagi</option></select>
       <label for="s_aprsComment">Beacon comment</label><input id="s_aprsComment" maxlength="40">
       <label for="s_aprsPath">Path</label><input id="s_aprsPath" maxlength="60" placeholder="WIDE1-1,WIDE2-1" style="text-transform:uppercase">
@@ -1249,7 +1249,8 @@ function ago(t){const s=Math.max(0,Math.round((S.utc-t)/1000));return s<60?s+" s
 const DIRS=["N","NE","E","SE","S","SW","W","NW"];
 function aprsRender(a){
   $("aprsinfo").textContent=`${a.me||"(set your callsign)"}${a.src?" · position from "+a.src:" · no position"}${a.dcd?" · channel busy":""}`;
-  $("aprsNext").textContent=a.next>=0?`next beacon in ${Math.floor(a.next/60)}:${String(a.next%60).padStart(2,"0")}`:"beacons off: Enable TX to send them"+(a.queued?` · ${a.queued} waiting`:"");
+  {const sb=a.sub?` · SUB ${a.sub.f?(a.sub.f/1e6).toFixed(3)+" MHz":"?"}${a.sub.m===5?" FM":a.sub.m>=0?" (not FM)":""}${a.sub.tx?"":" · receive only"}`:"";
+   $("aprsNext").textContent=(a.next>=0?`next beacon in ${Math.floor(a.next/60)}:${String(a.next%60).padStart(2,"0")}`:(a.sub?(a.sub.tx?"no beacons (interval 0)":"beacons off"):"beacons off: Enable TX to send them"))+(a.queued?` · ${a.queued} waiting`:"")+sb;}
   $("aprsSt").innerHTML=a.st.map(x=>`<tr data-c="${esc(x.c)}"><td><b>${esc(x.c)}</b>${x.n>1?` <span class="hint">×${x.n}</span>`:""}</td><td>${esc(APRS_SYM[x.sym]||x.sym.trim())}</td><td class="n">${x.km!==undefined?(x.km<10?x.km.toFixed(1):Math.round(x.km)):""}</td><td class="n">${x.brg!==undefined?DIRS[Math.round(x.brg/45)%8]+" "+x.brg+"°":""}</td><td>${ago(x.t)}</td><td class="cm">${esc(x.cm)}</td><td class="hint">${esc(x.p)}</td></tr>`).join("")||`<tr><td colspan="7" class="hint">Nothing heard yet on ${(a.freq/1e6).toFixed(3)} MHz.</td></tr>`;
   $("aprsMsgs").innerHTML=a.msgs.map(m=>`<div class="${m.out?"out":"in"}">${hhmmss(m.t).slice(0,5)} ${m.out?"→ "+esc(m.to):"← "+esc(m.f)}: ${esc(m.x)}${m.out?(m.ack?" ✓ received":m.tries>=3?" (no answer)":` (sent ${m.tries}×)`):""}</div>`).join("")||`<div class="hint">No messages.</div>`;
   const rp=$("aprsRaw"),atEnd=rp.scrollTop+rp.clientHeight>=rp.scrollHeight-20;rp.textContent=a.raw.map(x=>hhmmss(x[0]).slice(0,8)+" "+x[1]).join("\n");if(atEnd)rp.scrollTop=rp.scrollHeight;
