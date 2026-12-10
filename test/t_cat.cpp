@@ -673,6 +673,44 @@ int main() {
         CHECK(sub == 1 && badGap == 0 && mainTx >= 4);
         printf("    APRS on SUB: beacon at %lld ms into the slot; with FT8 CQ: %d FT8 on MAIN, %d APRS on SUB\n", (long long)inSlot, mainTx, sub);
     }
+    {   // ---------------- the USB link lost during two transmissions in a row (RF in the cable?): Enable TX off
+        const char* dir = "test/out/cat";
+        cleanDir(dir);
+        App app; FakeText f; f.r = &app.radio; f.yid = "ID0800"; f.freq = 28074000; f.mode = 'C';
+        app.radio.write = [&f](const uint8_t* d, size_t n) { f.rx(d, n); return true; };
+        app.begin(dir);
+        auto okr = [](const std::string& s) { return s.find("\"ok\":true") != std::string::npos; };
+        CHECK(okr(app.command("set", {{"call", "AC9HP"}, {"grid", "EM69ow"}, {"watchdogMin", "0"}})));
+        app.radio.setProto(RP_YAESU);
+        app.radio.requestId();
+        app.usbSerial = true; app.usbAudio = true;
+        clk::setUtcMs(1796600000000LL, "test");
+        int16_t pcm[480];
+        int drops = 0;
+        auto ticks = [&](int ms, bool dropEach) {               // dropEach: the link dies 0.4 s into each transmission
+            int64_t txFor = 0;
+            for (int i = 0; i < ms / 10; i++) {
+                simMs += 10; app.tick();
+                if (app.txActive()) { app.txAudio48k(pcm, 480); txFor += 10; } else txFor = 0;
+                if (dropEach && txFor == 400) { app.usbSerial = false; drops++; }
+                if (!app.usbSerial && !app.txActive()) app.usbSerial = true;   // back after the TX stopped
+            }
+        };
+        CHECK(okr(app.command("cq", {})) && okr(app.command("txen", {{"v", "1"}})));
+        ticks(31000, true);                                     // one drop
+        CHECK(drops == 1 && app.seq.txEnabled);
+        ticks(30000, false);                                    // a whole transmission: the count starts again
+        ticks(31000, true);
+        CHECK(drops == 2 && app.seq.txEnabled);                 // 1 in a row again
+        ticks(30000, true);
+        CHECK(drops == 3 && !app.seq.txEnabled);                // 2 in a row: transmit disabled
+        CHECK(app.stateJson(0, 0, false, 0).find("\"rf\":true") != std::string::npos);
+        ticks(60000, true);
+        CHECK(drops == 3);                                      // no more keying
+        CHECK(okr(app.command("txen", {{"v", "1"}})));
+        CHECK(app.stateJson(0, 0, false, 0).find("\"rf\":false") != std::string::npos);
+        printf("    USB drops while transmitting: TX off after 2 in a row\n");
+    }
     {   // ---------------- logger: macros and manual entries through the app
         const char* dir = "test/out/cat";
         mkdir(dir, 0755);

@@ -272,6 +272,8 @@ footer{margin-top:56px;color:var(--dim);font-size:14px}
   <div><i style="background:var(--bad)"></i><span><b>Red:</b> TX off: never enabled, halted, timed out, or stopped by the dead man's switch.</span></div>
 </div>
 <p>The light floats at the bottom right of the web page. All three lamps flash when the page loses its connection to the board.</p>
+<h3>USB drops while transmitting</h3>
+<p>If the USB link to the radio is lost during two transmissions in a row, RigDeck turns transmit off (Auto CQ, Auto hunt, APRS beacons on SUB, a repeating CW macro) and says so on the screen and the web page. That pattern usually means RF getting into the USB cable: try ferrites at both ends of the USB cable, a shorter cable or less power. A transmission that ends normally starts the count again. Press Enable TX to go on.</p>
 <h3>Dead man's switch</h3>
 <p>Settings, Wi-Fi, off by default; for remote operation. RigDeck checks every 20 seconds that the internet answers. After about a minute without it, RigDeck starts no new contact, finishes the one in progress and turns TX off in Auto CQ and Auto hunt. Enable TX again yourself once the internet is back.</p>
 <h3>Automatic TX level</h3>

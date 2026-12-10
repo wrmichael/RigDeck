@@ -2177,6 +2177,7 @@ void refresh(lv_timer_t*) {
     else if (s.txEn && !s.nextText.empty()) { setText(lTx, "Next:  " + s.nextText + (s.txPar ? "   (odd slots)" : "   (even slots)")); setTextColor(lTx, AMB); }
     else { setText(lTx, "Receiving"); setTextColor(lTx, DIM); }
     if (lv_tick_get() < noteUntil && !noteText.empty()) { setText(lStatus, noteText); setTextColor(lStatus, AMB); }
+    else if (s.rf) { setText(lStatus, "USB dropped while transmitting (RF?): TX off - touch Enable TX"); setTextColor(lStatus, AMB); }
     else if (s.wd) { setText(lStatus, "TX watchdog stopped auto TX - touch Enable TX"); setTextColor(lStatus, AMB); }
     else if (s.civ && s.rmode >= 0 && (s.rmode != 1 || s.data != 1)) { setText(lStatus, "Radio is not in USB-D: tap a band button"); setTextColor(lStatus, AMB); }
     else { setText(lStatus, s.status); setTextColor(lStatus, DIM); }

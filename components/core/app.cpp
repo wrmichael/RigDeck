@@ -1192,11 +1192,28 @@ void App::tick() {
 
     if (txState_ == ST_TX) {
         if (haltReq_) { stopTx("Halted"); return; }
-        if (!usbSerial || !usbAudio) { stopTx("USB link to the radio lost during transmit"); return; }
-        if (gen_ == GEN_TUNE && !tuneReq_) { stopTx(""); return; }
+        if (!usbSerial || !usbAudio) {
+            // Twice in a row the link died just after keying (2026-12-10, 10 m mobile: 0.4 s after TX1): most
+            // likely RF getting into the USB cable. Keying again only repeats it: Enable TX off until pressed.
+            int64_t inTx = mono - pttOnMono_;
+            stopTx("USB link to the radio lost during transmit");
+            usbTxDrops_++;
+            logLine("USB link lost " + std::to_string(inTx) + " ms into a transmission (" + std::to_string(usbTxDrops_) + " in a row)");
+            if (usbTxDrops_ >= 2 && !rfTripped_) {
+                seq.txEnabled = false;
+                rfTripped_ = true;
+                stopRepeat("USB dropped while transmitting");
+                aprsOut_.clear();
+                status("USB dropped while transmitting, twice in a row (RF in the USB cable?): transmit disabled");
+                logLine("TX disabled: the USB link to the radio was lost during 2 transmissions in a row; RF getting into the USB cable? Ferrites on the USB cable, a shorter cable or less power. Press Enable TX to go on.");
+            }
+            return;
+        }
+        if (gen_ == GEN_TUNE && !tuneReq_) { usbTxDrops_ = 0; stopTx(""); return; }
         if (mono - pttOnMono_ > maxTxMs_) { stopTx(gen_ == GEN_TUNE ? "Tune ended" : "TX timeout: transmitter forced off"); return; }
         if (genDone_ && mono - genDoneMono_.load() > 200) {          // let the USB audio buffer drain
             int gen = gen_;
+            usbTxDrops_ = 0;                                           // a whole transmission with the link up
             stopTx("");
             if (gen == GEN_FTX) { lastTx_ = txText_; seq.txDone(); }
         }
@@ -1504,6 +1521,7 @@ bool App::aprsSubTick(int64_t mono) {                              // mtx_ held,
         if (t != subNote_ || mono - subNoteMono_ > 600000) { logLine("APRS on SUB: " + t); subNote_ = t; subNoteMono_ = mono; }
     };
     if (!radio.isFtx1()) { note("transmitting is for the FTX-1's SUB side only"); return false; }
+    if (rfTripped_) { note("not sent: transmit disabled after USB drops while transmitting (Enable TX to go on)"); aprsOut_.clear(); return false; }
     if (!subNextBeacon_) subNextBeacon_ = mono + 60000;
     if (cfg.aprsBeaconMin > 0 && mono >= subNextBeacon_) {
         double la, lo;
@@ -2271,6 +2289,7 @@ std::string App::command(const std::string& c, const std::map<std::string, std::
         seq.txEnabled = on;
         if (on) seq.waitNext = false;                               // enabling TX starts things: no extra prompt
         watchdogTripped_ = false;
+        rfTripped_ = false; usbTxDrops_ = 0;
         syncSeq();
         if (on && cfg.opMode == OP_AUTO_CQ && seq.dxCall.empty()) seq.startCq();
         if (!on) tuneReq_ = false;
@@ -2302,6 +2321,7 @@ std::string App::command(const std::string& c, const std::map<std::string, std::
         seq.nextQso();
         if (clk::valid()) seq.txEnabled = true;
         watchdogTripped_ = false;
+        rfTripped_ = false; usbTxDrops_ = 0;
         lastUiMono_ = clk::monoMs();
         status(seq.opMode == 2 ? "Next QSO: answering the next CQ heard" : "Next QSO: calling CQ");
         return ok();
@@ -2319,6 +2339,7 @@ std::string App::command(const std::string& c, const std::map<std::string, std::
             else seq.callStation(p.from, (p.kind == K_CQ || p.kind == K_GRID) ? p.grid : "", d.snr, d.parity);
             if (clk::valid()) seq.txEnabled = true;
             watchdogTripped_ = false;
+            rfTripped_ = false; usbTxDrops_ = 0;
             return ok();
         }
         return err("That decode has scrolled away");
@@ -2359,6 +2380,7 @@ std::string App::command(const std::string& c, const std::map<std::string, std::
         if (txState_ == ST_TX) haltReq_ = true;                     // stop the call to them; CQ in the next slot
         if (clk::valid()) seq.txEnabled = true;
         watchdogTripped_ = false;
+        rfTripped_ = false; usbTxDrops_ = 0;
         return ok();
     }
     if (c == "txfreq") {
@@ -2856,7 +2878,7 @@ void App::uiState(UiState& u) {
     u.staState = sta_.state; u.staIp = sta_.ip; u.staReason = sta_.reason; u.staRssi = sta_.rssi; u.wchipVer = wchipVer_;
     u.smeter = radio.smeter; u.po = radio.po; u.swr = radio.swr; u.alc = radio.alc;
     u.slotLen = (int)L; u.slotT = (int)(u.utc % L);
-    u.txEn = seq.txEnabled; u.txOn = txState_ == ST_TX; u.tune = tuneReq_; u.wd = watchdogTripped_;
+    u.txEn = seq.txEnabled; u.txOn = txState_ == ST_TX; u.tune = tuneReq_; u.wd = watchdogTripped_; u.rf = rfTripped_;
     u.waitNext = seq.waitNext;
     u.txMsg = seq.txMsg; u.txPar = seq.txParity; u.txFreq = cfg.txFreq; u.tries = seq.retries;
     u.txText = u.txOn ? (gen_ == GEN_TUNE ? "TUNE" : (gen_ == GEN_PSK ? "PSK31" : (gen_ == GEN_APRS ? (subTxNow_ ? "APRS on SUB" : "APRS") : txText_))) : "";
@@ -3110,7 +3132,7 @@ std::string App::stateJson(uint32_t sinceDecode, uint32_t sincePsk, bool withCfg
     o += ",\"slot\":{\"len\":" + jnum(L) + ",\"t\":" + jnum(now % L) + ",\"par\":" + jnum((now / L) & 1) + "}";
     o += std::string(",\"tx\":{\"en\":") + jbool(seq.txEnabled) + ",\"wait\":" + jbool(seq.waitNext) + ",\"on\":" + jbool(txState_ == ST_TX) + ",\"msg\":" + jnum(seq.txMsg) + ",\"par\":" + jnum(seq.txParity);
     o += ",\"text\":" + jstr(txState_ == ST_TX ? (gen_ == GEN_TUNE ? "TUNE" : (gen_ == GEN_PSK ? "PSK31" : (gen_ == GEN_APRS ? (subTxNow_ ? "APRS on SUB" : "APRS") : txText_))) : "") + ",\"last\":" + jstr(lastTx_);
-    o += ",\"freq\":" + jnum(cfg.txFreq) + ",\"lvl\":" + jnum(cfg.txLevel) + ",\"txLvl\":" + jnum((int)lroundf(txLevelNow())) + std::string(",\"tune\":") + jbool(tuneReq_) + std::string(",\"wd\":") + jbool(watchdogTripped_) +
+    o += ",\"freq\":" + jnum(cfg.txFreq) + ",\"lvl\":" + jnum(cfg.txLevel) + ",\"txLvl\":" + jnum((int)lroundf(txLevelNow())) + std::string(",\"tune\":") + jbool(tuneReq_) + std::string(",\"wd\":") + jbool(watchdogTripped_) + std::string(",\"rf\":") + jbool(rfTripped_) +
          ",\"wdLeft\":" + jnum(wdLeftSec()) + ",\"wdMin\":" + jnum(cfg.watchdogMin) + "}";
     o += ",\"qso\":{\"dx\":" + jstr(seq.dxCall) + ",\"grid\":" + jstr(seq.dxGrid) + ",\"rs\":" + jnum(seq.rptSent) + ",\"rr\":" + jnum(seq.rptRcvd) + ",\"try\":" + jnum(seq.retries) + ",\"m\":[";
     for (int i = 1; i <= 7; i++) o += (i > 1 ? "," : "") + jstr(seq.compose(i));

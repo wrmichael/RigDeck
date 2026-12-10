@@ -777,6 +777,7 @@ function render(){
   if(S.wchip){$("wcVer").textContent="Firmware: "+(S.wchip.ver||"checking…");if(S.wchip.upd&&!wcBusy)$("wcMsg").textContent=S.wchip.upd;}
   if(S.msg&&S.msg!==render.lastMsg){render.lastMsg=S.msg;banner(S.msg);}
   if(tx.wd) banner("TX watchdog stopped automatic transmission. Press Enable TX to resume.");
+  if(tx.rf) banner("Transmit disabled: the USB link to the radio dropped during two transmissions in a row. RF getting into the USB cable? Try ferrites on the USB cable, a shorter cable or less power. Press Enable TX to go on.");
   if(S.cfg&&!cfgLoaded){
     cfgLoaded=true;
     for(const k in S.cfg){const e=$("s_"+k);if(e) e.value=k==="civAddr"?"0x"+(+S.cfg[k]).toString(16).toUpperCase():(k==="aprsFreq"||k==="pktFreq")?(+S.cfg[k]/1e6).toFixed(3):S.cfg[k];}
@@ -809,7 +810,7 @@ function render(){
 // Floating traffic light: green = TX on with more than half the watchdog time left (pulses while
 // transmitting), yellow = past half, red = TX off, halted, watchdog or dead man's switch stopped it.
 function trafficLight(tx){
-  const el=$("tl"); let c="r", t=tx.wd?"TX timed out":"TX off";
+  const el=$("tl"); let c="r", t=tx.wd?"TX timed out":tx.rf?"TX off: USB":"TX off";
   if(tx.en){
     c="g"; t="TX on";
     if(tx.wdLeft>=0&&tx.wdMin>0){

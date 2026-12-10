@@ -1,5 +1,12 @@
 # Changes
 
+## 1.1.43-beta
+- **Transmit off after USB drops while transmitting:** when the USB link to the radio is lost during two
+  transmissions in a row, Enable TX is switched off (also APRS beacons on SUB and a repeating CW macro), with a
+  message on the screen and the web page ("RF in the USB cable?"). A transmission that ends normally starts the
+  count again; Enable TX resumes. Seen 2026-12-10 on 10 m mobile with the FTX-1: the link died 0.4 s after
+  keying, twice in a row, and Auto CQ kept keying into it after each reconnect.
+
 ## 1.1.42-beta
 - **APRS on the FTX-1's SUB, transmitting too** (Settings, APRS: second receiver "Receive and transmit"): while
   FT8 / FT4 / FT-CW / PSK31 run on MAIN, position beacons (every "Beacon interval" minutes), messages and acks go
