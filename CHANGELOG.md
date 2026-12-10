@@ -1,6 +1,9 @@
 # Changes
 
 ## 1.1.43-beta
+- Touch screen Settings: new **APRS** tab (call-SSID, APRS on 2nd receiver, beacon interval, frequency, comment,
+  symbol, path, audio level, fixed position). Before, the APRS settings were only on the web page, and "APRS on
+  2nd receiver" sat in the Radio tab.
 - **Transmit off after USB drops while transmitting:** when the USB link to the radio is lost during two
   transmissions in a row, Enable TX is switched off (also APRS beacons on SUB and a repeating CW macro), with a
   message on the screen and the web page ("RF in the USB cable?"). A transmission that ends normally starts the

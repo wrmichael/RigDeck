@@ -1172,9 +1172,9 @@ void refreshLogger(const App::UiState& s) {
 // One tab per group down the left side; a full keyboard rises from the bottom while a box is being
 // typed in. Values are read from the live settings when the screen opens and written with the same
 // "set" command the web page uses, so the same checks apply.
-enum SKind { SK_TEXT, SK_UPPER, SK_NUM, SK_HEX, SK_PASS, SK_DROP, SK_MACRO };
+enum SKind { SK_TEXT, SK_UPPER, SK_NUM, SK_HEX, SK_PASS, SK_DROP, SK_MACRO, SK_MHZ };   // SK_MHZ: Hz kept, MHz shown
 struct SField { const char* key; const char* label; int tab; SKind kind; int maxLen; const char* opts; const char* vals; const char* hint; };
-const char* kSetTabs[] = {"Station", "Operating", "Radio", "CW", "Logging", "Wi-Fi", "Clock", "Device"};
+const char* kSetTabs[] = {"Station", "Operating", "Radio", "CW", "APRS", "Logging", "Wi-Fi", "Clock", "Device"};
 constexpr int kSetTabN = sizeof kSetTabs / sizeof kSetTabs[0];
 const SField kSet[] = {
     {"rigName", "RigDeck name", 0, SK_TEXT, 24, nullptr, nullptr, "optional, e.g. Shack or Mobile"},
@@ -1199,7 +1199,6 @@ const SField kSet[] = {
     {"pttMethod", "PTT", 2, SK_DROP, 0, "CAT command\nSerial RTS (Digirig)\nSerial DTR\nVOX (sound card keys it)", "0|1|2|3", nullptr},
     {"catRts", "CAT cable RTS", 2, SK_DROP, 0, "Off\nOn (TS-2000 handshake)", "0|1", nullptr},
     {"spkRadio", "Radio audio on the speaker", 2, SK_DROP, 0, "Off\nOn (muted while transmitting)", "0|1", nullptr},
-    {"aprsSub", "APRS on 2nd receiver", 2, SK_DROP, 0, "Off\nReceive (right audio channel: FTX-1 SUB)\nReceive + transmit (FTX-1 SUB, between FT)", "0|1|2", nullptr},
     {"spkVol", "Speaker volume", 2, SK_NUM, 3, nullptr, nullptr, "0 - 100"},
     {"catBaud", "CAT rate tried first", 2, SK_DROP, 0, "4800\n9600\n19200\n38400\n57600\n115200", "4800|9600|19200|38400|57600|115200", nullptr},
     {"civAddr", "CI-V address (hex)", 2, SK_HEX, 4, nullptr, nullptr, "88 7100 A4 705 94 7300 A2 9700"},
@@ -1214,23 +1213,33 @@ const SField kSet[] = {
     {"macro4", "Macro 4", 3, SK_MACRO, 80, nullptr, nullptr, "text to send"},
     {"macro5", "Macro 5", 3, SK_MACRO, 80, nullptr, nullptr, "text to send"},
     {"macro6", "Macro 6", 3, SK_MACRO, 80, nullptr, nullptr, "text to send"},
-    {"logProto", "Send log to", 4, SK_DROP, 0, "Nowhere (file only)\nTCP, ADIF text\nUDP, ADIF text\nUDP, WSJT-X format", "0|1|2|3", nullptr},
-    {"logHost", "Logger address", 4, SK_TEXT, 40, nullptr, nullptr, "192.168.4.2"},
-    {"logPort", "Logger port", 4, SK_NUM, 5, nullptr, nullptr, "2237"},
-    {"logMapN", "Contacts on the map", 4, SK_NUM, 4, nullptr, nullptr, "10 - 2000, the newest (Logbook, Map)"},
-    {"apSsid", "Hotspot name", 5, SK_TEXT, 32, nullptr, nullptr, "own name per unit, e.g. RigDeck-Mobile"},
-    {"apPass", "Hotspot password", 5, SK_PASS, 63, nullptr, nullptr, "unchanged"},
-    {"staSsid", "Home network name", 5, SK_TEXT, 32, nullptr, nullptr, "optional, 2.4 GHz"},
-    {"staPass", "Home network password", 5, SK_PASS, 63, nullptr, nullptr, "unchanged"},
-    {"deadman", "Dead man's switch", 5, SK_DROP, 0, "Off\nOn: no internet = stop auto", "0|1", nullptr},
-    {"deadmanHost", "Internet check address", 5, SK_TEXT, 60, nullptr, nullptr, "1.1.1.1:53"},
-    {"gpsClock", "Clock from the radio's GPS", 6, SK_DROP, 0, "Off\nOn (Icom: GPS Out to USB; FTX-1: GPS TIME SET AUTO)", "0|1", nullptr},
-    {"gpsBaud", "Radio's GPS Out baud", 6, SK_DROP, 0, "4800\n9600", "4800|9600", nullptr},
-    {"gpsDelayMs", "GPS sentence delay, ms", 6, SK_NUM, 4, nullptr, nullptr, "used without PPS"},
-    {"gpsModule", "GPS module on the header", 6, SK_DROP, 0, "Off\nOn", "0|1", nullptr},
-    {"gpsModBaud", "Module baud", 6, SK_DROP, 0, "4800\n9600\n38400\n115200", "4800|9600|38400|115200", nullptr},
-    {"gpsRxPin", "Module TX to board GPIO", 6, SK_NUM, 2, nullptr, nullptr, "3"},
-    {"gpsPpsPin", "Module PPS to board GPIO", 6, SK_NUM, 2, nullptr, nullptr, "4, or -1 if not wired"},
+    {"aprsCall", "APRS call-SSID", 4, SK_UPPER, 9, nullptr, nullptr, "e.g. AC9HP-9 (mobile)"},
+    {"aprsSub", "APRS on 2nd receiver", 4, SK_DROP, 0, "Off\nReceive (FTX-1 SUB, while FT runs)\nReceive + transmit (FTX-1 SUB, between FT)", "0|1|2", nullptr},
+    {"aprsBeaconMin", "Beacon interval, minutes", 4, SK_NUM, 3, nullptr, nullptr, "0 = no beacons"},
+    {"aprsFreq", "APRS frequency, MHz", 4, SK_MHZ, 8, nullptr, nullptr, "144.390"},
+    {"aprsComment", "Beacon comment", 4, SK_TEXT, 40, nullptr, nullptr, "optional"},
+    {"aprsSym", "Symbol (2 characters)", 4, SK_TEXT, 2, nullptr, nullptr, "/> car, /- house"},
+    {"aprsPath", "Path", 4, SK_UPPER, 40, nullptr, nullptr, "WIDE1-1,WIDE2-1"},
+    {"aprsLevel", "APRS audio level %", 4, SK_NUM, 3, nullptr, nullptr, "1 - 100 (FM deviation)"},
+    {"aprsLat", "Fixed position: latitude", 4, SK_TEXT, 12, nullptr, nullptr, "empty = GPS, else grid"},
+    {"aprsLon", "Fixed position: longitude", 4, SK_TEXT, 12, nullptr, nullptr, "e.g. -86.15"},
+    {"logProto", "Send log to", 5, SK_DROP, 0, "Nowhere (file only)\nTCP, ADIF text\nUDP, ADIF text\nUDP, WSJT-X format", "0|1|2|3", nullptr},
+    {"logHost", "Logger address", 5, SK_TEXT, 40, nullptr, nullptr, "192.168.4.2"},
+    {"logPort", "Logger port", 5, SK_NUM, 5, nullptr, nullptr, "2237"},
+    {"logMapN", "Contacts on the map", 5, SK_NUM, 4, nullptr, nullptr, "10 - 2000, the newest (Logbook, Map)"},
+    {"apSsid", "Hotspot name", 6, SK_TEXT, 32, nullptr, nullptr, "own name per unit, e.g. RigDeck-Mobile"},
+    {"apPass", "Hotspot password", 6, SK_PASS, 63, nullptr, nullptr, "unchanged"},
+    {"staSsid", "Home network name", 6, SK_TEXT, 32, nullptr, nullptr, "optional, 2.4 GHz"},
+    {"staPass", "Home network password", 6, SK_PASS, 63, nullptr, nullptr, "unchanged"},
+    {"deadman", "Dead man's switch", 6, SK_DROP, 0, "Off\nOn: no internet = stop auto", "0|1", nullptr},
+    {"deadmanHost", "Internet check address", 6, SK_TEXT, 60, nullptr, nullptr, "1.1.1.1:53"},
+    {"gpsClock", "Clock from the radio's GPS", 7, SK_DROP, 0, "Off\nOn (Icom: GPS Out to USB; FTX-1: GPS TIME SET AUTO)", "0|1", nullptr},
+    {"gpsBaud", "Radio's GPS Out baud", 7, SK_DROP, 0, "4800\n9600", "4800|9600", nullptr},
+    {"gpsDelayMs", "GPS sentence delay, ms", 7, SK_NUM, 4, nullptr, nullptr, "used without PPS"},
+    {"gpsModule", "GPS module on the header", 7, SK_DROP, 0, "Off\nOn", "0|1", nullptr},
+    {"gpsModBaud", "Module baud", 7, SK_DROP, 0, "4800\n9600\n38400\n115200", "4800|9600|38400|115200", nullptr},
+    {"gpsRxPin", "Module TX to board GPIO", 7, SK_NUM, 2, nullptr, nullptr, "3"},
+    {"gpsPpsPin", "Module PPS to board GPIO", 7, SK_NUM, 2, nullptr, nullptr, "4, or -1 if not wired"},
 };
 constexpr int kSetN = sizeof kSet / sizeof kSet[0];
 lv_obj_t *scrSettings, *sTabs, *sKb, *sStatus, *sWifi, *sWidget[kSetN], *sMacroLbl[kSetN];
@@ -1271,7 +1280,7 @@ void onSettingsTa(lv_event_t* e) {
     lv_obj_t* ta = (lv_obj_t*)lv_event_get_target(e);
     const SField& f = kSet[(int)(intptr_t)lv_event_get_user_data(e)];
     lv_keyboard_set_textarea(sKb, ta);
-    lv_keyboard_set_mode(sKb, f.kind == SK_NUM ? LV_KEYBOARD_MODE_NUMBER
+    lv_keyboard_set_mode(sKb, f.kind == SK_NUM || f.kind == SK_MHZ ? LV_KEYBOARD_MODE_NUMBER
                               : f.kind == SK_UPPER ? LV_KEYBOARD_MODE_USER_2
                               : f.kind == SK_HEX || f.kind == SK_MACRO ? LV_KEYBOARD_MODE_TEXT_UPPER : LV_KEYBOARD_MODE_TEXT_LOWER);
     lv_obj_remove_flag(sKb, LV_OBJ_FLAG_HIDDEN);
@@ -1300,6 +1309,7 @@ void settingsLoad() {
             lv_dropdown_set_selected(sWidget[i], idx);
         } else if (f.kind == SK_PASS) lv_textarea_set_text(sWidget[i], "");
         else if (f.kind == SK_HEX) { char b[8]; snprintf(b, sizeof b, "%02X", atoi(v.c_str())); lv_textarea_set_text(sWidget[i], b); }
+        else if (f.kind == SK_MHZ) { char b[16]; snprintf(b, sizeof b, "%.3f", atoll(v.c_str()) / 1e6); lv_textarea_set_text(sWidget[i], b); }
         else if (f.kind == SK_MACRO) {                                // "Label|text" in two boxes
             size_t bar = v.find('|');
             lv_textarea_set_text(sMacroLbl[i], bar == std::string::npos ? "" : v.substr(0, bar).c_str());
@@ -1319,6 +1329,7 @@ void onSettingsSave(lv_event_t*) {
         else v = lv_textarea_get_text(sWidget[i]);
         if (f.kind == SK_PASS && v.empty()) continue;                 // empty = keep the old password
         if (f.kind == SK_HEX && v.compare(0, 2, "0x") && v.compare(0, 2, "0X")) v = "0x" + v;
+        if (f.kind == SK_MHZ) v = std::to_string(llround(atof(v.c_str()) * 1e6));
         if (f.kind == SK_MACRO) {
             std::string lb = lv_textarea_get_text(sMacroLbl[i]);
             if (lb.empty()) lb = std::string("M") + f.key[5];
@@ -1518,6 +1529,7 @@ void buildSettingsScreen() {
             lv_textarea_set_max_length(ta, (uint32_t)f.maxLen);
             if (f.kind == SK_NUM) lv_textarea_set_accepted_chars(ta, "-0123456789");
             if (f.kind == SK_HEX) lv_textarea_set_accepted_chars(ta, "0123456789ABCDEFabcdefxX");
+            if (f.kind == SK_MHZ) lv_textarea_set_accepted_chars(ta, "0123456789.");
             if (f.kind == SK_PASS) lv_textarea_set_password_mode(ta, true);
             lv_textarea_set_placeholder_text(ta, f.hint);
             lv_obj_set_style_text_font(ta, f20, 0);
@@ -1533,17 +1545,18 @@ void buildSettingsScreen() {
         }
     }
     label(pages[2], 0, row[2] * 62 + 6, f16, DIM, "The radio is found automatically on USB; pick one only if the search settles on the wrong one.\nBaud rate changes take effect after a restart.");
-    label(pages[6], 0, row[6] * 62 + 6, f16, DIM, "The clock is kept through restarts. A GPS module (e.g. u-blox NEO-6M/M8N) with PPS sets it to\nwithin a few ms anywhere, no internet needed. GPS changes take effect after a restart.");
+    label(pages[7], 0, row[7] * 62 + 6, f16, DIM, "The clock is kept through restarts. A GPS module (e.g. u-blox NEO-6M/M8N) with PPS sets it to\nwithin a few ms anywhere, no internet needed. GPS changes take effect after a restart.");
+    label(pages[4], 0, row[4] * 62 + 6, f16, DIM, "For APRS mode, and for APRS on the FTX-1's SUB while FT runs (APRS on 2nd receiver).\nBeacons need the call-SSID and a position: GPS, the fixed position, or else the grid square.");
     label(pages[3], 0, row[3] * 62 + 6, f16, DIM, "Label = button name. In the text: {CALL} callsign box, {RST} Sent box (599 is sent as 5NN),\n{MYCALL}, {GRID}, {REF}. The { } keys are on the 1# keyboard.");
-    sWifi = label(pages[5], 0, row[5] * 62 + 8, f20, TXT, "");
+    sWifi = label(pages[6], 0, row[6] * 62 + 8, f20, TXT, "");
     lv_obj_set_width(sWifi, 800);
     lv_label_set_long_mode(sWifi, LV_LABEL_LONG_MODE_WRAP);
-    button(pages[5], 0, row[5] * 62 + 64, 230, 52, LV_SYMBOL_WIFI " Save + connect", onWifiConnect, nullptr, 0x1f6b45);
-    button(pages[5], 244, row[5] * 62 + 64, 180, 52, "Disconnect", onWifiDisconnect);
-    label(pages[5], 0, row[5] * 62 + 130, f16, DIM, "Leave a password box empty to keep the current password. The home network must be 2.4 GHz.\nHotspot name/password changes take effect after a restart; the home network is joined right away.");
+    button(pages[6], 0, row[6] * 62 + 64, 230, 52, LV_SYMBOL_WIFI " Save + connect", onWifiConnect, nullptr, 0x1f6b45);
+    button(pages[6], 244, row[6] * 62 + 64, 180, 52, "Disconnect", onWifiDisconnect);
+    label(pages[6], 0, row[6] * 62 + 130, f16, DIM, "Leave a password box empty to keep the current password. The home network must be 2.4 GHz.\nHotspot name/password changes take effect after a restart; the home network is joined right away.");
 
     {   // Device
-        lv_obj_t* pg = pages[7];
+        lv_obj_t* pg = pages[8];
         auto slider = [&](int y, const char* name, int lo, int hi, lv_event_cb_t cb, lv_obj_t** val) {
             label(pg, 0, y + 10, f20, DIM, name);
             lv_obj_t* sl = lv_slider_create(pg);

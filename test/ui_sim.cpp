@@ -479,7 +479,8 @@ int main() {
     tap(70, 32);                                      // Back
     run(0.5);
 
-    // Settings screen
+    // Settings screen: tabs down the left, (600 - 64) / 9 px each
+#define STAB(n) (64 + 30 + (n) * 536 / 9)
     tap(871, 31);                                     // gear
     run(0.5);
     savePpm("test/out/ui/21_settings.ppm");
@@ -488,30 +489,38 @@ int main() {
     savePpm("test/out/ui/21b_settings_callkb.ppm");
     tap(70, 575);                                     // keyboard key: close it
     run(0.3);
-    tap(85, 64 + 33 + 2 * 67);                        // Radio tab
+    tap(85, STAB(2));                        // Radio tab
     run(0.5);
     savePpm("test/out/ui/22_settings_radio.ppm");
-    tap(85, 64 + 33 + 3 * 67);                        // CW tab
+    tap(85, STAB(3));                        // CW tab
     run(0.3);
-    tap(170 + 16 + 270 + 200, 64 + 16 + 62 + 26);     // macro 1 text box: keyboard comes up
+    tap(170 + 16 + 270 + 200, 64 + 16 + 4 * 62 + 26); // macro 1 text box (after speed, repeat x2, pitch): keyboard comes up
     run(0.5);
     savePpm("test/out/ui/23_settings_kb.ppm");
-    std::string cfgBefore = app.cfg.serialize(true);
-    tap(944, 32);                                     // Save, nothing changed
+    tap(70, 575);                                     // close the keyboard
+    run(0.3);
+    tap(85, STAB(4));                                 // APRS tab
     run(0.5);
+    savePpm("test/out/ui/24_settings_aprs.ppm");
+    std::string cfgBefore = app.cfg.serialize(true);
+    int mapNBefore = app.cfg.logMapN;
+    app.command("set", {{"logMapN", std::to_string(mapNBefore + 7)}});   // changed behind the screen's back:
+    tap(944, 32);                                     // Save writes the screen's values back (every box valid, MHz round trip)
+    run(0.5);
+    CHECK(app.cfg.logMapN == mapNBefore);
     CHECK(app.cfg.serialize(true) == cfgBefore);
     app.command("set", {{"mySigInfo", "K-1234"}});
     {
         App::StaStatus st; st.state = "retrying"; st.ssid = "HomeNet"; st.reason = "wrong password?";
         app.setStaStatus(st);
     }
-    tap(85, 64 + 33 + 5 * 67);                        // Wi-Fi tab
+    tap(85, STAB(6));                        // Wi-Fi tab
     run(0.5);
     savePpm("test/out/ui/26_settings_wifi.ppm");
-    tap(85, 64 + 33 + 6 * 67);                        // Clock tab
+    tap(85, STAB(7));                        // Clock tab
     run(0.3);
     savePpm("test/out/ui/25_settings_clock.ppm");
-    tap(85, 64 + 33 + 7 * 67);                        // Device tab
+    tap(85, STAB(8));                        // Device tab
     run(0.5);
     tap(170 + 16 + 200 + 240, 64 + 16 + 26);          // brightness slider, middle
     run(0.5);
@@ -527,7 +536,7 @@ int main() {
     tap(CONFIRM_X, CONFIRM_Y);
     run(0.5);
     CHECK(state().find("\"log\":{\"n\":0,\"all\":0,") != std::string::npos);
-    tap(85, 64 + 33);                                 // Station tab
+    tap(85, STAB(0));                                 // Station tab
     tap(60, 32);                                      // Back ...
     run(0.3);
     tap(871, 31);                                     // ... and in again: shows the new value
