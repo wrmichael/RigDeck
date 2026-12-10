@@ -711,6 +711,47 @@ int main() {
         CHECK(app.stateJson(0, 0, false, 0).find("\"rf\":false") != std::string::npos);
         printf("    USB drops while transmitting: TX off after 2 in a row\n");
     }
+    {   // ---------------- power-up questions: back from the park still CQ POTA + reference? contacts in the log?
+        const char* dir = "test/out/cat";
+        cleanDir(dir);
+        auto okr = [](const std::string& s) { return s.find("\"ok\":true") != std::string::npos; };
+        {
+            App app; app.begin(dir);
+            CHECK(app.stateJson(0, 0, false, 0).find("\"ask\"") == std::string::npos);   // fresh: nothing to ask
+            CHECK(okr(app.command("set", {{"call", "AC9HP"}, {"grid", "EM69ow"}, {"cqTag", "POTA"}, {"mySig", "POTA"}, {"mySigInfo", "US-1234"}})));
+            std::string r = app.command("logqso", {{"call", "K1ABC"}, {"mode", "CW"}, {"rs", "579"}, {"freq", "7.030"}});
+            if (!okr(r)) printf("    logqso: %s\n", r.c_str());
+            CHECK(okr(r));
+        }
+        {
+            App app; app.begin(dir);                                // power-up at home
+            std::string st = app.stateJson(0, 0, false, 0);
+            CHECK(st.find("\"ask\":{\"cq\":true,\"tag\":\"POTA\",\"ref\":\"US-1234\",\"log\":1}") != std::string::npos);
+            App::UiState u; app.uiState(u);
+            CHECK(u.askCq && u.askLog && u.askTag == "POTA" && u.askRef == "US-1234");
+            CHECK(okr(app.command("bootask", {{"item", "cq"}, {"v", "yes"}})));
+            CHECK(app.cfg.cqTag.empty() && app.cfg.mySigInfo.empty() && app.cfg.mySig.empty());
+            CHECK(app.stateJson(0, 0, false, 0).find("\"ask\":{\"cq\":false,\"tag\":\"\",\"ref\":\"\",\"log\":1}") != std::string::npos);
+            CHECK(okr(app.command("bootask", {{"item", "log"}, {"v", "no"}})));       // keep the log
+            CHECK(app.stateJson(0, 0, false, 0).find("\"ask\"") == std::string::npos);
+        }
+        {
+            App app; app.begin(dir);                                // next power-up: plain CQ saved; the log asked again
+            CHECK(app.cfg.cqTag.empty() && app.cfg.mySigInfo.empty());
+            App::UiState u; app.uiState(u);
+            CHECK(!u.askCq && u.askLog);
+            CHECK(okr(app.command("bootask", {{"item", "log"}, {"v", "yes"}})));      // new log
+            app.uiState(u);
+            CHECK(!u.askLog && u.logN == 0 && u.logAll == 1);       // the archive kept it
+            CHECK(okr(app.command("set", {{"cqTag", "POTA"}, {"bootAskCq", "0"}})));
+        }
+        {
+            App app; app.begin(dir);                                // "do not ask"
+            App::UiState u; app.uiState(u);
+            CHECK(!u.askCq && !u.askLog && app.cfg.cqTag == "POTA");
+        }
+        printf("    power-up questions: plain CQ again, new log\n");
+    }
     {   // ---------------- logger: macros and manual entries through the app
         const char* dir = "test/out/cat";
         mkdir(dir, 0755);

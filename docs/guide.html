@@ -272,6 +272,13 @@ footer{margin-top:56px;color:var(--dim);font-size:14px}
   <div><i style="background:var(--bad)"></i><span><b>Red:</b> TX off: never enabled, halted, timed out, or stopped by the dead man's switch.</span></div>
 </div>
 <p>The light floats at the bottom right of the web page. All three lamps flash when the page loses its connection to the board.</p>
+<h3>Questions at power-up</h3>
+<p>Back home after a park? At power-up RigDeck asks, on the touch screen and the web page:</p>
+<ul>
+  <li>when it still calls <b>CQ POTA</b> (or any CQ but plain) or logs a park reference: <b>Plain CQ</b> clears the CQ tag and the reference; <b>Keep</b> leaves them.</li>
+  <li>when the current log has contacts: <b>New log</b> starts a new current log (the archive keeps every contact); <b>Keep</b> leaves it.</li>
+</ul>
+<p>Either question can be switched off: Settings, Station, "At power-up, not plain CQ", and Settings, Logging, "At power-up, contacts in log".</p>
 <h3>USB drops while transmitting</h3>
 <p>If the USB link to the radio is lost during two transmissions in a row, RigDeck turns transmit off (Auto CQ, Auto hunt, APRS beacons on SUB, a repeating CW macro) and says so on the screen and the web page. That pattern usually means RF getting into the USB cable: try ferrites at both ends of the USB cable, a shorter cable or less power. A transmission that ends normally starts the count again. Press Enable TX to go on.</p>
 <h3>Dead man's switch</h3>

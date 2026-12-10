@@ -125,6 +125,9 @@ void App::begin(const std::string& dataDir, const std::string& logDir) {
     syncSeq();
     logOpen();
     storRefresh();
+    // Back home after a POTA outing: still "CQ POTA" with the park logged? Contacts still in the current log?
+    askCq_ = cfg.bootAskCq && (!cfg.cqTag.empty() || !cfg.mySigInfo.empty());
+    askLog_ = cfg.bootAskLog && logCount_ > 0;
 }
 
 // ---- log files ----------------------------------------------------------------------------------
@@ -2194,6 +2197,11 @@ void App::setMode(int m) {
 }
 
 std::string App::command(const std::string& c, const std::map<std::string, std::string>& a) {
+    if (c == "bootask" && arg(a, "item") == "log") {                   // power-up question: start a new log?
+        { std::lock_guard<std::mutex> lk(mtx_); askLog_ = false; }
+        if (arg(a, "v") == "yes") return command("clearlog", {{"confirm", "yes"}});
+        return "{\"ok\":true}";
+    }
     std::lock_guard<std::mutex> lk(mtx_);
     if (c != "time" && c != "gpsinfo") lastUiMono_ = clk::monoMs();                   // the page's background clock sync is not operator activity
     auto ok = [] { return std::string("{\"ok\":true}"); };
@@ -2661,6 +2669,19 @@ std::string App::command(const std::string& c, const std::map<std::string, std::
         radio.setKeySpeed(w);
         return ok();
     }
+    if (c == "bootask") {                                            // power-up question: back to plain CQ?
+        if (arg(a, "item") != "cq") return err("bad item");
+        askCq_ = false;
+        if (arg(a, "v") != "yes") return ok();
+        std::string was = cfg.cqTag.empty() ? std::string("CQ") : "CQ " + cfg.cqTag;
+        if (!cfg.mySigInfo.empty()) was += ", " + cfg.mySigInfo;
+        cfg.cqTag.clear(); cfg.mySig.clear(); cfg.mySigInfo.clear();
+        syncSeq();
+        if (!cfg.save(dir_ + "/settings.txt")) return err("Could not save the settings");
+        logLine("power-up: back to plain CQ, no reference (was " + was + ")");
+        status("Plain CQ, no park reference");
+        return ok();
+    }
     if (c == "clearlog") {                                           // start a new current log; the archive keeps everything
         if (arg(a, "confirm") != "yes") return err("confirm=yes required");
         // Contacts the archive lacks (a failed write, an archive-only delete) are copied into it first,
@@ -2879,6 +2900,7 @@ void App::uiState(UiState& u) {
     u.smeter = radio.smeter; u.po = radio.po; u.swr = radio.swr; u.alc = radio.alc;
     u.slotLen = (int)L; u.slotT = (int)(u.utc % L);
     u.txEn = seq.txEnabled; u.txOn = txState_ == ST_TX; u.tune = tuneReq_; u.wd = watchdogTripped_; u.rf = rfTripped_;
+    u.askCq = askCq_; u.askLog = askLog_ && logCount_ > 0; u.askTag = cfg.cqTag; u.askRef = cfg.mySigInfo;
     u.waitNext = seq.waitNext;
     u.txMsg = seq.txMsg; u.txPar = seq.txParity; u.txFreq = cfg.txFreq; u.tries = seq.retries;
     u.txText = u.txOn ? (gen_ == GEN_TUNE ? "TUNE" : (gen_ == GEN_PSK ? "PSK31" : (gen_ == GEN_APRS ? (subTxNow_ ? "APRS on SUB" : "APRS") : txText_))) : "";
@@ -3157,6 +3179,8 @@ std::string App::stateJson(uint32_t sinceDecode, uint32_t sincePsk, bool withCfg
     uint32_t cfresh = cwDecSeq_ - sinceCwDec;
     if (sinceCwDec > cwDecSeq_ || cfresh > cwDecText_.size()) cfresh = (uint32_t)cwDecText_.size();
     o += jstr(cwDecText_.substr(cwDecText_.size() - cfresh)) + "}";
+    if (askCq_ || (askLog_ && logCount_ > 0))                           // power-up questions still open
+        o += std::string(",\"ask\":{\"cq\":") + jbool(askCq_) + ",\"tag\":" + jstr(cfg.cqTag) + ",\"ref\":" + jstr(cfg.mySigInfo) + ",\"log\":" + jnum(askLog_ ? logCount_ : 0) + "}";
     o += ",\"log\":{\"n\":" + jnum(logCount_) + ",\"all\":" + jnum(archiveCount_) + std::string(",\"behind\":") + jbool(archiveBehind_) + ",\"ok\":" + jnum(netOk_.load()) + ",\"fail\":" + jnum(netFail_.load()) + ",\"unsent\":" + jnum(unsent_.load()) + ",\"fwd\":" + [this] { std::lock_guard<std::mutex> nl(netMtx_); return jstr(netLast_) + ",\"fwdT\":" + jnum((long long)netLastMs_); }() + ",\"last\":[";
     first = true;
     for (auto& q : recent_) {

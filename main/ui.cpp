@@ -1185,6 +1185,7 @@ const SField kSet[] = {
     {"mySigInfo", "Reference (MY_SIG_INFO)", 0, SK_UPPER, 40, nullptr, nullptr, "e.g. US-1234, empty = none"},
     {"mySig", "Programme (MY_SIG)", 0, SK_UPPER, 12, nullptr, nullptr, "optional, e.g. WWFF"},
     {"cqTag", "Call CQ as", 0, SK_DROP, 0, "CQ\nCQ DX\nCQ POTA\nCQ SOTA\nCQ WWFF\nCQ NA\nCQ EU\nCQ TEST", "|DX|POTA|SOTA|WWFF|NA|EU|TEST", nullptr},
+    {"bootAskCq", "At power-up, not plain CQ", 0, SK_DROP, 0, "Ask: back to plain CQ?\nDo not ask", "1|0", nullptr},
     {"txLevel", "TX audio level % (maximum)", 1, SK_NUM, 3, nullptr, nullptr, "1 - 100"},
     {"autoAlc", "Lower audio when ALC shows", 1, SK_DROP, 0, "On (recommended)\nOff", "1|0", nullptr},
     {"rfPower", "RF power %", 1, SK_NUM, 3, nullptr, nullptr, "-1 = leave the radio's"},
@@ -1223,6 +1224,7 @@ const SField kSet[] = {
     {"aprsLevel", "APRS audio level %", 4, SK_NUM, 3, nullptr, nullptr, "1 - 100 (FM deviation)"},
     {"aprsLat", "Fixed position: latitude", 4, SK_TEXT, 12, nullptr, nullptr, "empty = GPS, else grid"},
     {"aprsLon", "Fixed position: longitude", 4, SK_TEXT, 12, nullptr, nullptr, "e.g. -86.15"},
+    {"bootAskLog", "At power-up, contacts in log", 5, SK_DROP, 0, "Ask: start a new log?\nDo not ask", "1|0", nullptr},
     {"logProto", "Send log to", 5, SK_DROP, 0, "Nowhere (file only)\nTCP, ADIF text\nUDP, ADIF text\nUDP, WSJT-X format", "0|1|2|3", nullptr},
     {"logHost", "Logger address", 5, SK_TEXT, 40, nullptr, nullptr, "192.168.4.2"},
     {"logPort", "Logger port", 5, SK_NUM, 5, nullptr, nullptr, "2237"},
@@ -2116,6 +2118,55 @@ void updNotice(const App::UiState& s) {
     lv_obj_remove_flag(updBox, LV_OBJ_FLAG_HIDDEN);
 }
 
+// Power-up questions (Settings: "At power-up ..."): back from a POTA outing still CQ POTA with the park logged?
+// Contacts still in the current log? One box at a time; the web page can answer them too.
+lv_obj_t* gAskBox = nullptr;
+std::string gAskItem;
+void onAsk(lv_event_t* e) {
+    bool yes = lv_event_get_user_data(e) != nullptr;
+    std::string item = gAskItem;
+    if (gAskBox) lv_msgbox_close(gAskBox);
+    gAskBox = nullptr;
+    gAskItem.clear();
+    cmd("bootask", {{"item", item}, {"v", yes ? "yes" : "no"}});
+}
+void askBox(const char* item, const char* title, const std::string& text, const char* noLbl, const char* yesLbl) {
+    lv_obj_t* m = lv_msgbox_create(nullptr);
+    gAskBox = m;
+    gAskItem = item;
+    lv_obj_set_width(m, 620);
+    lv_obj_set_style_text_font(m, &lv_font_montserrat_20, 0);
+    lv_msgbox_add_title(m, title);
+    lv_msgbox_add_text(m, text.c_str());
+    lv_obj_t* no = lv_msgbox_add_footer_button(m, noLbl);
+    lv_obj_t* yes = lv_msgbox_add_footer_button(m, yesLbl);
+    lv_obj_set_style_bg_color(yes, C(0x1f6b45), 0);
+    lv_obj_set_style_bg_color(no, C(0x34414c), 0);
+    lv_obj_set_style_min_height(lv_msgbox_get_footer(m), 84, 0);
+    lv_obj_set_size(no, 220, 56);
+    lv_obj_set_size(yes, 220, 56);
+    lv_obj_add_event_cb(no, onAsk, LV_EVENT_CLICKED, nullptr);
+    lv_obj_add_event_cb(yes, onAsk, LV_EVENT_CLICKED, (void*)1);
+}
+void askRefresh(const App::UiState& s) {
+    if (gAskBox) {                                      // answered on the web page: close it here
+        if ((gAskItem == "cq" && !s.askCq) || (gAskItem == "log" && !s.askLog)) {
+            lv_msgbox_close(gAskBox); gAskBox = nullptr; gAskItem.clear();
+        }
+        return;
+    }
+    if (g_confirm.box || lv_tick_get() < 6000 || lv_screen_active() != scrMain) return;   // after the start screen
+    if (s.askCq) {
+        std::string what = s.askTag.empty() ? std::string("plain CQ") : "CQ " + s.askTag;
+        std::string t = "RigDeck calls " + what;
+        if (!s.askRef.empty()) t += ", and logs every contact with the reference " + s.askRef;
+        t += ".\nBack to plain CQ, without a reference?";
+        askBox("cq", "Still set up for the park?", t, "Keep", "Plain CQ");
+    } else if (s.askLog) {
+        askBox("log", "Start a new log?", "The current log has " + num(s.logN) + " contact(s) from before.\nStart a new log? They stay in the archive.", "Keep", "New log");
+    }
+}
+
 void refresh(lv_timer_t*) {
     if (g_app->cfg.bright != shownBright) {             // also when changed from the web page
         shownBright = g_app->cfg.bright;
@@ -2132,6 +2183,7 @@ void refresh(lv_timer_t*) {
     App::UiState s;
     g_app->uiState(s);
     char b[96];
+    askRefresh(s);
 
     if (s.waitNext != gWaitNext) {                       // POTA mode: CQ button <-> Next QSO
         gWaitNext = s.waitNext;

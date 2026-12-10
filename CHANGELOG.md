@@ -1,6 +1,12 @@
 # Changes
 
 ## 1.1.43-beta
+- **Questions at power-up** (touch screen and web page), each on by default and switched off in Settings:
+  - still calling CQ POTA (or any CQ other than plain) or logging a park reference: "Back to plain CQ, without
+    a reference?" (Settings, Station: "At power-up, not plain CQ"). Plain CQ clears the CQ tag, MY_SIG and
+    MY_SIG_INFO.
+  - contacts in the current log: "Start a new log? They stay in the archive." (Settings, Logging: "At power-up,
+    contacts in log").
 - Touch screen Settings: new **APRS** tab (call-SSID, APRS on 2nd receiver, beacon interval, frequency, comment,
   symbol, path, audio level, fixed position). Before, the APRS settings were only on the web page, and "APRS on
   2nd receiver" sat in the Radio tab.

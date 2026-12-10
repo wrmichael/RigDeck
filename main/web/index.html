@@ -152,6 +152,7 @@ table.imp th{color:var(--dim);font-weight:500}
 </header>
 <div id="slot"><i></i></div>
 <div id="banner"></div>
+<div id="askBar" class="hide" style="padding:9px 14px;background:#1d3a2a;color:#d8f5e2;border-bottom:1px solid #2e6b48"></div>
 <button id="tl" type="button" title="Transmit status. While this page is open and in view you count as present; tap to restart the watchdog after it was hidden."><i></i><i></i><i></i><span>TX off</span></button>
 <div id="txline"></div>
 <nav>
@@ -441,6 +442,7 @@ table.imp th{color:var(--dim);font-weight:500}
       <label for="s_mySigInfo">Park / reference (ADIF MY_SIG_INFO)</label><input id="s_mySigInfo" maxlength="40" placeholder="e.g. US-1234, empty = none">
       <label for="s_mySig">Programme (ADIF MY_SIG)</label><input id="s_mySig" maxlength="12" placeholder="optional, e.g. WWFF">
       <label for="s_cqTag">Call CQ as</label><input id="s_cqTag" maxlength="4" size="6" list="cqTags" placeholder="plain CQ"><datalist id="cqTags"><option value="DX"><option value="POTA"><option value="SOTA"><option value="WWFF"><option value="NA"><option value="EU"><option value="TEST"></datalist>
+      <label for="s_bootAskCq">At power-up, when not plain CQ</label><select id="s_bootAskCq"><option value="1">Ask: back to plain CQ without the park reference?</option><option value="0">Do not ask</option></select>
     </div>
     <p class="hint">The callsign and grid go into every message and log entry. Operator, park reference and programme go into the ADIF log; "Call CQ as" adds a tag to your CQ (CQ POTA, CQ DX).</p>
   </div>
@@ -529,6 +531,7 @@ table.imp th{color:var(--dim);font-weight:500}
   <div class="setsub hide" data-st="log">
     <h3>Sending the log</h3>
     <div class="form">
+      <label for="s_bootAskLog">At power-up, when the current log has contacts</label><select id="s_bootAskLog"><option value="1">Ask: start a new log? (the archive keeps them)</option><option value="0">Do not ask</option></select>
       <label for="s_logProto">Send log to</label><select id="s_logProto"><option value="0">Nowhere (file only)</option><option value="1">TCP, ADIF text</option><option value="2">UDP, ADIF text</option><option value="3">UDP, WSJT-X format</option></select>
       <label for="s_logHost">Logger address</label><input id="s_logHost" placeholder="192.168.4.2">
       <label for="s_logPort">Logger port</label><input id="s_logPort" inputmode="numeric">
@@ -664,6 +667,12 @@ function addRow(cls,t,snr,dt,f,msg,id,sep){
 
 function render(){
   const r=S.radio, tx=S.tx, q=S.qso, psk=S.mode==="PSK31";
+  {const a=S.ask, el=$("askBar");                     // power-up questions (also on the touch screen)
+   let h="";
+   if(a&&a.cq)h=`Still set up for the park: ${a.tag?"CQ "+esc(a.tag):"plain CQ"}${a.ref?", reference "+esc(a.ref)+" logged with every contact":""}. Back to plain CQ, without a reference? <button data-ask="cq" data-v="yes">Plain CQ</button> <button data-ask="cq" data-v="no">Keep</button>`;
+   else if(a&&a.log)h=`The current log has ${a.log} contact(s) from before. Start a new log? They stay in the archive. <button data-ask="log" data-v="yes">New log</button> <button data-ask="log" data-v="no">Keep</button>`;
+   if(el.dataset.h!==h){el.dataset.h=h;el.innerHTML=h;}
+   el.classList.toggle("hide",!h);}
   if(S.cfg) render.call=S.cfg.call;
   S.cfg_call=render.call||"";
   const mhz=r.freq?(r.freq/1e6).toFixed(6):"--.------";
@@ -1612,6 +1621,7 @@ $("msetRen").onclick=async()=>{const n=$("msetName").value.trim(),k="mset"+S.cfg
 $("msetDel").onclick=async()=>{const cur=+S.cfg.msetOn,other=msets().map(x=>x[0]).find(i=>i!==cur);if(!other)return banner("The last set cannot be deleted");
   if(!confirm("Delete the macro set \""+(S.cfg["mset"+cur]||"").split("~")[0]+"\"?"))return;
   let j=await cmd("set",{msetOn:other});if(!j||j.ok===false)return;msetPick(other);j=await cmd("set",{["mset"+cur]:""});if(j&&j.ok){S.cfg["mset"+cur]="";render.mset="";}};
+$("askBar").onclick=e=>{const b=e.target.closest("[data-ask]");if(b){b.disabled=true;cmd("bootask",{item:b.dataset.ask,v:b.dataset.v});}};
 {let lpT=0,lpDone=false;const mac=(n,rep)=>{const a={n,call:$("qlCall").value,rs:$("qlRs").value||"599"};if(rep)a.repeat="1";cmd("macro",a);};
  const lpEnd=()=>{clearTimeout(lpT);lpT=0;};
  $("qlMacros").addEventListener("pointerdown",e=>{const b=e.target.closest("[data-macro]");lpDone=false;lpEnd();if(b)lpT=setTimeout(()=>{lpT=0;lpDone=true;mac(b.dataset.macro,true);},600);});

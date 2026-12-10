@@ -163,6 +163,8 @@ static void tap(int x, int y) {
 }
 static std::string state() { return app.stateJson(0, 0, false); }
 
+#define ASK_YES_X 700
+#define ASK_YES_Y 380
 int main() {
     clk::init(mono);
     mkdir("test/out", 0755);
@@ -172,6 +174,10 @@ int main() {
         while (struct dirent* e = readdir(dp)) if (strstr(e->d_name, ".adi") || strstr(e->d_name, ".txt")) names.push_back(e->d_name);
         closedir(dp);
         for (auto& n : names) remove(("test/out/ui/" + n).c_str());
+    }
+    if (FILE* sf = fopen("test/out/ui/settings.txt", "w")) {   // back from a POTA outing: the power-up question
+        fputs("cqTag=POTA\nmySigInfo=US-1234\n", sf);
+        fclose(sf);
     }
     radio.app = &app;
     app.radio.write = [](const uint8_t* d, size_t n) { radio.rx(d, n); return true; };
@@ -201,8 +207,13 @@ int main() {
     ui_create();
     run(1);
     savePpm("test/out/ui/1_start.ppm");
+    run(6);                                           // after the start screen: still CQ POTA with a park?
+    savePpm("test/out/ui/1b_ask_cq.ppm");
+    tap(ASK_YES_X, ASK_YES_Y);                        // "Plain CQ"
+    run(1);
+    CHECK(app.cfg.cqTag.empty() && app.cfg.mySigInfo.empty());
 
-    run(46);                                          // three slots of band activity
+    run(39);                                          // three slots of band activity
     savePpm("test/out/ui/2_receiving.ppm");
     CHECK(state().find("\"decId\":0,") == std::string::npos);       // something was decoded
 

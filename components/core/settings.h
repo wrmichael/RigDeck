@@ -13,6 +13,8 @@ struct Settings {
     int gridGps = 0;                     // 1 = set the grid from a GPS position (6 characters; FT8 sends the first 4)
     std::string op;                      // ADIF OPERATOR: who is at the key, if different from the station callsign
     std::string mySig;                   // ADIF MY_SIG: the programme the reference below belongs to (optional, e.g. WWFF)
+    int bootAskCq = 1;                   // at power-up, still CQ POTA (or a park in MY_SIG_INFO)? ask: back to plain CQ
+    int bootAskLog = 1;                  // at power-up, contacts in the current log? ask: start a new log (archive keeps them)
     std::string cqTag;                   // directed CQ: "" plain, or DX / POTA / SOTA / NA ... (1-4 letters) or 3 digits
     std::string mySigInfo;               // ADIF MY_SIG_INFO: e.g. a park reference such as US-1234 (empty = not logged)
     std::string apSsid = "RigDeck";

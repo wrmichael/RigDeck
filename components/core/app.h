@@ -90,6 +90,8 @@ public:
         int64_t utc = 0;
         bool clkOk = false, ser = false, aud = false, civ = false, ptt = false;
         bool txEn = false, txOn = false, tune = false, wd = false, rf = false;   // rf: TX off after USB drops while transmitting
+        bool askCq = false, askLog = false;                    // power-up questions: plain CQ again? new log?
+        std::string askTag, askRef;
         int rptN = 0, rptOf = 0;                                 // a CW macro repeating: sent so far / in all
         int mode = 0, op = 0, rmode = -1, data = -1, wpm = -1, smeter = 0, po = 0, swr = 0, alc = 0;
         int slotLen = 15000, slotT = 0, txMsg = 0, txPar = 0, txFreq = 1500, tries = 0;
@@ -443,6 +445,7 @@ private:
     StaStatus sta_;
     int64_t lastUiMono_ = 0, bandReqHz_ = 0;
     bool watchdogTripped_ = false, wasConn_ = false;
+    bool askCq_ = false, askLog_ = false;            // power-up questions still open (touch screen and web page)
     int usbTxDrops_ = 0;                            // transmissions in a row that lost the USB link (RF in the cable?)
     bool rfTripped_ = false;                        // two of them: Enable TX switched off
     std::string levelModel_, levelCand_;               // radio whose manual TX level is in use / being detected
