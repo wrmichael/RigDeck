@@ -65,7 +65,7 @@ const char* kOpMap[] = {"Manual", "Auto CQ", "Auto hunt", ""};   // hunt = answe
 // widgets
 lv_obj_t *bCq, *lCq;
 lv_obj_t *lRig, *lFreq, *lSub, *barS, *lS, *barLvl, *lLvl, *lDot[4], *lClock, *lCall, *barSlot, *canvas, *marker, *lTx, *lStatus;
-lv_obj_t *table, *bTxEn, *lTxEn, *bTune, *lTune, *mxOp, *mxMode, *mxBand, *lQso, *lMeters, *bPar, *lPar, *lLogBtn, *lPsk;
+lv_obj_t *lAprsGo, *table, *bTxEn, *lTxEn, *bTune, *lTune, *mxOp, *mxMode, *mxBand, *lQso, *lMeters, *bPar, *lPar, *lLogBtn, *lPsk;
 lv_obj_t *cwStrip, *lCwDec, *lCwDecInfo;              // CW decoder strip under the band activity (FT-CW mode)
 bool shownCwStrip = false;
 std::string shownCwDec;
@@ -1839,8 +1839,13 @@ void aRefresh() {
     }
     App::AprsView st = g_app->aprsView(false);
     char b[200];
+    bool onSub = g_app->mode() != DM_APRS;                             // APRS on the second receiver, FT on MAIN
     snprintf(b, sizeof b, "APRS  %s  %u.%03u MHz%s%s", st.me.empty() ? "(set your callsign)" : st.me.c_str(), (unsigned)(st.freq / 1000000),
-             (unsigned)(st.freq / 1000 % 1000), g_app->cfg.rigName.empty() ? "" : "   ", g_app->cfg.rigName.c_str());
+             (unsigned)(st.freq / 1000 % 1000), onSub ? (g_app->cfg.aprsSub == 2 ? " on SUB" : " on SUB, receive") : "",
+             g_app->cfg.rigName.empty() || onSub ? "" : ("   " + g_app->cfg.rigName).c_str());
+    if (onSub != lv_obj_has_flag(aTxBtn, LV_OBJ_FLAG_HIDDEN)) {      // Enable TX there is FT's: not on this screen
+        if (onSub) lv_obj_add_flag(aTxBtn, LV_OBJ_FLAG_HIDDEN); else lv_obj_remove_flag(aTxBtn, LV_OBJ_FLAG_HIDDEN);
+    }
     setText(aTitle, b);
     std::string t = st.dcd ? "Channel busy" : "Channel clear";
     if (st.queued) t += ", " + std::to_string(st.queued) + " to send";
@@ -2206,6 +2211,12 @@ void refresh(lv_timer_t*) {
         snprintf(b, sizeof b, "ALC %d%%   SWR %.1f   TX %d Hz", std::min(100, s.alc * 100 / 120), swr, s.txFreq);
     } else snprintf(b, sizeof b, "TX audio %d Hz   decode %d ms", s.txFreq, s.decodeMs);
     setText(lMeters, b);
+    {   // APRS on the second receiver: the APRS screen while FT runs
+        bool show = g_app->cfg.aprsSub > 0 && s.mode != DM_APRS;
+        if (show == lv_obj_has_flag(lAprsGo, LV_OBJ_FLAG_HIDDEN)) {
+            if (show) lv_obj_remove_flag(lAprsGo, LV_OBJ_FLAG_HIDDEN); else lv_obj_add_flag(lAprsGo, LV_OBJ_FLAG_HIDDEN);
+        }
+    }
     snprintf(b, sizeof b, "Log: %d " LV_SYMBOL_RIGHT, s.logN);
     setText(lLogBtn, b);
     refreshRadioScreen(s);
@@ -2654,6 +2665,12 @@ extern "C" void ui_create(void) {
     lv_label_set_long_mode(lQso, LV_LABEL_LONG_MODE_WRAP);
     spkButton(pan, PW - 128, 200, 128, 44);
     lMeters = label(pan, 4, 258, f16, DIM);
+    lAprsGo = label(pan, 0, 0, f16, AMB, "APRS " LV_SYMBOL_RIGHT);   // APRS on the second receiver: its screen
+    lv_obj_align(lAprsGo, LV_ALIGN_TOP_RIGHT, -6, 258);
+    lv_obj_add_flag(lAprsGo, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_ext_click_area(lAprsGo, 14);
+    lv_obj_add_event_cb(lAprsGo, onOpenAprs, LV_EVENT_CLICKED, nullptr);
+    lv_obj_add_flag(lAprsGo, LV_OBJ_FLAG_HIDDEN);
     const int qw = (PW - 24) / 5;
     bPar = button(pan, 0, 288, qw, 44, "Even", onParity, &lPar);
     lv_obj_set_style_text_font(lPar, f16, 0);

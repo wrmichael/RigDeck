@@ -8,6 +8,9 @@
   the TX1 and FT0 after it. SUB's frequency and mode are read (FB, MD1): nothing is sent unless SUB is on the
   APRS frequency in FM, and the log says why. Messages can be sent from the APRS page without switching to APRS.
   Not yet tried on the air.
+- With APRS on the second receiver, the APRS map, stations and messages are there while FT keeps running: touch
+  screen **APRS ›** on the main screen (the APRS screen's Enable TX is hidden then: it is FT's), web page APRS
+  section below the FT8 list.
 - Logger, CW macros: **long press** a macro to repeat it (touch screen and web page). It is sent again
   "Macro repeat: seconds between" (default 3) after it ends, "times in all" (default 99) times; Settings, CW. The
   Stop CW button shows how far (Stop 5/99) and ends it; so do another macro or text, a mode change, the radio

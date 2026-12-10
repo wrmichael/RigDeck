@@ -195,7 +195,7 @@ table.imp th{color:var(--dim);font-weight:500}
         <div id="aprsMsgs" class="aprsmsgs"></div>
         <div class="row" style="margin-top:6px"><input id="aprsTo" size="10" placeholder="To (W9ABC-7)" style="text-transform:uppercase" autocomplete="off"><input id="aprsTxt" style="flex:1;min-width:160px" maxlength="67" placeholder="Message (67 characters)" autocomplete="off"><button id="aprsSend">Send</button></div>
         <details style="margin-top:8px"><summary class="hint">Packets heard and sent</summary><pre id="aprsRaw" class="aprsraw"></pre></details>
-        <div class="hint" style="margin-top:6px">Beacons go out while TX is enabled, every "Beacon interval" minutes (Settings, APRS); messages are sent up to 3 times until acknowledged. Tap a station to address a message to it. The radio is set to FM with DATA on the APRS frequency.</div>
+        <div class="hint" style="margin-top:6px" id="aprsHint">Beacons go out while TX is enabled, every "Beacon interval" minutes (Settings, APRS); messages are sent up to 3 times until acknowledged. Tap a station to address a message to it. The radio is set to FM with DATA on the APRS frequency.</div>
       </div>
       <div class="pan hide" id="pskPane">
         <h3>PSK31 receive <span id="pskinfo" style="text-transform:none;letter-spacing:0"></span></h3>
@@ -707,10 +707,16 @@ function render(){
   document.querySelectorAll("[data-mode]").forEach(b=>b.className=b.dataset.mode===S.mode?"on":"");
   document.querySelectorAll("[data-op]").forEach(b=>b.className=+b.dataset.op===S.op?"on":"");
   document.querySelectorAll("[data-par]").forEach(b=>b.className=+b.dataset.par===tx.par?"on":"");
-  const ap=S.mode==="APRS";
-  $("ftPane").classList.toggle("hide",psk||ap);$("qsoPane").classList.toggle("hide",psk||ap);$("aprsPane").classList.toggle("hide",!ap);
+  const ap=S.mode==="APRS", apSub=!ap&&!!(S.aprs&&S.aprs.sub);       // APRS on the second receiver: below FT
+  $("ftPane").classList.toggle("hide",psk||ap);$("qsoPane").classList.toggle("hide",psk||ap);$("aprsPane").classList.toggle("hide",!ap&&!apSub);
+  $("aprsPane").style.marginTop=apSub?"12px":"";
   $("pskPane").classList.toggle("hide",!psk);$("opRow").classList.toggle("hide",psk||ap);$("parRow").classList.toggle("hide",psk||ap);$("txen").classList.toggle("hide",psk);
   if(ap&&S.aprs){BANDS.APRS={"2":S.aprs.freq/1e6};aprsRender(S.aprs);}
+  else if(apSub)aprsRender(S.aprs);
+  if(ap||apSub){const t=apSub&&S.aprs.sub.tx;$("aprsBeacon").classList.toggle("hide",apSub&&!t);
+   $("aprsHint").textContent=!apSub?'Beacons go out while TX is enabled, every "Beacon interval" minutes (Settings, APRS); messages are sent up to 3 times until acknowledged. Tap a station to address a message to it. The radio is set to FM with DATA on the APRS frequency.'
+    :t?'APRS on the radio\'s SUB, '+S.mode+' on MAIN: beacons every "Beacon interval" minutes, messages and acks go out in the quiet end of the FT slots, never while RigDeck transmits. SUB must be on the APRS frequency in FM. Tap a station to address a message to it.'
+    :'APRS heard on the radio\'s SUB while '+S.mode+' runs on MAIN (receive only: Settings, APRS, second receiver).';}
   if(document.activeElement!==$("txf")) $("txf").value=psk?S.psk.f:tx.freq;
   const bb=$("bands");
   if(bb.dataset.mode!==S.mode){bb.dataset.mode=S.mode;bb.innerHTML=Object.keys(BANDS[S.mode]).map(b=>`<button data-band="${b}">${b}m</button>`).join("");}
