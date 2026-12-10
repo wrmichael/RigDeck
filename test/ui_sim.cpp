@@ -604,6 +604,18 @@ int main() {
     }
     tap(60, 32);                                      // Back
     run(0.5);
+    // APRS on the second receiver: FT8 stays, "APRS >" on the main screen opens the APRS screen
+    app.command("mode", {{"m", "FT8"}});
+    app.command("set", {{"aprsSub", "2"}});
+    run(1);
+    savePpm("test/out/ui/36a_aprs_sub_main.ppm");
+    tap(985, 458);
+    run(1);
+    CHECK(state().find("\"mode\":\"FT8\"") != std::string::npos);
+    savePpm("test/out/ui/36b_aprs_sub.ppm");
+    tap(60, 32);                                      // Back
+    run(0.5);
+    app.command("set", {{"aprsSub", "0"}});
 
     // Contacts map: logbook, Map. Dots from the log's grid squares on the map file, coloured by band.
     if (FILE* mf = fopen("docs/map/rigdeck-map.rdm", "rb")) {
