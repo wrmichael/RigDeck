@@ -1,5 +1,13 @@
 # Changes
 
+## 1.1.45-beta
+- **FT8 decoding slowed by APRS on the second receiver:** with it on (FTX-1, 2026-12-11) FT8 decodes took
+  2.5-3 s and sometimes ran into the next slot, so a reply went out before the newest decodes were seen and the
+  transmission started late; with it off, under 2.5 s and transmissions on time. The APRS receiver computed four
+  sines/cosines per sample in double precision, which the ESP32-P4 does in software: now a 60-sample table (the
+  same values). The left/right audio comparison (stereo radios, every block) and the APRS transmitter's tone also
+  use single precision now. Also faster in APRS mode.
+
 ## 1.1.44-beta
 - Crash report: besides the reason, the task, the program counter, the return address and the words on the
   task's stack that look like code addresses, so a crash without a caller (2026-12-11 on the mobile unit: a heap

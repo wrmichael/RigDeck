@@ -1233,12 +1233,15 @@ static void audioTask(void*) {
             static double sL = 0, sR = 0, sLR = 0, nS = 0, rBlkMax = 0, rBlkMin = 1e30;
             static int64_t lrFrom = 0, lrStart = 0;
             if (mch >= 2 && !s_app->txActive()) {
-                double rb = 0;
+                // Sums per block in single precision (the P4 has no double-precision FPU), added up in double.
+                float bL = 0, bR = 0, bLR = 0;
                 for (int i = 0; i < frames; i++) {
                     const uint8_t* in = raw + (size_t)i * mch * mbps + (mbps - 2);
-                    double l = mono[i], r = (int16_t)(in[mbps] | (in[mbps + 1] << 8));
-                    sL += l * l; sR += r * r; sLR += l * r; nS++; rb += r * r;
+                    float l = mono[i], r = (int16_t)(in[mbps] | (in[mbps + 1] << 8));
+                    bL += l * l; bR += r * r; bLR += l * r;
                 }
+                sL += bL; sR += bR; sLR += bLR; nS += frames;
+                double rb = bR;
                 if (frames > 0) { rb /= frames; if (rb > rBlkMax) rBlkMax = rb; if (rb < rBlkMin) rBlkMin = rb; }   // 10 ms blocks
                 if (!lrFrom) { lrFrom = nowMs; if (!lrStart) lrStart = nowMs; }
                 int64_t every = nowMs - lrStart < 600000 ? 60000 : 600000;

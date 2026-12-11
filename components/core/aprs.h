@@ -63,7 +63,7 @@ private:
     int hi_ = 0;
     float mi_[W] = {}, mq_[W] = {}, si_[W] = {}, sq_[W] = {};
     float smi_ = 0, smq_ = 0, ssi_ = 0, ssq_ = 0;
-    double ph_ = 0;
+    int ph_ = 0;                                // position in the 60-sample mixer tables
     float bp_[4] = {};                          // band-pass state
     Slicer sl_[3];
     int dcd_ = 0;

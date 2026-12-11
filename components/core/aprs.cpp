@@ -138,7 +138,7 @@ float AfskMod::next() {
     if (phase_ > 2 * kPi) phase_ -= 2 * kPi;
     sub_ += 1200.0 / rate_;
     if (sub_ >= 1) { sub_ -= 1; bit_++; }
-    return (float)sin(phase_);
+    return sinf((float)phase_);                                     // single precision: the P4's FPU
 }
 
 // ---------------------------------------------------------------- demodulator
@@ -148,8 +148,23 @@ AfskDemod::AfskDemod() {
     sl_[2].balance = 2.0f;                                        // space stronger: pre-emphasised
 }
 
-void AfskDemod::feed(const float* s, size_t n, std::vector<std::vector<uint8_t>>& out) {
+// The mixers' sines and cosines repeat every 60 samples at 12 kHz (1200 Hz: 6 cycles, 2200 Hz: 11 cycles), so they
+// come from a table. Computing them per sample in double precision cost the ESP32-P4 (no double-precision FPU) a
+// large part of a core and slowed FT8 decoding while APRS ran on the second receiver (2026-12-11).
+static float s_cm[60], s_sm[60], s_cs[60], s_ss[60];
+static bool s_tab = false;
+static void mixTables() {
+    if (s_tab) return;
     const double wm = 2 * kPi * 1200 / 12000.0, ws = 2 * kPi * 2200 / 12000.0;
+    for (int i = 0; i < 60; i++) {
+        s_cm[i] = (float)cos(wm * i); s_sm[i] = (float)sin(wm * i);
+        s_cs[i] = (float)cos(ws * i); s_ss[i] = (float)sin(ws * i);
+    }
+    s_tab = true;
+}
+
+void AfskDemod::feed(const float* s, size_t n, std::vector<std::vector<uint8_t>>& out) {
+    mixTables();
     for (size_t k = 0; k < n; k++) {
         // Band-pass 900-2500 Hz (two one-pole sections: high-pass then low-pass) to drop hum and hiss.
         float x = s[k];
@@ -158,9 +173,8 @@ void AfskDemod::feed(const float* s, size_t n, std::vector<std::vector<uint8_t>>
         bp_[1] = hp;
         bp_[2] += 0.75f * (hp - bp_[2]);
         x = bp_[2];
-        ph_ += 1;
-        if (ph_ > 12000 * 100) ph_ -= 12000 * 100;                 // whole seconds keep both tones in phase
-        float cm = (float)cos(wm * ph_), sm = (float)sin(wm * ph_), cs = (float)cos(ws * ph_), ss = (float)sin(ws * ph_);
+        if (++ph_ >= 60) ph_ = 0;                                    // both tones repeat every 60 samples
+        float cm = s_cm[ph_], sm = s_sm[ph_], cs = s_cs[ph_], ss = s_ss[ph_];
         float a = x * cm, b = x * sm, c = x * cs, d = x * ss;
         smi_ += a - mi_[hi_]; smq_ += b - mq_[hi_]; ssi_ += c - si_[hi_]; ssq_ += d - sq_[hi_];
         mi_[hi_] = a; mq_[hi_] = b; si_[hi_] = c; sq_[hi_] = d;
