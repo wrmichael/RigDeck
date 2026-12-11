@@ -16,6 +16,7 @@
 #include "esp_timer.h"
 #include "ping/ping_sock.h"
 #include <atomic>
+#include <mutex>
 #include <string>
 
 static const char* TAG = "net";
@@ -24,22 +25,31 @@ static esp_netif_t* s_staNetif = nullptr;
 static bool s_want = false;                          // the home network should be joined
 static bool s_sntp = false;
 static int s_retry = 0;
+// s_st is changed by the Wi-Fi event task, the retry timer (esp_timer task), the join / leave task and the
+// signal-strength task: its strings are only touched with s_stMtx held (two tasks assigning one std::string at
+// once corrupt the heap). The app's copy is made from a snapshot, outside this lock.
 static App::StaStatus s_st;
+static std::mutex s_stMtx;
 static esp_timer_handle_t s_retryTimer = nullptr;
 static std::atomic<int> s_ctlReq{0};                // 1 join, 2 leave
 static std::atomic<bool> s_ctlBusy{false};
 
 static void publish() {
+    App::StaStatus st;
+    { std::lock_guard<std::mutex> lk(s_stMtx); st = s_st; }
     std::string s = "AP \"" + s_app->cfg.apSsid + "\" 192.168.4.1";
-    if (s_st.state != "off") s += ", home network " + (s_st.ip.empty() ? s_st.state : s_st.ip);
+    if (st.state != "off") s += ", home network " + (st.ip.empty() ? st.state : st.ip);
     s_app->setNetInfo(s);
-    s_app->setStaStatus(s_st);
+    s_app->setStaStatus(st);
 }
 
 static void setState(const char* state, const std::string& reason = "") {
-    s_st.state = state;
-    s_st.reason = reason;
-    if (strcmp(state, "connected")) { s_st.ip.clear(); s_st.rssi = 0; }
+    {
+        std::lock_guard<std::mutex> lk(s_stMtx);
+        s_st.state = state;
+        s_st.reason = reason;
+        if (strcmp(state, "connected")) { s_st.ip.clear(); s_st.rssi = 0; }
+    }
     publish();
 }
 
@@ -109,7 +119,10 @@ static void rssiTask(void*) {
     wifi_ap_record_t ap;
     int64_t t0 = esp_timer_get_time();
     esp_err_t e = esp_wifi_sta_get_ap_info(&ap);
-    if (e == ESP_OK) { s_st.rssi = ap.rssi; publish(); }
+    if (e == ESP_OK) {
+        { std::lock_guard<std::mutex> lk(s_stMtx); s_st.rssi = ap.rssi; }
+        publish();
+    }
     else if (esp_timer_get_time() - t0 > 2000000) {
         s_rssiBroken = true;
         ESP_LOGW(TAG, "the Wi-Fi chip does not report signal strength (older co-processor firmware); not asking again");
@@ -171,7 +184,7 @@ static void staJoin() {
     esp_wifi_set_config(WIFI_IF_STA, &sta);
     s_want = true;
     s_retry = 0;
-    s_st.ssid = c.staSsid;
+    { std::lock_guard<std::mutex> lk(s_stMtx); s_st.ssid = c.staSsid; }
     esp_timer_stop(s_retryTimer);
     ESP_LOGI(TAG, "joining \"%s\"", c.staSsid.c_str());
     staConnectNow();
@@ -209,9 +222,12 @@ static void onEvent(void*, esp_event_base_t base, int32_t id, void* data) {
         char ip[20];
         snprintf(ip, sizeof ip, IPSTR, IP2STR(&e->ip_info.ip));
         s_retry = 0;
-        s_st.state = "connected";
-        s_st.reason.clear();
-        s_st.ip = ip;
+        {
+            std::lock_guard<std::mutex> lk(s_stMtx);
+            s_st.state = "connected";
+            s_st.reason.clear();
+            s_st.ip = ip;
+        }
         ESP_LOGI(TAG, "home network connected, address %s", ip);
         publish();
         askRssi();
@@ -278,7 +294,7 @@ void net_start(App& app) {
     ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_AP));
     ESP_ERROR_CHECK(esp_wifi_set_config(WIFI_IF_AP, &ap));
     ESP_ERROR_CHECK(esp_wifi_start());
-    s_st.state = "off";
+    { std::lock_guard<std::mutex> lk(s_stMtx); s_st.state = "off"; }
     publish();
     if (s_want) staJoin();                          // internet time and the logging PC when we have a route
 }

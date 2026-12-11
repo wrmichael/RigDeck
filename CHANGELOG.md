@@ -1,5 +1,11 @@
 # Changes
 
+## 1.1.46-beta
+- Home network status: the Wi-Fi event task, the retry timer, the join / leave task and the signal-strength task
+  all changed the shared status text (state, reason, address) without a lock. Two tasks changing the same text at
+  once can damage the memory heap. The status is now changed under a lock and handed to the rest of RigDeck as a
+  copy.
+
 ## 1.1.45-beta
 - **FT8 decoding slowed by APRS on the second receiver:** with it on (FTX-1, 2026-12-11) FT8 decodes took
   2.5-3 s and sometimes ran into the next slot, so a reply went out before the newest decodes were seen and the
