@@ -224,7 +224,7 @@ extern "C" void app_main(void) {
                 p = e ? e + 1 : p + len;
             }
         }
-        static char crash[420];
+        static char crash[660];
         if (crashinfo_take(crash, sizeof crash)) {
             ESP_LOGE(TAG, "last crash: %s", crash);
             // Lines from before the clock is known go into the undated console file; say it again once the clock

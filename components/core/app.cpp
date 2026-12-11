@@ -1272,7 +1272,10 @@ void App::tick() {
         }
         if (busy) {
             if (tIn < lateLimit - 400) return;
-            if (logFn) logFn(("decoding still running " + std::to_string(tIn) + " ms into the slot: transmitting without waiting for it").c_str());
+            if (logFn && slot != lateLogSlot_) {                   // once per slot (it was logged every 10 ms)
+                lateLogSlot_ = slot;
+                logFn(("decoding still running " + std::to_string(tIn) + " ms into the slot: transmitting without waiting for it").c_str());
+            }
         }
     }
     syncSeq();

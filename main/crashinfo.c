@@ -9,12 +9,13 @@
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "riscv/rvruntime-frames.h"
 #include "crashinfo.h"
 
 #define CRASH_MAGIC 0x52444b43u
 typedef struct {
     uint32_t magic;
-    char text[400];
+    char text[640];
 } crash_t;
 static __NOINIT_ATTR crash_t s_crash;
 
@@ -92,6 +93,35 @@ IRAM_ATTR void __wrap_esp_panic_handler(panic_info_t* info) {
         putHex((uint32_t)(uintptr_t)info->addr);
         put(" on core ");
         putDec(info->core);
+    }
+    // Where it happened, for a crash that is not ours to read off the reason (2026-12-11: a heap check failed
+    // and a load access fault, both with no caller): the task, the return address and the words on its stack
+    // that look like code addresses. Look them up in the build's ELF:
+    //   riscv32-esp-elf-addr2line -pfiaC -e build\rigdeck.elf <addresses>
+    TaskHandle_t th = xTaskGetCurrentTaskHandleForCore(info->core);
+    const char* tn = th ? pcTaskGetName(th) : NULL;
+    put(" | task ");
+    put(tn ? tn : "?");
+    const RvExcFrame* fr = (const RvExcFrame*)info->frame;
+    if (fr) {
+        put(" | PC ");
+        putHex(fr->mepc);
+        put(" RA ");
+        putHex(fr->ra);
+        put(" | stack:");
+        const uint32_t* sp = (const uint32_t*)(uintptr_t)fr->sp;
+        int found = 0;
+        uintptr_t lo = (uintptr_t)sp, end = 0;                     // internal RAM or PSRAM stacks
+        if (lo >= 0x4FF00000u && lo < 0x4FFC0000u) end = 0x4FFC0000u;
+        else if (lo >= 0x48000000u && lo < 0x4C000000u) end = 0x4C000000u;
+        if (end && (lo & 3) == 0) {
+            for (int i = 0; i < 256 && found < 14; i++) {         // 1 kB of stack above SP
+                if ((uintptr_t)(sp + i) >= end) break;
+                uint32_t v = sp[i];
+                bool code = (v >= 0x40000000u && v < 0x44000000u) || (v >= 0x4FF00000u && v < 0x4FF40000u);
+                if (code && (v & 1) == 0) { put(" "); putHex(v); found++; }
+            }
+        }
     }
     __real_esp_panic_handler(info);
 }

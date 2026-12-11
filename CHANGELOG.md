@@ -1,5 +1,11 @@
 # Changes
 
+## 1.1.44-beta
+- Crash report: besides the reason, the task, the program counter, the return address and the words on the
+  task's stack that look like code addresses, so a crash without a caller (2026-12-11 on the mobile unit: a heap
+  check failed, and a load access fault) can be looked up in the build's ELF.
+- "decoding still running ... transmitting without waiting for it" logged once per slot (it was every 10 ms).
+
 ## 1.1.43-beta
 - **Questions at power-up** (touch screen and web page), each on by default and switched off in Settings:
   - still calling CQ POTA (or any CQ other than plain) or logging a park reference: "Back to plain CQ, without
