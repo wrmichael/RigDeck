@@ -37,6 +37,18 @@ QMX, TS-2000 ...). Boards: Waveshare ESP32-P4-WIFI6-Touch-LCD-7B (touch screen, 
 - A GitHub release is made by pushing a tag `vX.Y.Z` for a Stable version (.github/workflows/release.yml checks
   docs/stable and docs/nano/stable carry that version).
 
+## Watching a running board (decided 2026-12-11: plain HTTP, no extra console port)
+The boards are on Wayne's home network (GaMeRz, 192.168.68.x; addresses can change, the "peers: found RigDeck at
+..." lines in any board's log list them; the mobile unit was 192.168.68.69 on 2026-12-11). From the PC, read-only:
+- `curl http://<board>/api/recentlog`: the recent console log from memory (the same text as the page's "recent"
+  download). Poll it (e.g. every 30-60 s) to watch a run; useful lines: `last crash`, `started after`, `memory:`,
+  `decoding took`, `decoding still running`, `USB link lost`, `TX:` / `RX`.
+- `curl http://<board>/api/consolelogs` lists the console files on the microSD card (JSON, newest first);
+  `curl "http://<board>/consolelog?f=<name>"` downloads one (earlier runs, before a restart).
+- `curl http://<board>/api/state` (JSON state) and `/api/health`.
+Do not send commands (`/api/cmd`) or change settings unless Wayne asks: the board may be transmitting.
+Mobile units are only reachable when they are at home; the cloud session cannot reach this network at all.
+
 ## Looking up a crash
 On the next start after a crash the console log has `last crash: ...` with the reason, the task, `PC`, `RA` and
 `stack:` addresses. Look them up in the ELF of the build that is on the board, **before rebuilding** (a rebuild
