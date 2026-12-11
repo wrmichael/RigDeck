@@ -1,0 +1,49 @@
+# A GitHub release for each Stable version: push a tag vX.Y.Z (e.g. v1.1.43) after the Stable build is on the
+# site (docs/stable and docs/nano/stable). The release gets the CHANGELOG sections since the previous Stable and
+# the 7B and NANO images. Beta builds get no release (they are on the web flasher).
+name: Stable release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the Stable files and write the notes
+        run: |
+          set -e
+          V="${GITHUB_REF_NAME#v}"
+          for m in docs/stable/manifest.json docs/nano/stable/manifest.json; do
+            got=$(python3 -c "import json,sys; print(json.load(open(sys.argv[1]))['version'])" "$m")
+            if [ "$got" != "$V" ]; then echo "::error::$m is version $got, the tag says $V"; exit 1; fi
+          done
+          python3 - "$V" <<'PY'
+          import re, sys
+          v = sys.argv[1]
+          s = open("CHANGELOG.md", encoding="utf-8").read()
+          heads = [(m.start(), m.group(1)) for m in re.finditer(r"^## (.+)$", s, re.M)]
+          start = next((i for i, (_, h) in enumerate(heads) if h.split()[0] == v), None)
+          if start is None:
+              sys.exit("CHANGELOG.md has no section for " + v)
+          end = next((i for i in range(start + 1, len(heads)) if "Stable" in heads[i][1] or "first stable" in heads[i][1]), len(heads))
+          body = s[heads[start][0]:heads[end][0] if end < len(heads) else len(s)].strip()
+          body = re.sub(r"^## ", "### ", body, flags=re.M)
+          head = (f"RigDeck {v}: the Stable release for the Waveshare ESP32-P4 7B (touch screen) and the "
+                  "ESP32-P4-NANO (headless).\n\n**Install:** the web flasher at https://wrmichael.github.io/RigDeck/ "
+                  "(choose the board, then Stable), or update over Wi-Fi from the board's web page. With esptool: "
+                  f"write the board's `rigdeck-...-{v}.bin` at 0x0 and its `otadata-....bin` at 0x7C0000.\n\n"
+                  "Changes since the previous Stable (from CHANGELOG.md):\n\n")
+          open("notes.md", "w", encoding="utf-8").write(head + body + "\n")
+          PY
+          mkdir out
+          cp docs/stable/rigdeck.bin "out/rigdeck-7b-$V.bin"
+          cp docs/stable/otadata.bin out/otadata-7b.bin
+          cp docs/nano/stable/rigdeck.bin "out/rigdeck-nano-$V.bin"
+          cp docs/nano/stable/otadata.bin out/otadata-nano.bin
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" out/* --title "RigDeck ${GITHUB_REF_NAME#v}" --notes-file notes.md --latest
