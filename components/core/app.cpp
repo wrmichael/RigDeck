@@ -1441,17 +1441,19 @@ void App::aprsHandle(const aprs::Frame& f) {                      // mtx_ held
     while (aprsRaw_.size() > 30) aprsRaw_.pop_front();
     std::string me = aprsMyCall();
     if (f.src == me) return;                                       // our own packet, digipeated back
-    auto& st = aprsSta_[f.src];
-    st.call = f.src;
+    auto sit = aprsSta_.find(std::string_view(f.src));
+    if (sit == aprsSta_.end()) sit = aprsSta_.emplace(pstr(f.src), AprsSta{}).first;
+    auto& st = sit->second;
+    st.call = pstr(f.src);
     st.utc = now;
     st.heard++;
     st.path.clear();
-    for (const auto& d : f.path) st.path += (st.path.empty() ? "" : ",") + d;
+    for (const auto& d : f.path) { if (!st.path.empty()) st.path += ','; st.path.append(d.data(), d.size()); }
     aprs::Position p;
     if (aprs::parsePosition(f, p)) {
         st.pos = true; st.lat = p.lat; st.lon = p.lon; st.table = p.table; st.sym = p.symbol;
-        st.comment = p.comment.substr(0, 60);
-    } else if (!f.info.empty() && f.info[0] == '>') st.comment = f.info.substr(1, 60);
+        st.comment = pstr(std::string_view(p.comment).substr(0, 60));
+    } else if (!f.info.empty() && f.info[0] == '>') st.comment = pstr(std::string_view(f.info).substr(1, 60));
     aprs::Message m;
     if (aprs::parseMessage(f.info, m) && m.to == me) {
         if (m.isAck || m.isRej) {
@@ -1898,7 +1900,7 @@ std::string App::aprsJson() {                                     // mtx_ held
     for (size_t i = 0; i < v.size(); i++) {
         const AprsSta& s = *v[i];
         if (i) o += ",";
-        o += "{\"c\":" + jstr(s.call) + ",\"t\":" + jnum(s.utc) + ",\"n\":" + jnum(s.heard) + ",\"sym\":" + jstr(std::string(1, s.table) + s.sym) + ",\"cm\":" + jstr(s.comment) + ",\"p\":" + jstr(s.path);
+        o += "{\"c\":" + jstr(sstr(s.call)) + ",\"t\":" + jnum(s.utc) + ",\"n\":" + jnum(s.heard) + ",\"sym\":" + jstr(std::string(1, s.table) + s.sym) + ",\"cm\":" + jstr(sstr(s.comment)) + ",\"p\":" + jstr(sstr(s.path));
         if (s.pos) {
             snprintf(b, sizeof b, ",\"lat\":%.4f,\"lon\":%.4f", s.lat, s.lon);
             o += b;

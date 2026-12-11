@@ -1698,7 +1698,7 @@ void aDrawMap() {
     const App::AprsView& v = aView;
     double clat = v.havePos ? v.lat : 39.8, clon = v.havePos ? v.lon : -98.6;     // no position yet: middle of the US
     if (!aSel.empty())
-        for (const auto& s : v.st) if (s.call == aSel && s.pos && !v.havePos) { clat = s.lat; clon = s.lon; }
+        for (const auto& s : v.st) if (std::string_view(s.call) == aSel && s.pos && !v.havePos) { clat = s.lat; clon = s.lon; }
     double km = kZoomKm[aZoom];
     double pxPerKm = (A_MAP_H / 2.0) / km, kx = 111.32 * cos(clat * M_PI / 180) * pxPerKm, ky = 110.57 * pxPerKm;
     int cx = A_MAP_W / 2, cy = A_MAP_H / 2;
@@ -1755,11 +1755,11 @@ void aDrawMap() {
         int x, y;
         toXY(s.lat, s.lon, x, y);
         if (x < 3 || y < 3 || x >= A_MAP_W - 3 || y >= A_MAP_H - 3) continue;
-        bool sel = s.call == aSel;
+        bool sel = std::string_view(s.call) == aSel;
         bool fresh = clk::utcMs() - s.utc < 30 * 60000;
         uint16_t c = sel ? c565(AMB) : fresh ? c565(0x3fcf8e) : c565(0x5d8a72);
         for (int dy = -3; dy <= 3; dy++) for (int dx = -3; dx <= 3; dx++) if (dx * dx + dy * dy <= 10) aSetPx(x + dx, y + dy, c);
-        aDots.push_back({s.call, x, y});
+        aDots.push_back({sstr(s.call), x, y});
         if (nl < 40) {
             lv_obj_t* l = aCallLbl[nl++];
             lv_label_set_text(l, s.call.c_str());
@@ -1783,17 +1783,17 @@ void aDrawMap() {
 void aShowDetail() {
     std::string t;
     for (const auto& s : aView.st)
-        if (s.call == aSel) {
+        if (std::string_view(s.call) == aSel) {
             char b[160];
-            t = s.call + "\n";
+            t = sstr(s.call) + "\n";
             if (s.pos) {
                 snprintf(b, sizeof b, "%.4f %c  %.4f %c\n", fabs(s.lat), s.lat >= 0 ? 'N' : 'S', fabs(s.lon), s.lon >= 0 ? 'E' : 'W');
                 t += b;
                 if (s.km >= 0) { snprintf(b, sizeof b, "%.1f km, %d\xc2\xb0\n", s.km, s.brg); t += b; }
             } else t += "no position\n";
             t += "heard " + ageText(s.utc) + " ago, " + std::to_string(s.heard) + "x\n";
-            if (!s.comment.empty()) t += s.comment.substr(0, 120) + "\n";
-            if (!s.path.empty()) t += "via " + s.path.substr(0, 80);
+            if (!s.comment.empty()) t += sstr(std::string_view(s.comment).substr(0, 120)) + "\n";
+            if (!s.path.empty()) t += "via " + sstr(std::string_view(s.path).substr(0, 80));
         }
     if (t.empty()) t = aView.st.empty() ? "No stations heard yet." : "Tap a station on the map or in the list.";
     setText(aDetail, t);
@@ -1816,7 +1816,7 @@ void aFillLists() {
         lv_table_set_cell_value(aStaTable, i + 1, 1, k);
         lv_table_set_cell_value(aStaTable, i + 1, 2, d);
         lv_table_set_cell_value(aStaTable, i + 1, 3, ageText(s.utc).c_str());
-        lv_table_set_cell_value(aStaTable, i + 1, 4, s.comment.substr(0, 40).c_str());
+        lv_table_set_cell_value(aStaTable, i + 1, 4, sstr(std::string_view(s.comment).substr(0, 40)).c_str());
     }
     std::string m;
     for (auto it = v.msgs.rbegin(); it != v.msgs.rend(); ++it) {

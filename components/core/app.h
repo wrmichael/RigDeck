@@ -162,12 +162,13 @@ public:
     void (*logFn)(const char* line) = nullptr;      // platform log (serial monitor on the ESP32)
     void logLine(const std::string& s);
     // APRS for the touch screen: stations (newest first), messages, own position and channel state.
-    struct AprsStaView { std::string call, comment, path; double lat = 0, lon = 0, km = -1; bool pos = false; char table = '/', sym = ' '; int64_t utc = 0; int heard = 0, brg = 0; };
+    struct AprsStaView { PStr call, comment, path;      // PSRAM: up to 300 stations, copied for the touch screen
+                         double lat = 0, lon = 0, km = -1; bool pos = false; char table = '/', sym = ' '; int64_t utc = 0; int heard = 0, brg = 0; };
     struct AprsMsgView { int64_t utc = 0; std::string from, to, text; bool out = false, acked = false; int tries = 0; };
     struct AprsView {
         std::string me, src; bool havePos = false; double lat = 0, lon = 0;
         bool dcd = false, txEn = false; int queued = 0, nextS = -1; uint32_t freq = 0, seq = 0;
-        std::vector<AprsStaView> st; std::vector<AprsMsgView> msgs;
+        std::vector<AprsStaView, PsAlloc<AprsStaView>> st; std::vector<AprsMsgView> msgs;
     };
     AprsView aprsView(bool withLists);
     // GPS status (touch screen: tap the clock; web page: Settings, GPS / Clock): every source RigDeck can take a
@@ -297,8 +298,10 @@ private:
     aprs::AfskMod aprsMod_;
     std::mutex aprsInMtx_;
     std::vector<std::vector<uint8_t>> aprsIn_;
-    struct AprsSta { std::string call, comment, path; double lat = 0, lon = 0; bool pos = false; char table = '/', sym = ' '; int64_t utc = 0; int heard = 0; };
-    std::map<std::string, AprsSta> aprsSta_;
+    // Stations heard (up to 300) live in PSRAM: as std::string each one took ~300 bytes of internal RAM (small
+    // allocations go there), which the USB host and Wi-Fi need; a mobile unit hearing many stations ran it down.
+    struct AprsSta { PStr call, comment, path; double lat = 0, lon = 0; bool pos = false; char table = '/', sym = ' '; int64_t utc = 0; int heard = 0; };
+    std::map<PStr, AprsSta, SvLess, PsAlloc<std::pair<const PStr, AprsSta>>> aprsSta_;
     struct AprsMsg { int64_t utc = 0; std::string from, to, text, id; bool out = false, acked = false; int tries = 0; int64_t nextMono = 0; };
     std::deque<AprsMsg> aprsMsgs_;
     std::deque<std::pair<int64_t, std::string>> aprsRaw_;

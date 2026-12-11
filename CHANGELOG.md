@@ -1,5 +1,12 @@
 # Changes
 
+## 1.1.47-beta
+- **APRS stations heard kept in PSRAM:** the list of stations heard (up to 300) and the touch screen's copy of it
+  were kept in the small internal RAM that the USB host (CAT, audio) and the Wi-Fi link need (small pieces of
+  text go there unless kept in PSRAM on purpose). With APRS on, the mobile unit's free internal RAM went down
+  about 3 kB every half hour as new stations were heard (2026-12-11), while a unit without packet stayed level.
+  Both lists are now kept in PSRAM.
+
 ## 1.1.46-beta
 - Home network status: the Wi-Fi event task, the retry timer, the join / leave task and the signal-strength task
   all changed the shared status text (state, reason, address) without a lock. Two tasks changing the same text at
