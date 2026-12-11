@@ -197,7 +197,7 @@ static void fetchTask(void*) {
     vTaskDelete(nullptr);                             // does not return: nothing after it runs
 }
 
-static bool fetchStart() {
+[[maybe_unused]] static bool fetchStart() {
     struct stat st;
     if (stat(SDCARD_LOG_DIR, &st) != 0) { fmsg("Map: a microSD card is needed for the map"); return false; }
     if (!s_app || s_app->staStatus().state != "connected") {
@@ -214,7 +214,7 @@ static bool fetchStart() {
     return true;
 }
 
-static std::string fetchStatus() {
+[[maybe_unused]] static std::string fetchStatus() {
     std::lock_guard<std::mutex> lk(s_fMtx);
     if (!s_fetching && esp_timer_get_time() - s_fMsgUs > 30000000LL) return "";   // a result stays for 30 s
     return s_fMsg;

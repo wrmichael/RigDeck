@@ -190,8 +190,8 @@ lv_obj_t* matrix(lv_obj_t* parent, int x, int y, int w, int h, const char* const
     lv_obj_set_style_shadow_width(m, 0, LV_PART_ITEMS);
     lv_obj_set_style_border_width(m, 1, LV_PART_ITEMS);
     lv_obj_set_style_border_color(m, C(LINE), LV_PART_ITEMS);
-    lv_obj_set_style_bg_color(m, C(AMB), LV_PART_ITEMS | LV_STATE_CHECKED);
-    lv_obj_set_style_text_color(m, C(0x1a1300), LV_PART_ITEMS | LV_STATE_CHECKED);
+    lv_obj_set_style_bg_color(m, C(AMB), (lv_style_selector_t)LV_PART_ITEMS | LV_STATE_CHECKED);
+    lv_obj_set_style_text_color(m, C(0x1a1300), (lv_style_selector_t)LV_PART_ITEMS | LV_STATE_CHECKED);
     lv_obj_add_event_cb(m, cb, LV_EVENT_VALUE_CHANGED, nullptr);
     return m;
 }
@@ -1494,8 +1494,8 @@ void buildSettingsScreen() {
             lv_obj_set_style_text_font(list, f20, 0);
             lv_obj_set_style_bg_color(list, C(PAN2), 0);
             lv_obj_set_style_text_color(list, C(TXT), 0);
-            lv_obj_set_style_bg_color(list, C(AMB), LV_PART_SELECTED | LV_STATE_CHECKED);
-            lv_obj_set_style_text_color(list, C(0x1a1300), LV_PART_SELECTED | LV_STATE_CHECKED);
+            lv_obj_set_style_bg_color(list, C(AMB), (lv_style_selector_t)LV_PART_SELECTED | LV_STATE_CHECKED);
+            lv_obj_set_style_text_color(list, C(0x1a1300), (lv_style_selector_t)LV_PART_SELECTED | LV_STATE_CHECKED);
             lv_obj_add_event_cb(dd, onSettingsTab, LV_EVENT_CLICKED, nullptr);
             sWidget[i] = dd;
         } else {
@@ -1588,14 +1588,14 @@ void buildSettingsScreen() {
         lv_obj_set_pos(sConsole, 0, 428);
         lv_obj_set_size(sConsole, 70, 36);
         lv_obj_set_style_bg_color(sConsole, C(LINE), LV_PART_MAIN);
-        lv_obj_set_style_bg_color(sConsole, C(AMB), LV_PART_INDICATOR | LV_STATE_CHECKED);
+        lv_obj_set_style_bg_color(sConsole, C(AMB), (lv_style_selector_t)LV_PART_INDICATOR | LV_STATE_CHECKED);
         lv_obj_add_event_cb(sConsole, onConsoleLog, LV_EVENT_VALUE_CHANGED, nullptr);
         label(pg, 86, 434, f20, TXT, "Console log (troubleshooting) to the card, kept 7 days");
         sBetaN = lv_switch_create(pg);
         lv_obj_set_pos(sBetaN, 0, 476);
         lv_obj_set_size(sBetaN, 70, 36);
         lv_obj_set_style_bg_color(sBetaN, C(LINE), LV_PART_MAIN);
-        lv_obj_set_style_bg_color(sBetaN, C(AMB), LV_PART_INDICATOR | LV_STATE_CHECKED);
+        lv_obj_set_style_bg_color(sBetaN, C(AMB), (lv_style_selector_t)LV_PART_INDICATOR | LV_STATE_CHECKED);
         lv_obj_add_event_cb(sBetaN, onBetaNotice, LV_EVENT_VALUE_CHANGED, nullptr);
         label(pg, 86, 482, f20, TXT, "Beta release notice (new Betas too, not only Stable)");
     }
@@ -1608,8 +1608,8 @@ void buildSettingsScreen() {
     lv_obj_set_style_bg_color(sKb, C(PAN), 0);
     lv_obj_set_style_bg_color(sKb, C(PAN2), LV_PART_ITEMS);
     lv_obj_set_style_text_color(sKb, C(TXT), LV_PART_ITEMS);
-    lv_obj_set_style_bg_color(sKb, C(LINE), LV_PART_ITEMS | LV_STATE_CHECKED);     // control keys: no glaring white
-    lv_obj_set_style_text_color(sKb, C(AMB), LV_PART_ITEMS | LV_STATE_CHECKED);
+    lv_obj_set_style_bg_color(sKb, C(LINE), (lv_style_selector_t)LV_PART_ITEMS | LV_STATE_CHECKED);     // control keys: no glaring white
+    lv_obj_set_style_text_color(sKb, C(AMB), (lv_style_selector_t)LV_PART_ITEMS | LV_STATE_CHECKED);
     lv_obj_add_event_cb(sKb, onSettingsKbDone, LV_EVENT_READY, nullptr);
     lv_obj_add_event_cb(sKb, onSettingsKbDone, LV_EVENT_CANCEL, nullptr);
     lv_obj_add_flag(sKb, LV_OBJ_FLAG_HIDDEN);
