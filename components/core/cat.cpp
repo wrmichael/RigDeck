@@ -68,7 +68,7 @@ void Radio::tSetRfPower(int percent) {
         sendText("PC;");
         return;
     }
-    if (proto == RP_YAESU && pcHead_ == 0 && textId_ && textId_ != 800) {   // FTDX10 and friends: PC + watts
+    if (proto == RP_YAESU && pcHead_ == 0 && textId_ && !isFtx1()) {   // FTDX10 and friends: PC + watts
         int w = (percent * 100 + 50) / 100;
         if (w < 5) w = 5;
         sendText(fmt("PC%03lld;", w));
@@ -215,7 +215,7 @@ void Radio::textPoll() {                                                 // mtx_
         static const char* rx[] = {"FA;", "SM0;", "MD0;", "SM0;", "TX;", "BI;", "PC;", "KS;"};
         static const char* tx[] = {"RM4;", "RM5;", "RM4;", "RM6;", "RM4;", "TX;"};
         push(pttWanted ? tx[step % 6] : rx[step % 8]);
-        if (subWanted && !pttWanted && textId_ == 800 && step % 8 == 3) push(step % 16 == 3 ? "FB;" : "MD1;");   // the SUB side
+        if (subWanted && !pttWanted && isFtx1() && step % 8 == 3) push(step % 16 == 3 ? "FB;" : "MD1;");   // the SUB side
         if (extPoll && !pttWanted && (step & 1)) {
             static const char* ext[] = {"AG0;", "RG0;", "SQ0;", "MG;", "RL0;", "GT0;", "NL0;", "BC0;", "PR0;", "VX;", "RA0;", "PA"};
             const char* e = ext[extStep_++ % 12];

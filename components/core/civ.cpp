@@ -109,8 +109,8 @@ void Radio::ptt(bool on) {
         // key SUB instead (2026-12-07: FT8 on 40 m with SUB on 2 m; the radio was found transmitting on 2 m).
         // FT0 goes out first (the queue is filled from the front). APRS on the second receiver transmits on SUB
         // (txSub): FT1 first, and FT0 again after the TX0.
-        if (on && textId_ == 800) { subKeyed_ = txSub.load(); sendText(subKeyed_ ? "FT1;" : "FT0;", true); }
-        if (!on && textId_ == 800 && subKeyed_) { subKeyed_ = false; sendText("FT0;"); }
+        if (on && isFtx1()) { subKeyed_ = txSub.load(); sendText(subKeyed_ ? "FT1;" : "FT0;", true); }
+        if (!on && isFtx1() && subKeyed_) { subKeyed_ = false; sendText("FT0;"); }
         return;
     }
     if (proto == RP_QMX) return sendText(on ? "TQ1;" : "TQ0;", true);

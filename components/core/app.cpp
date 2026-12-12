@@ -1159,6 +1159,18 @@ void App::tick() {
         logLine("radio connected: receive sent (in case it was left transmitting)");
     }
     if (!conn && wasConn_) stopRepeat("radio disconnected");
+    if (conn && !wasConn_) connMono_ = mono;
+    if (!conn) idLogged_ = -1;
+    else if (radio.isText() && mono - connMono_ > 5000) {             // once its answers are in: what RigDeck took it for
+        int key = radio.textId() * 10 + radio.pcHead();
+        if (key != idLogged_) {
+            idLogged_ = key;
+            char b[160];
+            snprintf(b, sizeof b, "radio identified as %s (ID answer %d, PC head %d)%s", radio.modelName(), radio.textId(),
+                     radio.pcHead(), radio.isFtx1() ? ": FTX-1, transmits on MAIN (FT0 before TX1)" : "");
+            logLine(b);
+        }
+    }
     wasConn_ = conn;
     radio.subWanted = cfg.aprsSub > 0 && mode_ != DM_APRS;         // FTX-1: SUB's frequency and mode read
     if (!rptText_.empty() && mono >= rptNext_) {                       // a long-pressed CW macro: the next one

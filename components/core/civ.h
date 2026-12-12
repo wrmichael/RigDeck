@@ -122,7 +122,12 @@ public:
     std::atomic<bool> pttWanted{false};
     // FTX-1 SUB side (APRS on the second receiver): its frequency and mode are read while subWanted is set. With
     // txSub set, ptt(true) makes SUB the transmit side (FT1) instead of MAIN (FT0); the next ptt(false) puts it back.
-    bool isFtx1() const { return proto.load() == RP_YAESU && textId_ == 800; }
+    // FTX-1: ID 800 as read from the manual, or the FTX-1's own four-digit PC answer (head digit: 1 field head,
+    // 2 SPA-1). 2026-12-12: the mobile FTX-1 never got FT0 before TX1 although the log named it FTX-1, so the ID it
+    // answers is not 800 (or it is not answered); the PC answer identifies it either way.
+    bool isFtx1() const { return proto.load() == RP_YAESU && (textId_ == 800 || pcHead_ > 0); }
+    int textId() const { return textId_; }
+    int pcHead() const { return pcHead_; }
     std::atomic<bool> subWanted{false}, txSub{false};
     std::atomic<uint64_t> subFreq{0};
     std::atomic<int> subMode{-1}, subData{-1};

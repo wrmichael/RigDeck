@@ -1,5 +1,13 @@
 # Changes
 
+## 1.1.48-beta
+- **FTX-1 recognised by its PC answer, not only by ID 800:** the mobile FTX-1's console logs show no FT0 before
+  TX1, so the FTX-1-only steps never ran on it: transmit on MAIN (FT0) before every FT8 transmission (added after
+  the radio was found transmitting on 2 m), reading SUB's frequency and mode, and APRS transmit on SUB ("APRS on
+  SUB: transmitting is for the FTX-1's SUB side only" in the log). The FTX-1's four-digit PC answer (head digit 1 or
+  2) now marks it as an FTX-1 as well. A new log line after connecting says what the radio was taken for and its
+  ID answer: "radio identified as FTX-1 (ID answer ..., PC head 1): FTX-1, transmits on MAIN (FT0 before TX1)".
+
 ## 1.1.47-beta
 - **APRS stations heard kept in PSRAM:** the list of stations heard (up to 300) and the touch screen's copy of it
   were kept in the small internal RAM that the USB host (CAT, audio) and the Wi-Fi link need (small pieces of

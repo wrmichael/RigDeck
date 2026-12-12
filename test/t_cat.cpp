@@ -24,6 +24,8 @@ struct FakeText {
     std::string kid;                        // Kenwood ID answer to use instead (e.g. "ID021", a TS-590S)
     std::string dt = "0";
     std::string yid = "ID0800";
+    int ftxForce = -1;                      // FTX-1 answers (4-digit PC, FB, MD1) whatever the ID: 1; -1 = only for ID0800
+    bool ftx() const { return ftxForce >= 0 ? ftxForce == 1 : yid == "ID0800"; }
     uint64_t freq = 14074000;
     char mode = '2';
     bool tx = false, bk = false;
@@ -55,9 +57,9 @@ struct FakeText {
     }
     void yaesuCmd(const std::string& c) {
         char b[48];
-        if (c == "ID") say(yid);
-        else if (c == "PC" && yid != "ID0800") { snprintf(b, sizeof b, "PC%03d", watts); say(b); }
-        else if (c.compare(0, 2, "PC") == 0 && c.size() == 5 && yid != "ID0800") watts = atoi(c.c_str() + 2);
+        if (c == "ID") { if (!yid.empty()) say(yid); }
+        else if (c == "PC" && !ftx()) { snprintf(b, sizeof b, "PC%03d", watts); say(b); }
+        else if (c.compare(0, 2, "PC") == 0 && c.size() == 5 && !ftx()) watts = atoi(c.c_str() + 2);
         else if (c == "FA") { snprintf(b, sizeof b, "FA%09llu", (unsigned long long)freq); say(b); }
         else if (c.compare(0, 2, "FA") == 0) { if (c.size() != 11) say("?"); else freq = strtoull(c.c_str() + 2, nullptr, 10); }
         else if (c == "MD0") say(std::string("MD0") + mode);
@@ -66,8 +68,8 @@ struct FakeText {
         else if (c == "TX1") { tx = true; txEv.push_back({simMs, ftSide}); }
         else if (c == "TX0") tx = false;
         else if (c == "FT0" || c == "FT1") ftSide = c[2] - '0';
-        else if (c == "FB" && yid == "ID0800") { snprintf(b, sizeof b, "FB%09llu", (unsigned long long)subFreq); say(b); }
-        else if (c == "MD1" && yid == "ID0800") say(std::string("MD1") + subMode);
+        else if (c == "FB" && ftx()) { snprintf(b, sizeof b, "FB%09llu", (unsigned long long)subFreq); say(b); }
+        else if (c == "MD1" && ftx()) say(std::string("MD1") + subMode);
         else if (c == "SM0") say("SM0120");
         else if (c == "RM5") say("RM5150000");
         else if (c == "RM6") say("RM6010000");
@@ -435,6 +437,27 @@ int main() {
             int ft = -1, tx = -1;
             for (int i = 0; i < (int)g.log.size(); i++) { if (g.log[i] == "FT0" && ft < 0) ft = i; if (g.log[i] == "TX1" && tx < 0) tx = i; }
             CHECK(ft >= 0 && tx == ft + 1);
+        }
+        {   // 2026-12-12: the real FTX-1 did not get FT0, so its ID answer is not 800; its 4-digit PC answer still
+            // marks it as an FTX-1 (here: ID0900 and no ID answer at all)
+            for (const char* id : {"ID0900", ""}) {
+                Radio u; FakeText h; h.r = &u; h.yid = id; h.ftxForce = 1;
+                u.write = [&h](const uint8_t* d, size_t n) { h.rx(d, n); return true; };
+                u.setProto(RP_YAESU); u.requestId(); run(u, 3000);
+                CHECK(u.isFtx1() && u.pcHead() == 1);
+                h.log.clear(); u.ptt(true); run(u, 300);
+                int ft = -1, tx = -1;
+                for (int i = 0; i < (int)h.log.size(); i++) { if (h.log[i] == "FT0" && ft < 0) ft = i; if (h.log[i] == "TX1" && tx < 0) tx = i; }
+                CHECK(ft >= 0 && tx == ft + 1);
+                u.ptt(false); run(u, 300);
+            }
+            Radio v; FakeText x; x.r = &v; x.yid = "ID0761";                     // FTDX10: not an FTX-1, no FT0
+            v.write = [&x](const uint8_t* d, size_t n) { x.rx(d, n); return true; };
+            v.setProto(RP_YAESU); v.requestId(); run(v, 3000);
+            CHECK(!v.isFtx1());
+            x.log.clear(); v.ptt(true); run(v, 300);
+            CHECK(!sent(x, "FT0"));
+            v.ptt(false); run(v, 300);
         }
         g.log.clear();
         q.clockWanted = true; run(q, 3000);

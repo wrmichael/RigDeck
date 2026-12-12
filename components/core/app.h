@@ -449,7 +449,8 @@ private:
     int64_t lastUiMono_ = 0, bandReqHz_ = 0;
     bool watchdogTripped_ = false, wasConn_ = false;
     bool askCq_ = false, askLog_ = false;            // power-up questions still open (touch screen and web page)
-    int64_t lateLogSlot_ = -1;
+    int64_t lateLogSlot_ = -1, connMono_ = 0;
+    int idLogged_ = -1;
     int usbTxDrops_ = 0;                            // transmissions in a row that lost the USB link (RF in the cable?)
     bool rfTripped_ = false;                        // two of them: Enable TX switched off
     std::string levelModel_, levelCand_;               // radio whose manual TX level is in use / being detected
