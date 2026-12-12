@@ -1187,11 +1187,35 @@ void App::tick() {
             else rptNext_ = mono + macroMs(rptText_) + cfg.macroRptSec * 1000LL;
         }
     }
+    if (modeWant_ && mono >= modeCheckAt_ && radio.connected() && txState_ != ST_TX && radio.proto.load() == RP_CIV) {
+        int rm = radio.mode.load(), rd = radio.dataMode.load();
+        if (rm == modeWant_ && rd == 1) {
+            if (modeTries_) logLine("radio mode: " + std::string(modeWant_ == 5 ? "FM-D" : "USB-D") + " taken after " + std::to_string(modeTries_) + " repeat(s)");
+            modeWant_ = 0;
+        } else if (modeTries_ >= 3) {
+            logLine("radio mode: still mode " + std::to_string(rm) + " data " + std::to_string(rd) + " after 3 tries; set " +
+                    (modeWant_ == 5 ? "FM-D" : "USB-D") + " on the radio");
+            status(std::string("The radio did not take ") + (modeWant_ == 5 ? "FM-D" : "USB-D") + ": please set it on the radio");
+            modeWant_ = 0;
+        } else {
+            modeTries_++;
+            logLine("radio mode: reads mode " + std::to_string(rm) + " data " + std::to_string(rd) + ", wanted " +
+                    (modeWant_ == 5 ? "FM-D" : "USB-D") + ": sent again (" + std::to_string(modeTries_) + ")");
+            if (modeWant_ == 5) { radio.setMode(5, 1); radio.setData(true); } else radio.setUsbData();
+            modeCheckAt_ = mono + 2500;
+        }
+    } else if (modeWant_ && radio.proto.load() != RP_CIV) modeWant_ = 0;
     if (bandReqHz_ && radio.connected() && txState_ != ST_TX) {    // (a mode change during a transmission: after it)
         radio.setFreq((uint64_t)bandReqHz_);
         if (mode_ == DM_APRS) { radio.setMode(5, 1); radio.setData(true); }   // FM with DATA: the USB audio goes to the modulator
         else radio.setUsbData();
         radio.setRfPower(cfg.rfPower);
+        // Check what the radio took. 2026-12-12, IC-7100: switching to FT8/FT4 left it in USB without DATA, and to
+        // APRS in USB-D instead of FM-D (a band change makes the radio load that band's last mode, which can land
+        // after our mode command). Read back after a moment and send the mode again (up to 3 times).
+        modeWant_ = radio.proto.load() == RP_CIV ? (mode_ == DM_APRS ? 5 : 1) : 0;   // Icom CI-V (mode and DATA read back)
+        modeTries_ = 0;
+        modeCheckAt_ = mono + 2500;
         if (radio.proto == RP_NONE && cfg.dialHz != bandReqHz_) {   // no CAT: remember the dial for the next start
             cfg.dialHz = bandReqHz_;
             cfg.save(dir_ + "/settings.txt");

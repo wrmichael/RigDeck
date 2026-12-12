@@ -151,6 +151,40 @@ struct FakeText {
     }
 };
 
+// An IC-7100 (CI-V 0x88) that, like the real one (2026-12-12), loads a band's last mode a moment after a
+// frequency on another band: a mode command sent right after the frequency is then overwritten.
+struct FakeIcom {
+    Radio* r = nullptr;
+    CivParser parser;
+    uint64_t freq = 7074000;
+    int mode = 1, data = 1, filter = 1;
+    int64_t stackAt = 0; int stackMode = 1, stackData = 0;   // band-stack load due at stackAt
+    std::vector<std::pair<int, int>> bandStack = {{1, 0}, {1, 1}};   // [0] HF: USB, no DATA; [1] 2 m: USB-D
+    void reply(uint8_t cmd, std::vector<uint8_t> d) { auto f = civBuild(Radio::CTRL, 0x88, cmd, d); r->onRx(f.data(), f.size()); }
+    void tick(int64_t now) { if (stackAt && now >= stackAt) { mode = stackMode; data = stackData; stackAt = 0; } }
+    void rx(const uint8_t* d, size_t n, int64_t now) {
+        r->onRx(d, n);
+        for (size_t i = 0; i < n; i++) {
+            CivFrame f;
+            if (!parser.feed(d[i], f) || f.to != 0x88) continue;
+            if (f.cmd == 0x03) { uint8_t b[5]; civFreqToBcd(freq, b); reply(0x03, std::vector<uint8_t>(b, b + 5)); }
+            else if (f.cmd == 0x05 && f.data.size() == 5) {
+                uint64_t nf = civBcdToFreq(f.data.data(), 5);
+                bool band = (nf > 100000000) != (freq > 100000000);
+                freq = nf;
+                if (band) { auto bs = bandStack[nf > 100000000]; stackMode = bs.first; stackData = bs.second; stackAt = now + 300; }
+                reply(0xFB, {});
+            }
+            else if (f.cmd == 0x04) reply(0x04, {(uint8_t)mode, (uint8_t)filter});
+            else if (f.cmd == 0x06 && f.data.size() >= 1) { mode = f.data[0]; data = 0; reply(0xFB, {}); }
+            else if (f.cmd == 0x1A && f.data.size() == 1) reply(0x1A, {0x06, (uint8_t)data, 0x01});
+            else if (f.cmd == 0x1A && f.data.size() == 3) { data = f.data[1]; reply(0xFB, {}); }
+            else if (f.cmd == 0x1C && f.data.size() == 1) reply(0x1C, {0x00, 0x00});
+            else reply(0xFB, {});
+        }
+    }
+};
+
 static void run(Radio& r, int ms) { for (int i = 0; i < ms; i += 10) { simMs += 10; r.poll(); } }
 static bool sent(const FakeText& f, const std::string& c) { for (auto& l : f.log) if (l == c) return true; return false; }
 static void cleanDir(const char* d) {                  // remove every file in a test directory
@@ -169,6 +203,26 @@ static std::string trimRight(std::string s) { while (!s.empty() && s.back() == '
 int main() {
     clk::init(mono);
     simMs = 1000000;
+
+    {   // ---------------- IC-7100 band change: mode/DATA read back and sent again until the radio has them
+        const char* dir = "test/out/cat";
+        mkdir("test/out", 0755); mkdir(dir, 0755); cleanDir(dir);
+        App app; FakeIcom f; f.r = &app.radio;
+        app.radio.write = [&f](const uint8_t* d, size_t n) { f.rx(d, n, simMs); return true; };
+        app.begin(dir);
+        app.radio.setProto(RP_CIV);
+        app.usbSerial = true; app.usbAudio = true;
+        auto ticks = [&](int ms) { for (int i = 0; i < ms / 10; i++) { simMs += 10; f.tick(simMs); app.tick(); } };
+        ticks(3000);
+        CHECK(app.radio.connected());
+        app.command("mode", {{"m", "APRS"}}); ticks(12000);
+        CHECK(f.freq == 144390000 && f.mode == 5 && f.data == 1);          // FM-D, though the 2 m band stack said USB-D
+        app.command("mode", {{"m", "FT8"}}); ticks(12000);
+        CHECK(f.freq < 30000000 && f.mode == 1 && f.data == 1);            // USB-D, though the HF band stack said USB
+        app.command("mode", {{"m", "FT4"}}); ticks(12000);                // same band: taken at once
+        CHECK(f.mode == 1 && f.data == 1);
+        printf("    IC-7100 band change: FM-D / USB-D held against the band stack\n");
+    }
 
     {   // ---------------- Icom "my position" (23 00): IC-705 answer with a fix at 37 52.313 N, 112 32.560 E
         const uint8_t pos[27] = {0x37, 0x52, 0x31, 0x30, 0x01, 0x01, 0x12, 0x32, 0x56, 0x00, 0x01, 0x00, 0x78, 0x70, 0x00,

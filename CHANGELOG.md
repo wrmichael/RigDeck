@@ -1,5 +1,13 @@
 # Changes
 
+## 1.1.49-beta
+- **Icom: the mode after a mode change is checked and sent again** (IC-7100, 2026-12-12: switching to FT8/FT4 left
+  the radio in USB without DATA, and switching to APRS left it in USB-D instead of FM-D). Changing band makes the
+  radio load that band's last mode a moment after the frequency, over the mode RigDeck had just sent. RigDeck now
+  reads the mode and DATA back 2.5 s later and sends USB-D / FM-D again, up to three times; each repeat is logged
+  ("radio mode: reads mode 1 data 0, wanted USB-D: sent again"), and if the radio still has not taken it, the
+  status line asks to set it on the radio.
+
 ## 1.1.48-beta
 - **FTX-1 recognised by its PC answer, not only by ID 800:** the mobile FTX-1's console logs show no FT0 before
   TX1, so the FTX-1-only steps never ran on it: transmit on MAIN (FT0) before every FT8 transmission (added after
