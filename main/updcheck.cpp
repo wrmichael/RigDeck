@@ -26,6 +26,7 @@ static void task(void*) {
         int waitMin = 60;                                 // not reached (no home network or site): try again in an hour
         if (s_app->staStatus().state == "connected") {
             std::string e1, e2;
+            web_wait_rx(*s_app);
             // Each board has its own folder on the site (RIGDECK_SITE_DIR: "" for the 7B, "nano/" for the NANO).
             std::string st = versionAt(std::string("https://wrmichael.github.io/RigDeck/") + RIGDECK_SITE_DIR + "stable/manifest.json", e1);
             std::string be = versionAt(std::string("https://wrmichael.github.io/RigDeck/") + RIGDECK_SITE_DIR + "manifest.json", e2);

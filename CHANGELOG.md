@@ -1,5 +1,12 @@
 # Changes
 
+## 1.1.50-beta
+- **Update check and K0DOG download wait for a receive slot:** each HTTPS connection to the RigDeck site takes
+  about 25-45 kB of the internal RAM that the USB host and the Wi-Fi link also need. On the mobile unit
+  (2026-12-13) the update check and the K0DOG check ran while it was transmitting, and the DMA-capable internal
+  RAM went down to 26 kB. These background checks now start right after a transmission ends (FT8 and FT4 send at
+  most every other slot, so a receive slot follows), or after 20 s without transmitting.
+
 ## 1.1.49-beta
 - **Icom: the mode after a mode change is checked and sent again** (IC-7100, 2026-12-12: switching to FT8/FT4 left
   the radio in USB without DATA, and switching to APRS left it in USB-D instead of FM-D). Changing band makes the

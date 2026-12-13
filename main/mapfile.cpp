@@ -107,6 +107,21 @@ static void fmsg(const std::string& m) {
     s_fMsgUs = esp_timer_get_time();
 }
 
+// FT8 / FT4 send at most every other slot, so right after a transmission ends a whole receive slot follows: the
+// fetch (about 1 s) fits in it. Without transmitting, 20 s of quiet is enough.
+void web_wait_rx(App& app) {
+    bool sawTx = false;
+    int quietMs = 0;
+    for (int ms = 0; ms < 180000; ms += 100) {
+        if (app.txOnNow()) { sawTx = true; quietMs = 0; }
+        else {
+            if (sawTx) return;                            // just ended
+            if ((quietMs += 100) >= 20000) return;
+        }
+        vTaskDelay(pdMS_TO_TICKS(100));
+    }
+}
+
 // GET url; each piece of the body goes to sink (false = stop). Returns "" or why it failed.
 std::string web_get(const std::string& url, const std::function<bool(const char*, int, int64_t)>& sink) {
     esp_http_client_config_t c = {};

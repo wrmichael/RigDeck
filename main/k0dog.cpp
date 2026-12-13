@@ -90,12 +90,14 @@ static void syncTask(void*) {
             s_app->k0dogReady = installed();
             if (s_app->staStatus().state == "connected") {
                 std::string js, err;
+                web_wait_rx(*s_app);
                 err = web_get(std::string(kSite) + "k0dog.json", [&](const char* p, int n, int64_t) { js.append(p, n); return js.size() < 2048; });
                 std::string ver = jsonStr(js, "version");
                 if (err.empty() && !ver.empty()) {
                     bool ok = true;
                     if (ver != jsonStr(readSmall(path("k0dog.json")), "version") || !installed()) {
                         ESP_LOGI(TAG, "getting K0DOG %s from the RigDeck site", ver.c_str());
+                        web_wait_rx(*s_app);
                         for (const auto& f : kFiles) {
                             long want = jsonNum(js, f.name);
                             if (want <= 0 || (size_t)want > kMaxFile || !download(f.name, (size_t)want, err)) { ok = false; break; }
