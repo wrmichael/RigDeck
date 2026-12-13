@@ -204,5 +204,6 @@ void web_start(App& app) {
     usbdiag_register(srv);
     mapfile_register(srv);
     k0dog_register(srv);
+    mailer_register(srv, *s_app);
 #endif
 }

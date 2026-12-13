@@ -77,6 +77,14 @@ bool Settings::set(const std::string& k, const std::string& v) {
     if (k == "apPass") { if (!v.empty() && (v.size() < 8 || v.size() > 63)) return false; apPass = v; return true; }
     if (k == "staSsid") { if (v.size() > 32) return false; staSsid = v; return true; }
     if (k == "staPass") { if (v.size() > 63) return false; staPass = v; return true; }
+    if (k == "mailHost" || k == "mailUser" || k == "mailPass" || k == "mailTo") {
+        // No line breaks or control characters: these go into SMTP commands
+        if (v.size() > (k == "mailTo" ? 200u : 80u)) return false;
+        for (unsigned char ch : v) if (ch < 32) return false;
+        if (k != "mailPass" && v.find(' ') != std::string::npos && k != "mailTo") return false;
+        (k == "mailHost" ? mailHost : k == "mailUser" ? mailUser : k == "mailPass" ? mailPass : mailTo) = v;
+        return true;
+    }
     if (k == "logHost") { if (v.size() > 63) return false; logHost = v; return true; }
     if (k == "civAddr") return toInt(v, 1, 0xDF, civAddr);
     if (k == "civBaud") return toInt(v, 4800, 115200, civBaud);
@@ -160,6 +168,7 @@ bool Settings::set(const std::string& k, const std::string& v) {
     if (k == "rfPower") return toInt(v, -1, 100, rfPower);
     if (k == "logProto") return toInt(v, 0, 3, logProto);
     if (k == "logPort") return toInt(v, 1, 65535, logPort);
+    if (k == "mailPort") return toInt(v, 1, 65535, mailPort);
     if (k == "cwWpm") return toInt(v, 20, 50, cwWpm);
     if (k == "cwDecFreq") return toInt(v, 200, 2900, cwDecFreq);
     if (k == "tuneRadio") return toInt(v, 0, 1, tuneRadio);
@@ -253,7 +262,8 @@ std::string Settings::serialize(bool secrets) const {
     auto S = [&](const char* k, const std::string& v) { s += k; s += '='; s += v; s += '\n'; };
     auto I = [&](const char* k, int v) { snprintf(b, sizeof b, "%d", v); S(k, b); };
     S("rigName", rigName); S("call", call); S("grid", grid); S("op", op); S("mySig", mySig); S("mySigInfo", mySigInfo); S("cqTag", cqTag); S("apSsid", apSsid); S("staSsid", staSsid); S("logHost", logHost);
-    if (secrets) { S("apPass", apPass); S("staPass", staPass); }
+    S("mailHost", mailHost); S("mailUser", mailUser); S("mailTo", mailTo); I("mailPort", mailPort);
+    if (secrets) { S("apPass", apPass); S("staPass", staPass); S("mailPass", mailPass); }
     I("gridGps", gridGps); I("radioType", radioType); I("pttMethod", pttMethod); I("catRts", catRts); I("spkRadio", spkRadio); I("spkVol", spkVol); I("logMapN", logMapN);
     I("ctWpm", ctWpm); I("ctEff", ctEff); I("ctTone", ctTone); I("ctVol", ctVol); I("ctOrder", ctOrder); I("ctN", ctN); I("ctAuto", ctAuto); I("ctKey", ctKey);
     I("ctGroups", ctGroups); I("ctGlen", ctGlen); I("ctList", ctList); I("ctOnce", ctOnce); I("ctQstyle", ctQstyle); S("ctStats", ctStats); I("dialMode", dialMode); I("dialData", dialData); s += "dialHz=" + std::to_string(dialHz) + "\n"; I("catBaud", catBaud); I("keyWpm", keyWpm); I("macroRptSec", macroRptSec); I("bootAskCq", bootAskCq); I("bootAskLog", bootAskLog); I("macroRptN", macroRptN);
@@ -298,6 +308,7 @@ std::string Settings::json() const {
     }
     o += std::string(",\"apPassSet\":") + (apPass.empty() ? "false" : "true");
     o += std::string(",\"staPassSet\":") + (staPass.empty() ? "false" : "true");
+    o += std::string(",\"mailPassSet\":") + (mailPass.empty() ? "false" : "true");
     return o + "}";
 }
 

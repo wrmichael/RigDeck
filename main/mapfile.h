@@ -16,3 +16,5 @@ void updcheck_start(App& app);
 // K0DOG game: downloaded to the microSD card and served from there (k0dog.cpp).
 void k0dog_start(App& app);
 void k0dog_register(httpd_handle_t srv);
+// Emailing the log (mailer.cpp): POST /api/mail a=send&f=cur|all, a=stat.
+void mailer_register(httpd_handle_t srv, App& app);

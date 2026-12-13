@@ -287,6 +287,12 @@ table.imp th{color:var(--dim);font-weight:500}
       <button id="clrlog">Clear current log</button>
     </div>
     <div class="row">
+      <button id="mlCur" title="The board emails the current log as an ADIF attachment (Settings, Log, Email)">&#9993; Email current log</button>
+      <button id="mlAll" title="The board emails the archive as an ADIF attachment">&#9993; Email archive</button>
+      <button id="shCur" hidden title="Opens this device's share menu (Mail, Messages, Drive ...) with the current log attached">Share current log</button>
+      <span id="mlMsg" class="hint"></span>
+    </div>
+    <div class="row">
       <select id="lgFile"><option value="cur">Current log</option><option value="all">Archive (everything)</option></select>
       <input id="lgQ" size="10" placeholder="Find call">
       <button id="lgPrev">&lsaquo; Newer</button><span id="lgPage" class="hint"></span><button id="lgNext">Older &rsaquo;</button>
@@ -535,9 +541,15 @@ table.imp th{color:var(--dim);font-weight:500}
       <label for="s_logProto">Send log to</label><select id="s_logProto"><option value="0">Nowhere (file only)</option><option value="1">TCP, ADIF text</option><option value="2">UDP, ADIF text</option><option value="3">UDP, WSJT-X format</option></select>
       <label for="s_logHost">Logger address</label><input id="s_logHost" placeholder="192.168.4.2">
       <label for="s_logPort">Logger port</label><input id="s_logPort" inputmode="numeric">
+      <label for="s_mailHost">Email: mail server</label><input id="s_mailHost" placeholder="smtp.gmail.com">
+      <label for="s_mailPort">Email: port (SSL/TLS)</label><input id="s_mailPort" inputmode="numeric" placeholder="465">
+      <label for="s_mailUser">Email: login (sender address)</label><input id="s_mailUser" autocomplete="off" placeholder="you@gmail.com">
+      <label for="s_mailPass">Email: password</label><input id="s_mailPass" type="password" placeholder="unchanged" autocomplete="new-password">
+      <label for="s_mailTo">Email: send to</label><input id="s_mailTo" placeholder="address, another address">
       <label for="s_logMapN">Contacts on the map</label><input id="s_logMapN" type="number" min="10" max="2000" style="width:90px">
     </div>
     <p class="hint">Each logged contact can also go to a logging program on your network, as ADIF text over TCP or UDP, or in the WSJT-X format. The log files on the device and the downloads on the Log tab are kept either way.</p>
+    <p class="hint"><b>Email</b>: the Email buttons on the Log tab make the board itself send the log as an ADIF attachment, so it works from any phone or browser; RigDeck needs a home network with internet at that moment. It connects with SSL/TLS from the start (port 465); a mail server that only offers port 587 (STARTTLS) does not work here yet. For Gmail: server smtp.gmail.com, port 465, your Gmail address as the login, and an app password (Google account, Security, 2-Step Verification, App passwords; type it without spaces), not your normal password. The password is kept on the board and is not shown or exported.</p>
     <p class="hint"><b>Contacts on the map</b>: the touch screen's contacts map (Logbook, Map) shows where the newest this many contacts in the log are, from their grid squares, coloured by band. It draws on the same map file as APRS (Settings, APRS).</p>
   </div>
   <div class="setsub hide" data-st="gps">
@@ -1359,7 +1371,7 @@ $("setImp").onchange=async()=>{
   impData={};const rows=[];
   for(const line of text.split(/\r?\n/)){
     const m=line.match(/^([A-Za-z][A-Za-z0-9]*)=(.*)$/);if(!m)continue;
-    const [,k,v]=m;if(k==="apPass"||k==="staPass")continue;
+    const [,k,v]=m;if(k==="apPass"||k==="staPass"||k==="mailPass")continue;
     if(!(k in now)||String(now[k])===v)continue;
     impData[k]=v;rows.push(`<tr><td><input type="checkbox" data-k="${esc(k)}" ${IMP_LOCAL.has(k)?"":"checked"} aria-label="Apply ${esc(k)}"></td><td>${esc(k)}</td><td>${esc(now[k])}</td><td>${esc(v)}</td></tr>`);
   }
@@ -1396,6 +1408,35 @@ async function dgPost(body){
   try{const r=await fetch("/api/lab",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams(body)});$("dgOut").textContent=await r.text();}
   catch(e){$("dgOut").textContent="No answer from the board.";}
 }
+// Emailing the log: the board sends it (mailer.cpp); the page asks how it is going until it is done.
+async function mailPost(a,f){
+  try{const r=await fetch("/api/mail",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams(f?{a,f}:{a})});return await r.json();}
+  catch(e){return {busy:false,msg:"No answer from the board."};}
+}
+async function mailSend(f){
+  if(demo){$("mlMsg").textContent="(demo)";return;}
+  let j=await mailPost("send",f);$("mlMsg").textContent=j.msg||"";
+  while(j.busy){await new Promise(r=>setTimeout(r,1500));j=await mailPost("stat");$("mlMsg").textContent=j.msg||"";}
+}
+$("mlCur").onclick=()=>mailSend("cur");
+$("mlAll").onclick=()=>mailSend("all");
+// Share menu with the file attached: only where the browser allows it (secure pages: https, e.g. through Tailscale).
+let shFile=null;
+(function(){try{$("shCur").hidden=!(window.isSecureContext&&navigator.canShare&&navigator.canShare({files:[new File(["x"],"t.adi",{type:"text/plain"})]}));}catch(e){}})();
+$("shCur").onclick=async()=>{
+  try{
+    if(!shFile){
+      const t=await (await fetch("/log.adi",{cache:"no-store"})).text();
+      const d=new Date(),p=n=>String(n).padStart(2,"0");
+      shFile=new File([t],dlName(d.getUTCFullYear()+p(d.getUTCMonth()+1)+p(d.getUTCDate())+"-"+p(d.getUTCHours())+p(d.getUTCMinutes()),"current","adi"),{type:"text/plain"});
+    }
+    await navigator.share({files:[shFile],title:shFile.name});
+    shFile=null;$("shCur").textContent="Share current log";$("mlMsg").textContent="";
+  }catch(e){
+    if(e&&e.name==="NotAllowedError"&&shFile){$("shCur").textContent="Tap again to share";}   // the fetch took too long for the browser
+    else{shFile=null;$("shCur").textContent="Share current log";if(e&&e.name!=="AbortError")$("mlMsg").textContent="Could not share: "+(e.message||e);}
+  }
+};
 $("dgRecent").onclick=async()=>{
   try{const t=await (await fetch("/api/recentlog",{cache:"no-store"})).text();
     const d=new Date(),p=n=>String(n).padStart(2,"0");

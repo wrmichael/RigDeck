@@ -53,6 +53,10 @@ struct Settings {
     int logProto = LOG_NONE;
     std::string logHost;
     int logPort = 2237;
+    // Emailing the log (web page, Log tab): SMTP over SSL/TLS (port 465), login = sender address
+    std::string mailHost = "smtp.gmail.com";
+    int mailPort = 465;
+    std::string mailUser, mailPass, mailTo;  // mailTo: one or more addresses, comma-separated
     int cwWpm = 40;                      // FT-CW speed; both stations must use the same value
     int cwDecFreq = 700;                 // CW decoder pitch, Hz (the radio's CW pitch; FT-CW follows the waterfall tap)
     int keyWpm = 0;                      // logger: keyer speed sent to the radio when it connects (0 = leave it alone)

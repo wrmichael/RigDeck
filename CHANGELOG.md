@@ -1,6 +1,13 @@
 # Changes
 
 ## 1.1.50-beta
+- **Email the log** (web page, Log tab: **Email current log**, **Email archive**): the board sends the ADIF file
+  as an attachment through your mail account (Settings, Log: mail server, port, login, password, send to). SSL/TLS
+  on port 465 (e.g. Gmail with an app password); servers that only offer 587 (STARTTLS) are not supported yet. Waits
+  for a receive slot when transmitting. The password is kept on the board, not shown or exported; the addresses
+  are not written to the console log. The download buttons stay.
+- **Share current log** (Log tab): the phone's share menu with the file attached, where the browser allows it
+  (only on https pages, so hidden on the board's usual http address).
 - **Update check and K0DOG download wait for a receive slot:** each HTTPS connection to the RigDeck site takes
   about 25-45 kB of the internal RAM that the USB host and the Wi-Fi link also need. On the mobile unit
   (2026-12-13) the update check and the K0DOG check ran while it was transmitting, and the DMA-capable internal

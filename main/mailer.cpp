@@ -1,0 +1,251 @@
+// Emailing the log from the web page (Log tab): the board itself sends the ADIF file as an attachment, over SMTP with
+// SSL/TLS from the start (port 465; servers that only offer STARTTLS on 587 are not supported). Settings: mailHost,
+// mailPort, mailUser (login and sender), mailPass, mailTo. One POST handler: /api/mail with a=send&f=cur|all starts a
+// send, a=stat says how it is going. The addresses are not written to the console log.
+#include "mapfile.h"
+#include <atomic>
+#include <cstring>
+#include <ctime>
+#include <mutex>
+#include <string>
+#include <vector>
+#include <sys/stat.h>
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+#include "esp_log.h"
+#include "esp_tls.h"
+#include "esp_crt_bundle.h"
+#include "esp_app_desc.h"
+#include "mbedtls/base64.h"
+
+static const char* TAG = "mail";
+static App* s_app = nullptr;
+static std::atomic<bool> s_busy{false};
+static std::mutex s_mtx;
+static std::string s_msg;
+
+struct Job {
+    std::string host, user, pass, to, call, rig, path, what;
+    int port = 465;
+};
+
+static void msg(const std::string& m) {
+    std::lock_guard<std::mutex> lk(s_mtx);
+    s_msg = m;
+}
+
+static std::string b64(const std::string& in) {
+    size_t olen = 0;
+    std::vector<unsigned char> out(4 * ((in.size() + 2) / 3) + 1);
+    mbedtls_base64_encode(out.data(), out.size(), &olen, (const unsigned char*)in.data(), in.size());
+    return std::string((const char*)out.data(), olen);
+}
+
+static std::string safeName(const std::string& t) {
+    std::string o;
+    for (char c : t) o += (isalnum((unsigned char)c) || c == '.' || c == '_') ? c : '_';
+    while (!o.empty() && o.front() == '_') o.erase(0, 1);
+    while (!o.empty() && o.back() == '_') o.pop_back();
+    return o;
+}
+
+class Smtp {
+public:
+    ~Smtp() { if (tls_) esp_tls_conn_destroy(tls_); }
+    std::string err;            // "" or what went wrong (with the server's answer)
+    std::string lastCode;       // the server's last reply code, for the console log
+
+    bool open(const std::string& host, int port) {
+        esp_tls_cfg_t c = {};
+        c.crt_bundle_attach = esp_crt_bundle_attach;
+        c.timeout_ms = 20000;
+        tls_ = esp_tls_init();
+        if (!tls_) { err = "not enough memory for the secure connection"; return false; }
+        if (esp_tls_conn_new_sync(host.c_str(), host.size(), port, &c, tls_) != 1) {
+            err = "could not connect to " + host + ":" + std::to_string(port) + " over SSL/TLS (internet? server name and port?)";
+            return false;
+        }
+        return true;
+    }
+    bool write(const char* p, size_t n) {
+        while (n > 0) {
+            ssize_t w = esp_tls_conn_write(tls_, p, n);
+            if (w == ESP_TLS_ERR_SSL_WANT_READ || w == ESP_TLS_ERR_SSL_WANT_WRITE) continue;
+            if (w <= 0) { err = "the connection was closed while sending"; return false; }
+            p += w;
+            n -= (size_t)w;
+        }
+        return true;
+    }
+    bool write(const std::string& s) { return write(s.data(), s.size()); }
+    // Reads one reply (all its lines); true when its code starts with want.
+    bool reply(char want, const char* step) {
+        std::string line, all;
+        for (;;) {
+            char ch;
+            ssize_t r = esp_tls_conn_read(tls_, &ch, 1);
+            if (r == ESP_TLS_ERR_SSL_WANT_READ || r == ESP_TLS_ERR_SSL_WANT_WRITE) continue;
+            if (r <= 0) { err = std::string("no answer from the mail server (") + step + ")"; return false; }
+            if (ch == '\r') continue;
+            if (ch != '\n') { if (line.size() < 300) line += ch; continue; }
+            all = line;
+            if (line.size() < 4 || line[3] != '-') break;                    // "250-..." lines continue
+            line.clear();
+        }
+        lastCode = all.substr(0, 3);
+        if (all.empty() || all[0] != want) {
+            err = std::string("the mail server refused ") + step + ": " + all;
+            return false;
+        }
+        return true;
+    }
+    bool cmd(const std::string& c, char want, const char* step) { return write(c + "\r\n") && reply(want, step); }
+private:
+    esp_tls_t* tls_ = nullptr;
+};
+
+static std::vector<std::string> addresses(const std::string& s) {
+    std::vector<std::string> v;
+    std::string cur;
+    for (char c : s + ",") {
+        if (c == ',' || c == ';' || c == ' ') { if (!cur.empty()) v.push_back(cur); cur.clear(); }
+        else cur += c;
+    }
+    return v;
+}
+
+static std::string send(const Job& j) {
+    struct stat st;
+    if (stat(j.path.c_str(), &st) != 0) return "the " + j.what + " is empty: nothing to send";
+    if (st.st_size > 15 * 1024 * 1024) return "the file is too big to email (" + std::to_string(st.st_size / 1048576) + " MB): download it instead";
+    auto to = addresses(j.to);
+    if (to.empty()) return "no address to send to (Settings, Log, Email)";
+
+    msg("Email: waiting for a receive slot ...");
+    web_wait_rx(*s_app);                              // the secure connection's memory is not taken while transmitting
+    msg("Email: connecting to " + j.host + " ...");
+    Smtp m;
+    if (!m.open(j.host, j.port)) return m.err;
+    if (!m.reply('2', "the connection")) return m.err;
+    if (!m.cmd("EHLO rigdeck", '2', "the greeting")) return m.err;
+    if (!m.cmd("AUTH LOGIN", '3', "the login")) return m.err;
+    if (!m.cmd(b64(j.user), '3', "the login name")) return m.err;
+    if (!m.cmd(b64(j.pass), '2', "the login (name or password)")) return m.err;
+    if (!m.cmd("MAIL FROM:<" + j.user + ">", '2', "the sender")) return m.err;
+    for (auto& a : to) if (!m.cmd("RCPT TO:<" + a + ">", '2', "an address")) return m.err;
+    if (!m.cmd("DATA", '3', "the message")) return m.err;
+
+    time_t now = time(nullptr);
+    struct tm t;
+    gmtime_r(&now, &t);
+    char date[48], stamp[24];
+    strftime(date, sizeof date, "%a, %d %b %Y %H:%M:%S +0000", &t);
+    strftime(stamp, sizeof stamp, "%Y%m%d-%H%M", &t);
+    std::string call = safeName(j.call), rig = safeName(j.rig);
+    std::string file = (rig.empty() ? "" : rig + "-") + (call.empty() ? "RigDeck" : call) + "-" + stamp + "-" + (j.what == "log archive" ? "archive" : "current") + ".adi";
+    std::string subject = "RigDeck " + (call.empty() ? std::string("log") : j.call) + ": " + j.what + " " + stamp + " UTC";
+    std::string toHdr;
+    for (auto& a : to) toHdr += (toHdr.empty() ? "" : ", ") + a;
+    const char* bnd = "RigDeck-part-boundary-7d3f";
+    std::string h = "From: RigDeck <" + j.user + ">\r\nTo: " + toHdr + "\r\nSubject: " + subject + "\r\nDate: " + date +
+                    "\r\nMIME-Version: 1.0\r\nContent-Type: multipart/mixed; boundary=\"" + bnd + "\"\r\n\r\n" +
+                    "--" + bnd + "\r\nContent-Type: text/plain; charset=utf-8\r\n\r\n" +
+                    "The " + j.what + " from RigDeck " + (rig.empty() ? "" : j.rig + " ") + "(" + esp_app_get_description()->version +
+                    "), station " + j.call + ", is attached as an ADIF file.\r\n\r\n" +
+                    "--" + bnd + "\r\nContent-Type: application/octet-stream; name=\"" + file + "\"\r\n" +
+                    "Content-Transfer-Encoding: base64\r\nContent-Disposition: attachment; filename=\"" + file + "\"\r\n\r\n";
+    if (!m.write(h)) return m.err;
+
+    FILE* f = fopen(j.path.c_str(), "rb");
+    if (!f) return "could not open the " + j.what;
+    msg("Email: sending " + std::to_string((st.st_size + 1023) / 1024) + " kB ...");
+    static unsigned char in[57 * 32];                 // 57 bytes = one 76-character base64 line
+    static unsigned char out[78 * 32 + 4];
+    size_t n;
+    bool ok = true;
+    while (ok && (n = fread(in, 1, sizeof in, f)) > 0) {
+        size_t o = 0;
+        for (size_t i = 0; i < n; i += 57) {
+            size_t len = n - i < 57 ? n - i : 57, w = 0;
+            mbedtls_base64_encode(out + o, sizeof out - o, &w, in + i, len);
+            o += w;
+            out[o++] = '\r';
+            out[o++] = '\n';
+        }
+        ok = m.write((const char*)out, o);
+    }
+    fclose(f);
+    if (!ok) return m.err;
+    if (!m.write(std::string("--") + bnd + "--\r\n.\r\n")) return m.err;
+    if (!m.reply('2', "the message")) return m.err;
+    m.cmd("QUIT", '2', "quit");
+    return "";
+}
+
+static Job* s_job = nullptr;
+
+static void task(void*) {
+    std::string e = send(*s_job);
+    size_t nTo = addresses(s_job->to).size();
+    if (e.empty()) {
+        msg("Email: " + s_job->what + " sent to " + s_job->to);
+        if (s_app->logFn) s_app->logFn(("email: " + s_job->what + " sent to " + std::to_string(nTo) + " address(es)").c_str());
+    } else {
+        msg("Email not sent: " + e);
+        ESP_LOGW(TAG, "%s not sent (a reason is on the web page)", s_job->what.c_str());
+    }
+    delete s_job;
+    s_job = nullptr;
+    s_busy = false;
+    vTaskDelete(nullptr);
+}
+
+static std::string qarg(const std::string& q, const char* k) {
+    char v[16] = "";
+    httpd_query_key_value(q.c_str(), k, v, sizeof v);
+    return v;
+}
+
+static esp_err_t hMail(httpd_req_t* req) {
+    char body[64] = "";
+    int n = req->content_len < sizeof body - 1 ? httpd_req_recv(req, body, req->content_len) : 0;
+    body[n > 0 ? n : 0] = 0;
+    std::string q = body, a = qarg(q, "a"), r;
+    httpd_resp_set_type(req, "application/json");
+    httpd_resp_set_hdr(req, "Cache-Control", "no-store");
+    auto jstr = [](const std::string& s) {
+        std::string o = "\"";
+        for (unsigned char c : s) { if (c == '"' || c == '\\') o += '\\'; if (c >= 32) o += (char)c; }
+        return o + "\"";
+    };
+    if (a == "send") {
+        const Settings& c = s_app->cfg;
+        std::string f = qarg(q, "f");
+        if (c.mailUser.empty() || c.mailPass.empty() || c.mailTo.empty() || c.mailHost.empty())
+            msg("Email: fill in the email settings first (Settings, Log: mail server, login, password, send to)");
+        else if (s_app->staStatus().state != "connected")
+            msg("Email: RigDeck needs a home network with internet for this (Settings, Wi-Fi)");
+        else if (s_busy.exchange(true)) msg("Email: one is being sent already");
+        else {
+            s_job = new Job{c.mailHost, c.mailUser, c.mailPass, c.mailTo, c.call, c.rigName, s_app->logFile(f == "all"),
+                            f == "all" ? "log archive" : "current log", c.mailPort};
+            msg("Email: starting ...");
+            if (xTaskCreate(task, "mail", 10240, nullptr, 3, nullptr) != pdPASS) {
+                delete s_job;
+                s_job = nullptr;
+                s_busy = false;
+                msg("Email: not enough memory to start");
+            }
+        }
+    }
+    std::string m;
+    { std::lock_guard<std::mutex> lk(s_mtx); m = s_msg; }
+    r = std::string("{\"busy\":") + (s_busy ? "true" : "false") + ",\"msg\":" + jstr(m) + "}";
+    return httpd_resp_send(req, r.data(), r.size());
+}
+
+void mailer_register(httpd_handle_t srv, App& app) {
+    s_app = &app;
+    static const httpd_uri_t u = {"/api/mail", HTTP_POST, hMail, nullptr};
+    httpd_register_uri_handler(srv, &u);
+}
