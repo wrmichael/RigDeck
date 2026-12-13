@@ -890,6 +890,38 @@ int main() {
             CHECK(okr(app.command("cwsend", {{"text", "tu"}})));       // another message ends the repeat
             for (int i = 0; i < 3000; i++) { simMs += 10; app.tick(); }
             CHECK((f.keyed.size() - k0) / 24 == 2);
+            // a macro pressed that cannot be sent (no callsign) still ends the repeat
+            CHECK(okr(app.command("macro", {{"n", "1"}, {"repeat", "1"}})));
+            CHECK(!okr(app.command("macro", {{"n", "3"}})));
+            CHECK(app.stateJson(0, 0, false, 0).find("\"rpt\"") == std::string::npos);
+            // keyed by hand between two: the radio transmits after the message ended and before the next one
+            auto runPtt = [&](int ms, bool p) { f.tx = p; for (int i = 0; i < ms / 10; i++) { simMs += 10; app.tick(); } };   // the radio reports it (TQ)
+            CHECK(okr(app.command("set", {{"macroRptN", "5"}, {"macroRptSec", "3"}})));
+            runPtt(300, false);                                        // the one above goes out first
+            k0 = f.keyed.size();
+            CHECK(okr(app.command("macro", {{"n", "1"}, {"repeat", "1"}})));
+            runPtt((int)one - 300, true);                              // our CQ (with a break-in gap in it)
+            runPtt(200, false);
+            runPtt(400, true);
+            runPtt(1100, false);                                       // it ended
+            CHECK(app.stateJson(0, 0, false, 0).find("\"rpt\"") != std::string::npos);
+            runPtt(1500, true);                                        // the paddle (the radio's TX state is polled)
+            CHECK(app.stateJson(0, 0, false, 0).find("\"rpt\"") == std::string::npos);
+            runPtt(5000, false);
+            CHECK((f.keyed.size() - k0) / 24 == 1);
+            // keyed by hand right after it, without a gap: still transmitting long after the message should have ended
+            CHECK(okr(app.command("macro", {{"n", "1"}, {"repeat", "1"}})));
+            runPtt((int)one + 4000 + (int)one / 3 + 300, true);
+            CHECK(app.stateJson(0, 0, false, 0).find("\"rpt\"") == std::string::npos);
+            runPtt(5000, false);
+            // the dial moved
+            CHECK(okr(app.command("macro", {{"n", "1"}, {"repeat", "1"}})));
+            runPtt(200, false);
+            app.radio.freq = app.radio.freq.load() + 2000;
+            runPtt(100, false);
+            CHECK(app.stateJson(0, 0, false, 0).find("\"rpt\"") == std::string::npos);
+            app.radio.freq = app.radio.freq.load() - 2000;
+            runPtt(15000, false);
             printf("    macro repeat: %lld ms per CQ, second one at %d ms\n", (long long)one, sent2At);
         }
         CHECK(okr(app.command("logqso", {{"call", "K1ABC"}, {"mode", "CW"}, {"rs", "579"}})));

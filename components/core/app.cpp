@@ -1173,6 +1173,24 @@ void App::tick() {
     }
     wasConn_ = conn;
     radio.subWanted = cfg.aprsSub > 0 && mode_ != DM_APRS;         // FTX-1: SUB's frequency and mode read
+    if (!rptText_.empty() && conn) {                                   // the operator taking over ends a repeat
+        bool p = radio.pttState.load();
+        int64_t endAt = rptSent_ + macroMs(rptText_);                  // when the message should have ended
+        uint64_t f = radio.freq.load();
+        if (f && rptFreq_ && (f > rptFreq_ + 500 || f + 500 < rptFreq_)) {
+            stopRepeat("frequency changed");
+            status("CW repeat stopped: the frequency changed");
+        } else if (p && rptTxEnd_) {
+            stopRepeat("the radio was keyed by hand (paddle or key)");
+            status("CW repeat stopped: you keyed the radio");
+        } else if (p && mono > endAt + 4000 + (endAt - rptSent_) / 3) {      // room for a slower keyer than set
+            stopRepeat("the radio kept transmitting after the message (keyed by hand?)");
+            status("CW repeat stopped: you keyed the radio");
+        } else if (p) rptTxSeen_ = true;
+        // Ended: not transmitting a while after it should have ended (a break-in gap between words, read by a poll,
+        // must not count: the radio's TX state is only read every second or two).
+        else if (rptTxSeen_ && !rptTxEnd_ && mono > endAt + 800) rptTxEnd_ = mono;
+    }
     if (!rptText_.empty() && mono >= rptNext_) {                       // a long-pressed CW macro: the next one
         int rm = radio.mode.load();
         if (!conn) stopRepeat("radio disconnected");
@@ -1180,6 +1198,7 @@ void App::tick() {
         else if (txState_ == ST_TX || radio.pttState.load()) rptNext_ = mono + 500;   // still sending: a little later
         else {
             radio.sendCw(rptText_);
+            rptMark(mono);
             rptDone_++;
             rptLeft_--;
             status("CW repeat " + std::to_string(rptDone_) + "/" + std::to_string(rptN_) + ": " + upperTrim(rptText_));
@@ -1561,6 +1580,10 @@ bool App::aprsBeaconsOn() const {
 // Beacons every "beacon interval" minutes, the first one a minute after it is switched on; messages and acks too.
 bool App::aprsSubTick(int64_t mono) {                              // mtx_ held, not transmitting
     if (cfg.aprsSub != 2 || mode_ == DM_APRS || !radio.connected()) { subNextBeacon_ = 0; return false; }
+    // Only between FT8 / FT4 transmissions: not in the other modes, and not with the radio in CW (its keyer and the
+    // macros send on MAIN, and FT1 would move the transmitter to SUB in the middle).
+    int rmode = radio.mode.load();
+    if ((mode_ != DM_FT8 && mode_ != DM_FT4) || rmode == 3 || rmode == 7 || !rptText_.empty()) return false;
     auto note = [&](const std::string& t) {                        // why it waits: logged when it changes, or every 10 min
         if (t != subNote_ || mono - subNoteMono_ > 600000) { logLine("APRS on SUB: " + t); subNote_ = t; subNoteMono_ = mono; }
     };
@@ -2530,6 +2553,9 @@ std::string App::command(const std::string& c, const std::map<std::string, std::
     }
     // ---- CW through the radio's own keyer (logger macros) ----
     if (c == "cwsend" || c == "macro") {
+        bool wasRpt = !rptText_.empty();
+        stopRepeat("another message pressed");                         // any macro pressed ends a repeat, sent or not
+        if (wasRpt) status("CW repeat stopped");
         if (!radio.connected()) return err("Radio not connected");
         if (txState_ == ST_TX) return err("not while transmitting");
         int rm = radio.mode.load();
@@ -2543,8 +2569,7 @@ std::string App::command(const std::string& c, const std::map<std::string, std::
         } else text = arg(a, "text");
         if (upperTrim(text).empty()) return err("nothing to send");
         if (text.size() > Radio::cwMax(radio.proto)) return err("Too long for this radio's keyer");
-        bool wasRpt = !rptText_.empty();
-        stopRepeat(nullptr);                                           // any macro or text sent ends a repeat
+        stopRepeat(nullptr);
         seq.txEnabled = false;
         radio.sendCw(text);
         if (c == "macro" && arg(a, "repeat") == "1" && cfg.macroRptN > 1) {   // long press: send it again and again
@@ -2553,10 +2578,11 @@ std::string App::command(const std::string& c, const std::map<std::string, std::
             rptDone_ = 1;
             rptLeft_ = cfg.macroRptN - 1;
             rptNext_ = clk::monoMs() + macroMs(text) + cfg.macroRptSec * 1000LL;
+            rptMark(clk::monoMs());
+            rptFreq_ = radio.freq.load();
             status("CW repeat 1/" + std::to_string(rptN_) + ": " + upperTrim(text));
             logLine("CW repeat: " + upperTrim(text) + ", " + std::to_string(rptN_) + " times, " + std::to_string(cfg.macroRptSec) + " s apart");
         } else {
-            if (wasRpt) logLine("CW repeat stopped: another message sent");
             status("CW: " + upperTrim(text));
         }
         return ok();

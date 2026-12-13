@@ -250,6 +250,10 @@ private:
     std::string rptText_;                                      // logger: a CW macro repeating (long press)
     int rptLeft_ = 0, rptDone_ = 0, rptN_ = 0;
     int64_t rptNext_ = 0;
+    int64_t rptSent_ = 0, rptTxEnd_ = 0;                       // when the last one was sent / the radio stopped sending it
+    bool rptTxSeen_ = false;                                   // the radio reported sending it
+    uint64_t rptFreq_ = 0;                                     // the dial when the repeat started
+    void rptMark(int64_t mono) { rptSent_ = mono; rptTxEnd_ = 0; rptTxSeen_ = false; }
     void stopRepeat(const char* why);
     bool jobCw_ = false;
     std::atomic<bool> reinit_{true};

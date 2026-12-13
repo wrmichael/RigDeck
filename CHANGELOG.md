@@ -1,6 +1,14 @@
 # Changes
 
 ## 1.1.50-beta
+- **Repeating CW macro stops when you take over** (Wayne, 2026-12-13: other buttons and the paddle did not stop
+  it; the log shows only Stop CW ended it, after 8 of 99): pressing any other macro now stops it even when that
+  macro cannot be sent (before, a macro that needed a callsign was refused and the repeat went on), and so do a
+  frequency change and keying the radio with the paddle or key after a message has ended (seen from the radio's
+  transmit state) or past where the message should have ended.
+- **APRS on SUB only in FT8 / FT4:** the same log shows a beacon keyed on SUB (FT1, TX1) while the radio was in CW
+  between two repeating CQs. Transmitting on SUB now waits while RigDeck is not in FT8 / FT4, while the radio is in
+  CW and while a CW macro repeats.
 - **Email the log** (web page, Log tab: **Email current log**, **Email archive**): the board sends the ADIF file
   as an attachment through your mail account (Settings, Log: mail server, port, login, password, send to). SSL/TLS
   on port 465 (e.g. Gmail with an app password); servers that only offer 587 (STARTTLS) are not supported yet. Waits
