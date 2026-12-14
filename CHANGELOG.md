@@ -1,5 +1,11 @@
 # Changes
 
+## 1.1.51-beta
+- **Email to Gmail:** the first try (IC705B, 2026-12-14) was refused before logging in: the board's certificate
+  bundle had no root for smtp.gmail.com's certificate chain ("No matching trusted root certificate found"). When
+  the bundle cannot check a mail server, RigDeck now tries again with Google's own root certificates (GTS Root R1,
+  R3, R4) built in. The page now says when it is the server's certificate that could not be checked.
+
 ## 1.1.50-beta
 - **Repeating CW macro stops when you take over** (Wayne, 2026-12-13: other buttons and the paddle did not stop
   it; the log shows only Stop CW ended it, after 8 of 99): pressing any other macro now stops it even when that

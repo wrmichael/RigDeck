@@ -17,6 +17,7 @@
 #include "esp_crt_bundle.h"
 #include "esp_app_desc.h"
 #include "mbedtls/base64.h"
+#include "google_roots.h"
 
 static const char* TAG = "mail";
 static App* s_app = nullptr;
@@ -56,16 +57,29 @@ public:
     std::string lastCode;       // the server's last reply code, for the console log
 
     bool open(const std::string& host, int port) {
-        esp_tls_cfg_t c = {};
-        c.crt_bundle_attach = esp_crt_bundle_attach;
-        c.timeout_ms = 20000;
-        tls_ = esp_tls_init();
-        if (!tls_) { err = "not enough memory for the secure connection"; return false; }
-        if (esp_tls_conn_new_sync(host.c_str(), host.size(), port, &c, tls_) != 1) {
-            err = "could not connect to " + host + ":" + std::to_string(port) + " over SSL/TLS (internet? server name and port?)";
-            return false;
+        // First with ESP-IDF's certificate bundle; when that cannot check the server's certificate, again with the
+        // Google roots (smtp.gmail.com, 2026-12-14: its chain ends in a root the bundle does not hold).
+        for (int pass = 0; pass < 2; pass++) {
+            esp_tls_cfg_t c = {};
+            if (pass == 0) c.crt_bundle_attach = esp_crt_bundle_attach;
+            else { c.cacert_buf = (const unsigned char*)kGoogleRoots; c.cacert_bytes = sizeof kGoogleRoots; }
+            c.timeout_ms = 20000;
+            tls_ = esp_tls_init();
+            if (!tls_) { err = "not enough memory for the secure connection"; return false; }
+            if (esp_tls_conn_new_sync(host.c_str(), host.size(), port, &c, tls_) == 1) return true;
+            esp_tls_error_handle_t eh = nullptr;
+            bool handshake = esp_tls_get_error_handle(tls_, &eh) == ESP_OK && eh &&
+                             eh->last_error == ESP_ERR_MBEDTLS_SSL_HANDSHAKE_FAILED;
+            esp_tls_conn_destroy(tls_);
+            tls_ = nullptr;
+            if (!handshake) {
+                err = "could not connect to " + host + ":" + std::to_string(port) + " (internet? server name and port?)";
+                return false;
+            }
+            ESP_LOGI(TAG, "secure connection refused with the certificate bundle%s", pass == 0 ? ", trying the Google roots" : "");
         }
-        return true;
+        err = "connected to " + host + ", but its certificate could not be checked (or it does not speak SSL/TLS on this port)";
+        return false;
     }
     bool write(const char* p, size_t n) {
         while (n > 0) {
