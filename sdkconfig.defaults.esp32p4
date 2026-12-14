@@ -37,3 +37,6 @@ CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE=y
 CONFIG_HEAP_USE_HOOKS=y
 # Start-up screen: the callsign drawn from a TTF (main/logo_font.c).
 CONFIG_LV_USE_TINY_TTF=y
+# TLS (update check, K0DOG, map download, email) buffers in PSRAM: an HTTPS/SMTP connection took up to 27 kB of the
+# internal DMA-capable RAM that USB and the Wi-Fi link need (down to 21 kB on 2026-12-14)
+CONFIG_MBEDTLS_EXTERNAL_MEM_ALLOC=y
