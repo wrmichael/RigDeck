@@ -1,5 +1,13 @@
 # Changes
 
+## 1.1.54-beta
+- **Crash report: the callers, not constants:** the report lists the words on the crashed task's stack that look
+  like code addresses. It took anything in the code's address range, so text and data addresses filled the
+  list and the callers were left out (2026-12-14, mobile unit: three restarts on the same failed heap check in
+  free(), each with only the assert in the report). Now only addresses inside the program's code count, up to
+  20 from 2 kB of stack. The report goes to the console log in pieces ("last crash (more): ..."), because a
+  console log line holds 256 characters.
+
 ## 1.1.53-beta
 - **Heap check, to find what damages memory on the mobile unit:** it restarted after faults on 2026-12-11,
   2026-12-13 and 2026-12-14. On 12-13 the once-a-minute memory report faulted while walking the internal memory

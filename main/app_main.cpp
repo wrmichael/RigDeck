@@ -234,13 +234,16 @@ extern "C" void app_main(void) {
         }
         static char crash[660];
         if (crashinfo_take(crash, sizeof crash)) {
-            ESP_LOGE(TAG, "last crash: %s", crash);
+            // In pieces: a console log line holds 256 characters (sdlog.cpp), the report up to 640.
+            for (size_t at = 0, len = strlen(crash); at < len; at += 200)
+                ESP_LOGE(TAG, "last crash%s: %.200s", at ? " (more)" : "", crash + at);
             // Lines from before the clock is known go into the undated console file; say it again once the clock
             // is set, so the dated console log (the one usually downloaded) has it too.
             if (!clk::valid())
                 xTaskCreate([](void*) {
                     for (int i = 0; i < 300 && !clk::valid(); i++) vTaskDelay(pdMS_TO_TICKS(1000));
-                    ESP_LOGE(TAG, "last crash (before this start, %s): %s", kResetName, crash);
+                    for (size_t at = 0, len = strlen(crash); at < len; at += 200)
+                        ESP_LOGE(TAG, "last crash (before this start, %s)%s: %.200s", kResetName, at ? " (more)" : "", crash + at);
                     vTaskDelete(nullptr);
                 }, "crashlog", 3072, nullptr, 1, nullptr);
         }

@@ -114,11 +114,17 @@ IRAM_ATTR void __wrap_esp_panic_handler(panic_info_t* info) {
         uintptr_t lo = (uintptr_t)sp, end = 0;                     // internal RAM or PSRAM stacks
         if (lo >= 0x4FF00000u && lo < 0x4FFC0000u) end = 0x4FFC0000u;
         else if (lo >= 0x48000000u && lo < 0x4C000000u) end = 0x4C000000u;
+        // Only words inside the code (flash text and IRAM text, from the linker), so constants and data addresses
+        // do not fill the list: after an assert (2026-12-14: heap poisoning in free()) the caller sits deeper,
+        // below assert and abort.
+        extern char _text_start[], _text_end[], _iram_text_start[], _iram_text_end[];
+        const uint32_t t0 = (uint32_t)(uintptr_t)_text_start, t1 = (uint32_t)(uintptr_t)_text_end;
+        const uint32_t i0 = (uint32_t)(uintptr_t)_iram_text_start, i1 = (uint32_t)(uintptr_t)_iram_text_end;
         if (end && (lo & 3) == 0) {
-            for (int i = 0; i < 256 && found < 14; i++) {         // 1 kB of stack above SP
+            for (int i = 0; i < 512 && found < 20; i++) {         // 2 kB of stack above SP
                 if ((uintptr_t)(sp + i) >= end) break;
                 uint32_t v = sp[i];
-                bool code = (v >= 0x40000000u && v < 0x44000000u) || (v >= 0x4FF00000u && v < 0x4FF40000u);
+                bool code = (v >= t0 && v < t1) || (v >= i0 && v < i1);
                 if (code && (v & 1) == 0) { put(" "); putHex(v); found++; }
             }
         }
