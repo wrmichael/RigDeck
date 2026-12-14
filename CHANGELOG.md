@@ -7,7 +7,8 @@
   had been damaged earlier by something else. This beta turns on the ESP-IDF's light heap poisoning (a guard word
   before and after each block, checked when the block is freed), so damage is caught when that block is freed,
   with the caller in the crash report. The memory report first checks the internal heap and, if it is damaged,
-  logs "memory: heap check failed in internal RAM" instead of walking it. Costs a few kB of internal RAM.
+  logs "memory: heap check failed in internal RAM" instead of walking it. Costs about 15 kB of internal RAM
+  (mobile unit: 90 kB free instead of 105 kB, DMA-capable 52 kB instead of 67 kB).
 
 ## 1.1.52-beta
 - **Looking for the radio sends much less:** an FTX-1 switched on while RigDeck was already running came up in its
