@@ -135,6 +135,14 @@ static void controlTask(void*) {
         int64_t now = monoMs();
         if (now - lastMem >= 60000) {                  // memory once a minute: a leak shows as a falling "internal" figure
             lastMem = now;
+            // Heap check first (internal RAM): every block's header and, with heap poisoning on (beta), its guard
+            // words. A damaged heap made the walk below fault (mobile unit, 2026-12-13); now it is reported instead,
+            // closer in time to the damage (the details go to the serial port only).
+            if (!heap_caps_check_integrity(MALLOC_CAP_INTERNAL, true)) {
+                ESP_LOGE(TAG, "memory: heap check failed in internal RAM (damaged block; details on the serial port)");
+                vTaskDelay(pdMS_TO_TICKS(10));
+                continue;
+            }
             ESP_LOGI(TAG, "memory: internal %u kB free (lowest %u kB, largest block %u kB; DMA-capable %u kB, lowest %u kB), PSRAM %u kB free",
                      (unsigned)(heap_caps_get_free_size(MALLOC_CAP_INTERNAL) / 1024),
                      (unsigned)(heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL) / 1024),

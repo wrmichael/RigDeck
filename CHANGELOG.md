@@ -1,5 +1,14 @@
 # Changes
 
+## 1.1.53-beta
+- **Heap check, to find what damages memory on the mobile unit:** it restarted after faults on 2026-12-11,
+  2026-12-13 and 2026-12-14. On 12-13 the once-a-minute memory report faulted while walking the internal memory
+  heap, on a damaged block; on 12-14 a fault in the ipc0 system task, while waking a waiting task. In both, memory
+  had been damaged earlier by something else. This beta turns on the ESP-IDF's light heap poisoning (a guard word
+  before and after each block, checked when the block is freed), so damage is caught when that block is freed,
+  with the caller in the crash report. The memory report first checks the internal heap and, if it is damaged,
+  logs "memory: heap check failed in internal RAM" instead of walking it. Costs a few kB of internal RAM.
+
 ## 1.1.52-beta
 - **Looking for the radio sends much less:** an FTX-1 switched on while RigDeck was already running came up in its
   firmware-update mode (Wayne, 2026-12-14) until it was switched off and on again. Until a radio answers, RigDeck

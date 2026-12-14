@@ -40,3 +40,6 @@ CONFIG_LV_USE_TINY_TTF=y
 # TLS (update check, K0DOG, map download, email) buffers in PSRAM: an HTTPS/SMTP connection took up to 27 kB of the
 # internal DMA-capable RAM that USB and the Wi-Fi link need (down to 21 kB on 2026-12-14)
 CONFIG_MBEDTLS_EXTERNAL_MEM_ALLOC=y
+# Heap check (beta, 1.1.53): a guard word before and after each block, checked when it is freed and by the
+# once-a-minute heap check, to find what damages memory on the mobile unit (crashes 2026-12-11, -13, -14)
+CONFIG_HEAP_POISONING_LIGHT=y

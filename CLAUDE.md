@@ -31,7 +31,8 @@ QMX, TS-2000 ...). Boards: Waveshare ESP32-P4-WIFI6-Touch-LCD-7B (touch screen, 
 - PC: repo at `C:\RigDeck`, Wayne's own sdkconfig and sdkconfig.nano (never `idf.py set-target` there). A new
   option in sdkconfig.defaults* does not reach an existing sdkconfig that already has a value for it: change those
   two files too (2026-12-14: CONFIG_MBEDTLS_EXTERNAL_MEM_ALLOC=y set in both by the cloud session; copies of the
-  old ones kept as *.before-mbedtls-psram). `tools\update_flash.bat`
+  old ones kept as *.before-mbedtls-psram). 2026-12-14 (1.1.53-beta): CONFIG_HEAP_POISONING_LIGHT=y set in both by the PC session (copies:
+  *.before-heap-poisoning). `tools\update_flash.bat`
   pulls, builds, flashes; `tools\release.bat` / `release.ps1` builds both boards into docs/ for the flasher (these
   tools are on the PC only, untracked). An untracked file at a path a pull wants makes `git pull` fail and the old
   code gets built: check version.txt after a build.
