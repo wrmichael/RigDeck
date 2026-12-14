@@ -41,6 +41,9 @@ struct Settings {
     long long dialHz = 14074000;         // no CAT: the dial frequency the band buttons (or typed) last set
     int dialMode = 1, dialData = 1;      // no CAT: mode (Icom numbering: 0 LSB 1 USB 3 CW ...) and DATA on/off
     int catBaud = 38400;                 // text CAT rate tried first (FTX-1 "CAT-1 RATE"; others are searched)
+    // Where the radio's CAT port last answered (usb_radio.cpp), tried alone first when a radio is looked for:
+    // "proto,CI-V address,baud,USB vendor ID,interface", e.g. "1,0,38400,4292,0"; "" = none yet.
+    std::string catFound;
     int txFreq = 1500;                   // audio offset of our signal, Hz
     int txLevel = 50;                    // digital drive level, percent of full scale
     int opMode = OP_MANUAL;

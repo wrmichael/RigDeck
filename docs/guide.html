@@ -129,6 +129,7 @@ footer{margin-top:56px;color:var(--dim);font-size:14px}
 
 <h2 id="radio">Connecting your radio</h2>
 <p>Plug the radio in and leave Settings, Radio on <b>Find automatically</b>: RigDeck tries each serial port as Icom, Yaesu, Kenwood / Elecraft and QMX, and uses the first that answers. That can take up to a minute; choosing the radio's family makes it quicker. You can swap radios without changing settings.</p>
+<p>RigDeck remembers the port and rate the radio last answered on. When the radio is switched on or plugged in, RigDeck waits 4 seconds, then tries that port and rate on their own, every 5 seconds until the radio answers. The full search runs 15 seconds after the radio appears, and then only every 5 minutes while nothing answers (every 10 seconds before any radio has been found). So a radio that is switched off, or still starting, gets one short command now and then instead of a search through every radio type (from 1.1.52).</p>
 <div class="tbl"><table>
   <thead><tr><th>Radio / interface</th><th>How it connects</th><th>Status</th></tr></thead>
   <tbody>
@@ -303,7 +304,7 @@ footer{margin-top:56px;color:var(--dim);font-size:14px}
 <h3>Downloads</h3>
 <p>Web page, Log tab: <b>Download current log</b> and <b>Download full archive</b>. With a RigDeck name set <span class="pill">BETA</span>, files are named <code>NAME-CALLSIGN-YYYYMMDD-HHMM-current.adi</code>.</p>
 <h3 id="email">Emailing the log <span class="pill">BETA</span></h3>
-<p>Web page, Log tab: <b>Email current log</b> or <b>Email archive</b>. The board itself sends the log as an ADIF attachment, so this works from any phone or browser. RigDeck needs a home network with internet at that moment; if it is transmitting, it waits for the next receive slot. The page shows how it is going and the mail server's answer if it is refused.</p>
+<p>Web page, Log tab: <b>Email current log</b> or <b>Email archive</b>. The board itself sends the log as an ADIF attachment, so this works from any phone or browser. RigDeck needs a home network with internet at that moment; if it is transmitting, it waits for the next receive slot. The page shows how it is going and the mail server's answer if it is refused; the console log has the same reason, with any e-mail address left out (from 1.1.52).</p>
 <p>Set it up once on the web page, Settings, Log (Sending the log): mail server, port, login (the sender address), password, and the addresses to send to (comma-separated). RigDeck connects with SSL/TLS from the start, port 465; a mail server that only offers port 587 (STARTTLS) does not work yet. For Gmail: server <code>smtp.gmail.com</code>, port 465, your Gmail address as the login, and an app password (Google account, Security, 2-Step Verification, App passwords), not your normal password. The password stays on the board: it is not shown on the page and not in the settings export.</p>
 <p><b>Share current log</b> opens the phone's own share menu (Mail, Messages, Drive ...) with the file attached. Browsers only allow this on secure (<code>https</code>) pages, so the button is hidden on RigDeck's usual <code>http</code> address. Download and Email work everywhere.</p>
 <h3>Editing contacts</h3>

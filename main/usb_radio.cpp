@@ -71,7 +71,8 @@ static App* s_app;
 
 enum PortKind { PK_CP210X, PK_CDC, PK_CH34X, PK_FTDI };
 // Which radios can be behind each kind of port (bit per RadioProto).
-static const struct { uint16_t vid; PortKind kind; uint8_t ifaces; uint8_t protos; } kPortTypes[] = {
+struct PortType { uint16_t vid; PortKind kind; uint8_t ifaces; uint8_t protos; };
+static const PortType kPortTypes[] = {
     {SILABS_VID, PK_CP210X, 2, (1 << RP_CIV) | (1 << RP_YAESU) | (1 << RP_KENWOOD)},
     {ICOM_VID, PK_CDC, 8, 1 << RP_CIV},
     {STM_VID, PK_CDC, 8, 1 << RP_QMX},
@@ -374,6 +375,86 @@ static void pollUsbGps() {
 #endif
 }
 
+static int64_t s_nextFullUs = 0;                 // when the next full search for the radio's CAT port may start
+static bool s_searchTold = false;                // "no radio answered" logged since the last USB change
+
+// Settings, Radio type: whether a radio speaking `proto` is one being looked for.
+static bool typeAllows(int proto) {
+    switch (s_app->cfg.radioType) {
+        case 0: return true;
+        case 1: case 7: return proto == RP_CIV;
+        case 2: return proto == RP_YAESU;
+        case 3: return proto == RP_QMX;
+        case 4: case 6: case 8: return proto == RP_KENWOOD;
+        default: return false;
+    }
+}
+
+// Settings::catFound, "proto,CI-V address,baud,USB vendor ID,interface": the probe to try first, and where.
+static bool parseCatFound(const std::string& s, Probe& pr, uint16_t& vid, uint8_t& iface) {
+    unsigned p, a, b, v, f;
+    if (sscanf(s.c_str(), "%u,%u,%u,%u,%u", &p, &a, &b, &v, &f) != 5) return false;
+    if ((p != RP_CIV && p != RP_YAESU && p != RP_QMX && p != RP_KENWOOD) || a > 0xDF || b < 1200 || b > 115200 || v > 0xFFFF || f > 7)
+        return false;
+    if (!typeAllows((int)p)) return false;
+    pr = {(int)p, (uint8_t)a, (uint32_t)b};
+    vid = (uint16_t)v;
+    iface = (uint8_t)f;
+    return true;
+}
+
+// Opens one serial port and tries the probes on it in turn, each for about a second while the control task
+// polls; keeps the port when the radio answers (usbSerial set) and remembers it in the settings.
+static bool tryPort(uint8_t dev, const PortType& pt, uint8_t iface, const Probe* probes, int np) {
+    Radio& radio = s_app->radio;
+    cdc_acm_dev_hdl_t h = openPort(pt.vid, pt.kind, dev, iface, probes[0].baud, cdcRx);
+    if (!h) return false;
+    if (pt.kind == PK_FTDI) ESP_LOGI(TAG, "FTDI serial cable at USB address %d (%04X)%s", dev, pt.vid,
+                                     pt.vid == RTSYS_VID ? ", RT Systems" : "");
+    if (rtsHandshake()) setLines(h, pt.kind, iface, false, true);
+    xSemaphoreTake(s_cdcMtx, portMAX_DELAY);
+    s_cdc = h;
+    xSemaphoreGive(s_cdcMtx);
+    for (int k = 0; k < np && s_cdc == h && !s_app->usbSerial; k++) {
+        const Probe& pr = probes[k];
+        if (k > 0 && pr.baud != probes[k - 1].baud && pt.kind == PK_CP210X) cp210xSetup(h, iface, pr.baud);
+        if (k > 0 && pr.baud != probes[k - 1].baud && pt.kind == PK_CH34X) ch34xSetup(h, pr.baud);
+        if (k > 0 && pr.baud != probes[k - 1].baud && pt.kind == PK_FTDI) ftdiSetup(h, pr.baud);
+        if (k > 0 && pr.baud != probes[k - 1].baud && rtsHandshake()) setLines(h, pt.kind, iface, false, true);
+        radio.setProto(pr.proto);
+        radio.addr = pr.addr ? pr.addr : (uint8_t)s_app->cfg.civAddr;
+        radio.lastRxMono = -100000;
+        if (pr.proto != RP_CIV) radio.requestId();
+        vTaskDelay(pdMS_TO_TICKS(k == 0 ? 1500 : 900));     // the control task is polling the radio meanwhile
+        if (s_cdc == h && radio.connected()) {
+            if (pr.proto == RP_CIV) {
+                ESP_LOGI(TAG, "CI-V port found: USB address %d, interface %d, CI-V address %02Xh (%s)",
+                         dev, iface, pr.addr, civModelName(pr.addr));
+                s_app->cfg.civAddr = pr.addr;              // remembered until restart; Settings can save it
+            } else {
+                ESP_LOGI(TAG, "CAT port found: USB address %d, interface %d, %u baud (%s)", dev, iface, (unsigned)pr.baud,
+                         radio.modelName());
+                s_txTraceLeft = 3;   // trace this radio's first transmissions
+            }
+            s_civDev = dev;
+            s_civIface = iface;
+            s_civKind = pt.kind;
+            s_civVid = pt.vid;
+            s_app->usbSerial = true;
+            char b[48];
+            snprintf(b, sizeof b, "%d,%u,%u,%u,%u", pr.proto, (unsigned)pr.addr, (unsigned)pr.baud, (unsigned)pt.vid, (unsigned)iface);
+            s_app->setCatFound(b);
+        }
+    }
+    if (s_cdc == h && !s_app->usbSerial) {
+        xSemaphoreTake(s_cdcMtx, portMAX_DELAY);
+        s_cdc = nullptr;
+        xSemaphoreGive(s_cdcMtx);
+        cdc_acm_host_close(h);
+    }
+    return s_app->usbSerial;
+}
+
 static void serialTask(void*) {
     int gpsFails = 0;
     int64_t gpsNextUs = 0, gpsOpenedUs = 0, gpsFixAt = 0, gpsOpenedMono = 0;
@@ -511,54 +592,67 @@ static void serialTask(void*) {
             if (s_app->usbSerial || s_app->usbAudio) { cycles = 0; s_app->usbProblem(""); }
         }
         Radio& radio = s_app->radio;
+        // When to look, and how much to send (2026-12-14: an FTX-1 switched on while RigDeck was already running
+        // came up in its firmware-update mode, until it was switched off and on again). A full search sends Icom
+        // CI-V, Yaesu and Kenwood commands at six rates on each port, about 40 s on the FTX-1's two ports, and it
+        // used to start again 1 s after the last one. Now:
+        //  - after USB devices appear or go, nothing is sent for 4 s, so a radio that is still starting is left alone;
+        //  - the port and rate the radio last answered on (kept in the settings) are tried first, alone, every 5 s;
+        //  - a full search runs 15 s after a USB change when there is such a port, then every 5 minutes; without
+        //    one, 4 s after a change, then 10 s after the last search ended.
+        {
+            static uint32_t sig = 0xFFFFFFFFu;
+            static int64_t nextQuickUs = 0;
+            static int lastType = -1;
+            int64_t& nextFullUs = s_nextFullUs;
+            Probe rp = {};
+            uint16_t rvid = 0;
+            uint8_t rif = 0;
+            const bool have = parseCatFound(s_app->catFound(), rp, rvid, rif);
+            int64_t now = esp_timer_get_time();
+            uint32_t s = (uint32_t)n;
+            for (int i = 0; i < n; i++) s = s * 131u + addrs[i];
+            if (s != sig || s_app->cfg.radioType != lastType) {
+                if (s != sig && n) ESP_LOGI(TAG, "USB devices changed: looking for the radio's CAT port in 4 s%s",
+                                            have ? ", first where it last answered" : "");
+                sig = s;
+                lastType = s_app->cfg.radioType;
+                nextQuickUs = now + 4000000;
+                nextFullUs = now + (have ? 15000000 : 4000000);
+                s_searchTold = false;
+            }
+            auto idle = [&radio]() {                         // nothing found: back to the default for the status display
+                if (!s_app->usbSerial && radio.proto != RP_CIV) {
+                    radio.setProto(RP_CIV);
+                    radio.addr = (uint8_t)s_app->cfg.civAddr;
+                }
+            };
+            if (!n) { idle(); continue; }
+            if (have && now >= nextQuickUs) {
+                nextQuickUs = now + 5000000;
+                for (int i = 0; i < n && !s_app->usbSerial; i++)
+                    for (const auto& pt : kPortTypes)
+                        if (pt.vid == rvid && (pt.protos & (1 << rp.proto)) && rif < pt.ifaces && !s_app->usbSerial)
+                            tryPort(addrs[i], pt, rif, &rp, 1);
+            }
+            now = esp_timer_get_time();
+            if (s_app->usbSerial || now < nextFullUs) { idle(); continue; }
+        }
         for (int i = 0; i < n && !s_app->usbSerial; i++) {
             for (const auto& pt : kPortTypes) {
                 Probe probes[24];
                 const int np = buildProbes(pt.protos, probes);
-                for (uint8_t iface = 0; np && iface < pt.ifaces && !s_app->usbSerial; iface++) {
-                    cdc_acm_dev_hdl_t h = openPort(pt.vid, pt.kind, addrs[i], iface, probes[0].baud, cdcRx);
-                    if (!h) continue;
-                    if (pt.kind == PK_FTDI) ESP_LOGI(TAG, "FTDI serial cable at USB address %d (%04X)%s", addrs[i], pt.vid,
-                                                     pt.vid == RTSYS_VID ? ", RT Systems" : "");
-                    if (rtsHandshake()) setLines(h, pt.kind, iface, false, true);
-                    xSemaphoreTake(s_cdcMtx, portMAX_DELAY);
-                    s_cdc = h;
-                    xSemaphoreGive(s_cdcMtx);
-                    for (int k = 0; k < np && s_cdc == h && !s_app->usbSerial; k++) {
-                        const Probe& pr = probes[k];
-                        if (k > 0 && pr.baud != probes[k - 1].baud && pt.kind == PK_CP210X) cp210xSetup(h, iface, pr.baud);
-                        if (k > 0 && pr.baud != probes[k - 1].baud && pt.kind == PK_CH34X) ch34xSetup(h, pr.baud);
-                        if (k > 0 && pr.baud != probes[k - 1].baud && pt.kind == PK_FTDI) ftdiSetup(h, pr.baud);
-                        if (k > 0 && pr.baud != probes[k - 1].baud && rtsHandshake()) setLines(h, pt.kind, iface, false, true);
-                        radio.setProto(pr.proto);
-                        radio.addr = pr.addr ? pr.addr : (uint8_t)s_app->cfg.civAddr;
-                        radio.lastRxMono = -100000;
-                        if (pr.proto != RP_CIV) radio.requestId();
-                        vTaskDelay(pdMS_TO_TICKS(k == 0 ? 1500 : 900));     // the control task is polling the radio meanwhile
-                        if (s_cdc == h && radio.connected()) {
-                            if (pr.proto == RP_CIV) {
-                                ESP_LOGI(TAG, "CI-V port found: USB address %d, interface %d, CI-V address %02Xh (%s)",
-                                         addrs[i], iface, pr.addr, civModelName(pr.addr));
-                                s_app->cfg.civAddr = pr.addr;              // remembered until restart; Settings can save it
-                            } else {
-                                ESP_LOGI(TAG, "CAT port found: USB address %d, interface %d (%s)", addrs[i], iface, radio.modelName());
-                                s_txTraceLeft = 3;   // trace this radio's first transmissions
-                            }
-                            s_civDev = addrs[i];
-                            s_civIface = iface;
-                            s_civKind = pt.kind;
-                            s_civVid = pt.vid;
-                            s_app->usbSerial = true;
-                        }
-                    }
-                    if (s_cdc == h && !s_app->usbSerial) {
-                        xSemaphoreTake(s_cdcMtx, portMAX_DELAY);
-                        s_cdc = nullptr;
-                        xSemaphoreGive(s_cdcMtx);
-                        cdc_acm_host_close(h);
-                    }
-                }
+                for (uint8_t iface = 0; np && iface < pt.ifaces && !s_app->usbSerial; iface++) tryPort(addrs[i], pt, iface, probes, np);
             }
+        }
+        if (!s_app->usbSerial) {
+            Probe rp = {};
+            uint16_t rvid = 0;
+            uint8_t rif = 0;
+            const int waitS = parseCatFound(s_app->catFound(), rp, rvid, rif) ? 300 : 10;
+            s_nextFullUs = esp_timer_get_time() + (int64_t)waitS * 1000000;
+            if (!s_searchTold) ESP_LOGI(TAG, "no radio answered on USB: next full search in %d s", waitS);
+            s_searchTold = true;
         }
         if (!s_app->usbSerial && radio.proto != RP_CIV) {          // nothing found: back to the default for the status display
             radio.setProto(RP_CIV);

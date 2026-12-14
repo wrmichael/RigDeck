@@ -196,6 +196,19 @@ static std::string send(const Job& j) {
     return "";
 }
 
+// The reason for the console log: server replies can quote an address, and addresses stay out of the log, so
+// every word with an @ in it becomes "(address)".
+static std::string withoutAddresses(const std::string& s) {
+    std::string out, word;
+    auto flush = [&]() { out += word.find('@') != std::string::npos ? "(address)" : word; word.clear(); };
+    for (char c : s) {
+        if (c == ' ' || c == '<' || c == '>' || c == '"' || c == '(' || c == ')' || c == ',' || c == ';' || c == ':') { flush(); out += c; }
+        else word += c;
+    }
+    flush();
+    return out;
+}
+
 static Job* s_job = nullptr;
 
 static void task(void*) {
@@ -206,7 +219,7 @@ static void task(void*) {
         if (s_app->logFn) s_app->logFn(("email: " + s_job->what + " sent to " + std::to_string(nTo) + " address(es)").c_str());
     } else {
         msg("Email not sent: " + e);
-        ESP_LOGW(TAG, "%s not sent (a reason is on the web page)", s_job->what.c_str());
+        ESP_LOGW(TAG, "%s not sent: %s", s_job->what.c_str(), withoutAddresses(e).c_str());
     }
     delete s_job;
     s_job = nullptr;

@@ -117,6 +117,11 @@ bool Settings::set(const std::string& k, const std::string& v) {
     if (k == "dialData") return toInt(v, 0, 1, dialData);
     if (k == "dialHz") { long long x = atoll(v.c_str()); if (x < 100000 || x > 470000000LL) return false; dialHz = x; return true; }
     if (k == "catBaud") return toInt(v, 4800, 115200, catBaud);
+    if (k == "catFound") {
+        if (v.size() > 40 || v.find_first_not_of("0123456789,") != std::string::npos) return false;
+        catFound = v;
+        return true;
+    }
     if (k == "keyWpm") { if (v == "0") { keyWpm = 0; return true; } return toInt(v, 6, 48, keyWpm); }
     if (k == "bootAskCq") return toInt(v, 0, 1, bootAskCq);
     if (k == "bootAskLog") return toInt(v, 0, 1, bootAskLog);
@@ -266,7 +271,7 @@ std::string Settings::serialize(bool secrets) const {
     if (secrets) { S("apPass", apPass); S("staPass", staPass); S("mailPass", mailPass); }
     I("gridGps", gridGps); I("radioType", radioType); I("pttMethod", pttMethod); I("catRts", catRts); I("spkRadio", spkRadio); I("spkVol", spkVol); I("logMapN", logMapN);
     I("ctWpm", ctWpm); I("ctEff", ctEff); I("ctTone", ctTone); I("ctVol", ctVol); I("ctOrder", ctOrder); I("ctN", ctN); I("ctAuto", ctAuto); I("ctKey", ctKey);
-    I("ctGroups", ctGroups); I("ctGlen", ctGlen); I("ctList", ctList); I("ctOnce", ctOnce); I("ctQstyle", ctQstyle); S("ctStats", ctStats); I("dialMode", dialMode); I("dialData", dialData); s += "dialHz=" + std::to_string(dialHz) + "\n"; I("catBaud", catBaud); I("keyWpm", keyWpm); I("macroRptSec", macroRptSec); I("bootAskCq", bootAskCq); I("bootAskLog", bootAskLog); I("macroRptN", macroRptN);
+    I("ctGroups", ctGroups); I("ctGlen", ctGlen); I("ctList", ctList); I("ctOnce", ctOnce); I("ctQstyle", ctQstyle); S("ctStats", ctStats); I("dialMode", dialMode); I("dialData", dialData); s += "dialHz=" + std::to_string(dialHz) + "\n"; I("catBaud", catBaud); S("catFound", catFound); I("keyWpm", keyWpm); I("macroRptSec", macroRptSec); I("bootAskCq", bootAskCq); I("bootAskLog", bootAskLog); I("macroRptN", macroRptN);
     for (int i = 0; i < 6; i++) { snprintf(b, sizeof b, "macro%d", i + 1); S(b, macro[i]); }
     for (int i = 0; i < kMsets; i++) { snprintf(b, sizeof b, "mset%d", i + 1); S(b, mset[i]); }   // after the macros
     I("msetOn", msetOn);

@@ -153,6 +153,14 @@ public:
     std::atomic<int> kissClients{0};          // the K0DOG game is on the microSD card (k0dog.cpp)
     bool freshSettings = false;                    // no settings file at start-up: a new unit
     bool saveSettings() { std::lock_guard<std::mutex> lk(mtx_); return cfg.save(dir_ + "/settings.txt"); }
+    // The radio's CAT port as last found (Settings::catFound), read and kept under the lock (usb_radio.cpp).
+    std::string catFound() { std::lock_guard<std::mutex> lk(mtx_); return cfg.catFound; }
+    void setCatFound(const std::string& v) {
+        std::lock_guard<std::mutex> lk(mtx_);
+        if (cfg.catFound == v) return;
+        cfg.catFound = v;
+        cfg.save(dir_ + "/settings.txt");
+    }
     bool betaBuild() const { return fwVersion.find("beta") != std::string::npos || fwVersion == "dev"; }
     bool betaNoticeOn() const { return cfg.betaNotice < 0 ? betaBuild() : cfg.betaNotice != 0; }
     // Releases on the RigDeck site, as the board last saw them (updcheck.cpp); "" = not known.

@@ -1,5 +1,18 @@
 # Changes
 
+## 1.1.52-beta
+- **Looking for the radio sends much less:** an FTX-1 switched on while RigDeck was already running came up in its
+  firmware-update mode (Wayne, 2026-12-14) until it was switched off and on again. Until a radio answers, RigDeck
+  searched every serial port for Icom CI-V, Yaesu and Kenwood at six rates (about 40 s on the FTX-1's two ports),
+  and started again 1 s later. Now RigDeck remembers the port and rate the radio last answered on (kept in the
+  settings) and, after USB devices appear, waits 4 s, then tries only that one, every 5 s. The full search runs
+  15 s after the radio appears and then every 5 minutes while nothing answers (with no radio found yet: 4 s after
+  it appears, then 10 s after each search). The log says so: "USB devices changed: looking for the radio's CAT
+  port in 4 s", "no radio answered on USB: next full search in ... s"; "CAT port found" also gives the rate.
+- **Email: the reason it was not sent is in the console log too** ("current log not sent: the current log is
+  empty: nothing to send"), with any e-mail address in a server's answer replaced by "(address)". Before, the
+  log only said the reason was on the web page.
+
 ## 1.1.51-beta
 - **Secure connections use PSRAM:** the update check, K0DOG, map download and email each took up to 27 kB of the
   internal RAM that USB and the Wi-Fi link also need (IC705B, 2026-12-14: down to 21 kB during an email). Their
