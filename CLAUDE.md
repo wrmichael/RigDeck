@@ -40,6 +40,13 @@ QMX, TS-2000 ...). Boards: Waveshare ESP32-P4-WIFI6-Touch-LCD-7B (touch screen, 
   `LVGL=<lvgl v9.5.0 checkout> sh test/ui_sim.sh` (screenshots in test/out/ui).
 - A GitHub release is made by pushing a tag `vX.Y.Z` for a Stable version (.github/workflows/release.yml checks
   docs/stable and docs/nano/stable carry that version).
+- Stable builds have the heap check off, Beta builds on (decided 2026-12-15, Stable 1.1.57): for a Stable build
+  the PC session sets CONFIG_HEAP_POISONING_DISABLED=y in sdkconfig and sdkconfig.nano, runs release.ps1, copies
+  the images into docs/stable and docs/nano/stable, then puts HEAP_POISONING_LIGHT back for the next Beta.
+- **File writing: never fwrite followed by fputc / fputs / fprintf on the same FILE.** ESP-IDF 6.1's C library
+  (picolibc 1.8.10) then writes one byte past the 128-byte FILE buffer when fwrite left it exactly full: this was
+  the mobile unit's heap damage (1.1.57-beta). Use appendFile (app.cpp: open/write/close) or fileWrite (adif.cpp,
+  ends with fflush). The host tests (glibc) cannot catch it.
 
 ## Watching a running board (decided 2026-12-11: plain HTTP, no extra console port)
 The boards are on Wayne's home network (GaMeRz, 192.168.68.x; addresses can change, the "peers: found RigDeck at
