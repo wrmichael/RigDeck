@@ -191,6 +191,11 @@ extern "C" void app_main(void) {
     s_app.fwVersion = esp_app_get_description()->version;
     s_app.siteDir = RIGDECK_SITE_DIR;
     s_app.logFn = [](const char* line) { ESP_LOGI("app", "%s", line); };
+#if CONFIG_IDF_TARGET_ESP32P4
+    s_app.secretsFn = [](const std::vector<std::string>& s) {   // passwords shown as **** in the console log
+        for (int i = 0; i < 4; i++) sdlog_set_secret(i, i < (int)s.size() ? s[i].c_str() : "");
+    };
+#endif
     std::string logDir;                               // the log goes on the microSD card when one is in
 #if CONFIG_IDF_TARGET_ESP32P4
     char sdi[64];

@@ -358,7 +358,7 @@ footer{margin-top:56px;color:var(--dim);font-size:14px}
   <li><b>Beacons:</b> your position goes out while <b>TX is enabled</b>, every "Beacon interval" minutes (default 10; the TX watchdog applies as for FT8), and at once with <b>Send position now</b>. RigDeck waits for a clear channel before it transmits.</li>
   <li><b>Your position:</b> a fixed latitude and longitude from Settings if given, else a GPS: the radio's own GPS (IC-705, IC-9700, IC-905 with GPS: RigDeck asks the radio over CI-V every 30 seconds, no extra setting needed; the radio's GPS must be on and have a fix), a GPS module on the board, or GPS sentences from the radio's second USB port. Without any of these, the centre of your grid square (several kilometres off). The APRS screen's top line says which one is in use.</li>
   <li><b>Settings, APRS:</b> call-SSID (for example AC9HP-9; empty uses your callsign), frequency, beacon interval, symbol, comment, path (default WIDE1-1,WIDE2-1) and the audio level for FM deviation (start around 30 %; raise it if digipeaters do not repeat you, lower it if your packets are not decoded).</li>
-  <li>Packets heard and sent are listed under "Packets heard and sent" on the web page, and written to the microSD card day by day as RigDeck/aprs_YYYYMMDD.txt (one line per packet, UTC time, RX or TX).</li>
+  <li>Packets heard and sent are listed under "Packets heard and sent" on the web page, and written to the microSD card day by day as RigDeck/logs/aprs_YYYYMMDD.txt (one line per packet, UTC time, RX or TX). From 1.1.56 these files can be downloaded from the web page: Settings, Diagnostics, Log files, with the console logs.</li>
 </ul>
 <h3>APRS on the touch screen</h3>
 <p><img src="img/screen-aprs-detail.png" alt="APRS map on the touch screen: counties and highways around Indianapolis" style="max-width:100%"></p>
@@ -501,7 +501,7 @@ footer{margin-top:56px;color:var(--dim);font-size:14px}
     <tr><td>Radio not found</td><td>Wait up to a minute, or choose the radio's family in Settings, Radio. USB-serial cables must use a CP210x, CH340 (from 1.1.0) or FTDI (from 1.1.30) chip. A Kenwood TS-2000 on its serial port also needs Settings, Radio, CAT cable RTS: On.</td></tr>
     <tr><td>"Set your callsign and grid"</td><td>Settings, Station: both are needed before RigDeck transmits.</td></tr>
     <tr><td>microSD card not used</td><td>It must be FAT32 and in at start-up. Use Format microSD card in Settings, Device.</td></tr>
-    <tr><td>Asked for a log by the developer</td><td>Turn on Settings, Device, <b>Copy the console log to the microSD card</b> (on by default in Beta versions, off in Stable ones); the files are listed there for download.</td></tr>
+    <tr><td>Asked for a log by the developer</td><td>Turn on Settings, Device, <b>Copy the console log to the microSD card</b> (on by default in Beta versions, off in Stable ones); the files are listed there for download. Saved passwords are shown as **** in the console log (from 1.1.56).</td></tr>
   </tbody>
 </table></div>
 

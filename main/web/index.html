@@ -621,9 +621,10 @@ table.imp th{color:var(--dim);font-weight:500}
   </div>
   <div class="setsub hide" data-st="diag">
     <h3>Diagnostics</h3>
-    <h4 style="margin:8px 0 4px">Console logs</h4>
+    <h4 style="margin:8px 0 4px">Log files</h4>
     <label><input type="checkbox" id="dvBetaN"> Beta release notice: say "update available" for new Beta releases too, not only Stable ones. Unless you change it, this is on in Beta versions and off in Stable ones.</label>
     <label><input type="checkbox" id="dvConsole"> Copy the console log to the microSD card (RigDeck/logs/console_<i>date</i>_<i>time</i>.txt, a new file each start and each day, kept 7 days). Unless you change it, this is on in Beta versions and off in Stable ones.</label>
+    <p class="hint">Every file in RigDeck/logs on the card can be downloaded here: the console logs and the APRS packets heard and sent (aprs_<i>date</i>.txt, one file a day). Saved passwords are shown as **** in the console log.</p>
     <div id="dvLogs" class="hint"></div>
     <h4 style="margin:16px 0 4px">Radio diagnostics</h4>
     <div class="row"><button type="button" id="dgRecent">Download recent log (memory)</button> <button type="button" id="dgUsb">USB report</button> <button type="button" id="dgTrace">Trace CAT for 2 min</button></div>
@@ -1397,9 +1398,20 @@ async function loadConsoleLogs(){
   try{
     const j=await (await fetch("/api/consolelogs",{cache:"no-store"})).json();
     const el=$("dvLogs");
-    if(!j.files.length){el.textContent=j.on?"Console logs: none yet":"Console logs: none (needs a microSD card at start-up)";return;}
-    el.innerHTML="Console logs (newest first): "+j.files.map(f=>{const dn=dlName((f.name.match(/(\d{8})_(\d{4})/)||[]).slice(1).join("-"),"console","txt");return `<a href="/consolelog?f=${encodeURIComponent(f.name)}&amp;as=${encodeURIComponent(dn)}" download="${esc(dn)}">${f.name.slice(8,-4).replace("_"," ")}</a> (${f.size>=1e6?(f.size/1e6).toFixed(1)+" MB":Math.max(1,Math.round(f.size/1e3))+" kB"})`;}).join(", ")+
-      ` <button type="button" id="dvLogsR">Refresh</button>`;
+    if(!j.files.length){el.textContent=j.on?"Log files: none yet":"Log files: none (needs a microSD card at start-up)";return;}
+    // Every file in RigDeck/logs on the card: console logs, APRS day files, anything else there.
+    const sz=f=>f.size>=1e6?(f.size/1e6).toFixed(1)+" MB":Math.max(1,Math.round(f.size/1e3))+" kB";
+    const link=(f,dn,label)=>`<a href="/consolelog?f=${encodeURIComponent(f.name)}&amp;as=${encodeURIComponent(dn)}" download="${esc(dn)}">${esc(label)}</a> (${sz(f)})`;
+    const con=[],aprs=[],other=[];
+    for(const f of j.files){
+      let m;
+      if((m=f.name.match(/^console_(\d{8})_(\d{4})\.txt$/)))con.push(link(f,dlName(m[1]+"-"+m[2],"console","txt"),m[1]+" "+m[2]));
+      else if((m=f.name.match(/^aprs_(\d{8})\.txt$/)))aprs.push(link(f,dlName(m[1],"aprs","txt"),m[1]));
+      else other.push(link(f,f.name,f.name));
+    }
+    const part=(t,a)=>a.length?`<div>${t} (newest first): ${a.join(", ")}</div>`:"";
+    el.innerHTML=part("Console logs",con)+part("APRS packets heard and sent",aprs)+part("Other files",other)+
+      `<button type="button" id="dvLogsR">Refresh</button>`;
     $("dvLogsR").onclick=loadConsoleLogs;
   }catch(e){ $("dvLogs").textContent=""; }
 }

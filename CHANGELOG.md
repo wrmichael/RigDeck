@@ -1,5 +1,14 @@
 # Changes
 
+## 1.1.56-beta
+- **APRS day files can be downloaded from the web page:** all text logs on the microSD card are now in one folder,
+  RigDeck/logs, and every file in it can be downloaded from Settings, Diagnostics, Log files: the console logs and
+  the APRS packets heard and sent (aprs_YYYYMMDD.txt, one file a day). APRS files written by earlier versions in
+  RigDeck/ itself are moved into RigDeck/logs at start-up.
+- **Passwords blanked out of the console log:** the saved hotspot, home network and e-mail passwords are shown as
+  **** wherever they would appear in a log line (serial port, recent log, console files, a crash report's last
+  lines). No log line is known to print one; this keeps any future one out of the files.
+
 ## 1.1.55-beta
 - **Log files written without stdio's buffer:** on the mobile unit (2026-12-11 and 2026-12-14) each time KC9MWQ-1's
   beacon was heard, the heap check failed in fclose() when the APRS file log closed its file: the guard word in

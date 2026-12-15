@@ -93,7 +93,9 @@ void App::begin(const std::string& dataDir, const std::string& logDir) {
     logOnSd_ = !logDir.empty() && logDir != dataDir;
     logDir_ = logOnSd_ ? logDir : dataDir;
     if (logOnSd_) mkdir(logDir_.c_str(), 0777);
+    moveOldTextLogs();
     freshSettings = !cfg.load(dir_ + "/settings.txt");
+    if (secretsFn) secretsFn({cfg.apPass, cfg.staPass, cfg.mailPass});   // blanked out of the console log
     cwDecFreq_ = cfg.cwDecFreq;
     alcLoad();
     radio.addr = (uint8_t)cfg.civAddr;
@@ -1913,7 +1915,27 @@ void App::aprsFileLog(const char* dir, const std::string& tnc2) {        // mtx_
     char name[40], head[32];
     snprintf(name, sizeof name, "/aprs_%04d%02d%02d.txt", tm.tm_year + 1900, tm.tm_mon + 1, tm.tm_mday);
     snprintf(head, sizeof head, "%02d:%02d:%02dZ %s ", tm.tm_hour, tm.tm_min, tm.tm_sec, dir);
-    appendFile(logDir_ + name, head + tnc2.substr(0, 300) + "\n");
+    std::string line = head + tnc2.substr(0, 300) + "\n", d = textLogDir();
+    if (!appendFile(d + name, line)) { mkdir(d.c_str(), 0777); appendFile(d + name, line); }   // folder gone (card formatted)
+}
+
+// Text logs (console, APRS) on the card go in one folder, RigDeck/logs, all of it downloadable from the web page.
+std::string App::textLogDir() const { return logOnSd_ ? logDir_ + "/logs" : logDir_; }
+
+// APRS day files written by 1.1.55 and earlier sit in RigDeck/ itself: moved into RigDeck/logs.
+void App::moveOldTextLogs() {
+    if (!logOnSd_) return;
+    std::string to = textLogDir();
+    mkdir(to.c_str(), 0777);
+    std::vector<std::string> old;
+    if (DIR* dp = opendir(logDir_.c_str())) {
+        while (struct dirent* e = readdir(dp)) {
+            std::string n = e->d_name;
+            if (n.size() > 9 && n.compare(0, 5, "aprs_") == 0 && n.compare(n.size() - 4, 4, ".txt") == 0) old.push_back(n);
+        }
+        closedir(dp);
+    }
+    for (auto& n : old) moveInto(logDir_ + "/" + n, to + "/" + n, false);
 }
 
 App::AprsView App::aprsView(bool withLists) {
@@ -2914,6 +2936,7 @@ std::string App::command(const std::string& c, const std::map<std::string, std::
         bool newStation = fileCall(n.call) != station_;
         if (newStation && txState_ == ST_TX) return err("Change the callsign when not transmitting");
         cfg = n;
+        if (secretsFn) secretsFn({cfg.apPass, cfg.staPass, cfg.mailPass});
         if (mode_ != DM_CW) { cwDecFreq_ = cfg.cwDecFreq; cwDecFreqDirty_ = true; }
         if (newStation) {                                            // each station callsign has its own log files
             logOpen();

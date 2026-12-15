@@ -1,8 +1,8 @@
 // Console log to the microSD card: everything the board prints (ESP_LOG) also goes into
-// /sdcard/RigDeck/logs/console_YYYYMMDD_HHMM.txt. A new file is started at each start-up, when the
+// /sdcard/RigDeck/logs/console_YYYYMMDD_HHMM.txt (the folder for all text logs: the APRS day files are there too). A new file is started at each start-up, when the
 // clock gets set, and at UTC midnight. Without a clock the name is console_19761018_0000.txt (one
-// file, appended to; started fresh once it passes 5 MB, never removed by age). Files dated more
-// than 7 days back are removed. Log calls only copy their text into a buffer in PSRAM; a task writes it to the card, so
+// file, appended to; started fresh once it passes 5 MB, never removed by age). Console files dated
+// more than 7 days back are removed (the APRS files are kept). Log calls only copy their text into a buffer in PSRAM; a task writes it to the card, so
 // logging never waits for the card and the card driver's own messages cannot loop.
 #include "sdlog.h"
 #include "crashinfo.h"
@@ -45,10 +45,48 @@ static size_t s_rHead;                         // total bytes ever written (posi
 
 std::atomic<int> g_usbEnumErrors{0};            // "E (...) ENUM: ..." lines: a device on the USB port failed to start
 
+// Passwords (hotspot, home network, e-mail) are blanked out of every log line: shown as ****, on the serial port, in
+// the recent log, in the console files and in the crash report's last lines. Shorter than 4 characters: not blanked
+// (no Wi-Fi or e-mail password is that short, and it would blank ordinary text).
+static const int SECRETS = 4;
+static char s_secret[SECRETS][64];
+static portMUX_TYPE s_secMux = portMUX_INITIALIZER_UNLOCKED;
+
+void sdlog_set_secret(int i, const char* s) {
+    if (i < 0 || i >= SECRETS) return;
+    portENTER_CRITICAL_SAFE(&s_secMux);
+    strlcpy(s_secret[i], s && strlen(s) >= 4 ? s : "", sizeof s_secret[i]);
+    portEXIT_CRITICAL_SAFE(&s_secMux);
+}
+
+static int redact(char* line, int n) {             // line: n characters and a 0; returns the new length
+    char sec[64];
+    for (int k = 0; k < SECRETS; k++) {
+        portENTER_CRITICAL_SAFE(&s_secMux);
+        memcpy(sec, s_secret[k], sizeof sec);
+        portEXIT_CRITICAL_SAFE(&s_secMux);
+        size_t len = strlen(sec);
+        if (len < 4) continue;
+        for (char* p = line; (p = strstr(p, sec)) != nullptr; p += 4) {
+            memcpy(p, "****", 4);
+            memmove(p + 4, p + len, (size_t)(line + n - (p + len)) + 1);
+            n -= (int)len - 4;
+        }
+    }
+    return n;
+}
+
+static int prevPrintf(const char* fmt, ...) {
+    va_list ap;
+    va_start(ap, fmt);
+    int r = s_prev ? s_prev(fmt, ap) : vprintf(fmt, ap);
+    va_end(ap);
+    return r;
+}
+
 static int teeVprintf(const char* fmt, va_list ap) {
     va_list ap2;
     va_copy(ap2, ap);
-    int r = s_prev ? s_prev(fmt, ap) : vprintf(fmt, ap);
     char line[256];
     int n = vsnprintf(line, sizeof line, fmt, ap2);
     va_end(ap2);
@@ -56,6 +94,12 @@ static int teeVprintf(const char* fmt, va_list ap) {
         n = sizeof line - 1;
         line[n - 1] = '\n';
     }
+    int r;
+    if (n > 0) {
+        int was = n;
+        n = redact(line, n);
+        r = n != was ? prevPrintf("%s", line) : (s_prev ? s_prev(fmt, ap) : vprintf(fmt, ap));
+    } else r = s_prev ? s_prev(fmt, ap) : vprintf(fmt, ap);
     if (n > 8 && line[0] == 'E' && strstr(line, "ENUM:")) g_usbEnumErrors++;
     if (n > 0 && s_recent) {
         portENTER_CRITICAL_SAFE(&s_mux);
@@ -192,10 +236,22 @@ void sdlog_start(const char* dir) {
     xTaskCreate(writerTask, "sdlog", 3584, nullptr, 2, nullptr);
 }
 
-// ---- web page: list and download the console logs ----------------------------------------------
+// ---- web page: list and download the log files ---------------------------------------------------
+// Every file in RigDeck/logs can be downloaded: the console logs (console_*.txt) and the APRS day files (aprs_*.txt).
+// A name only, never a path: no folders, nothing outside the folder.
 static bool goodName(const std::string& n) {
-    return n.compare(0, 8, "console_") == 0 && n.size() < 64 && n.find('/') == std::string::npos &&
-           n.find("..") == std::string::npos && n.size() > 12 && n.compare(n.size() - 4, 4, ".txt") == 0;
+    return !n.empty() && n.size() < 64 && n[0] != '.' && n.find('/') == std::string::npos &&
+           n.find('\\') == std::string::npos && n.find("..") == std::string::npos;
+}
+static bool isFile(const std::string& path, long* size = nullptr) {
+    struct stat st;
+    if (stat(path.c_str(), &st) != 0 || !S_ISREG(st.st_mode)) return false;
+    if (size) *size = (long)st.st_size;
+    return true;
+}
+static std::string extOf(const std::string& n) {          // ".txt", or "" without one
+    size_t d = n.rfind('.');
+    return d == std::string::npos ? "" : n.substr(d);
 }
 
 static esp_err_t hList(httpd_req_t* req) {
@@ -204,9 +260,8 @@ static esp_err_t hList(httpd_req_t* req) {
         if (DIR* d = opendir(s_dir.c_str())) {
             while (struct dirent* e = readdir(d)) {
                 std::string n = e->d_name;
-                if (!goodName(n)) continue;
-                struct stat st;
-                long sz = stat((s_dir + "/" + n).c_str(), &st) == 0 ? (long)st.st_size : 0;
+                long sz = 0;
+                if (!goodName(n) || !isFile(s_dir + "/" + n, &sz)) continue;
                 files.emplace_back(n, sz);
             }
             closedir(d);
@@ -227,16 +282,19 @@ static esp_err_t hFile(httpd_req_t* req) {
         httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "bad file name");
         return ESP_FAIL;
     }
-    FILE* fp = fopen((s_dir + "/" + f).c_str(), "r");
+    std::string path = s_dir.empty() ? "" : s_dir + "/" + f;
+    FILE* fp = !path.empty() && isFile(path) ? fopen(path.c_str(), "rb") : nullptr;
     if (!fp) { httpd_resp_send_err(req, HTTPD_404_NOT_FOUND, "no such log"); return ESP_FAIL; }
-    httpd_resp_set_type(req, "text/plain");
+    std::string ext = extOf(f);
+    httpd_resp_set_type(req, ext == ".txt" || ext == ".log" ? "text/plain" : "application/octet-stream");
     // The file keeps its name on the card; the page asks for the download name (RIGNAME-CALL-date-time-console.txt)
-    // with ?as=, because a name in this header wins over the page's own download name.
+    // with ?as=, because a name in this header wins over the page's own download name. It keeps the file's extension.
     std::string name = f;
+    for (char& ch : name) if (!(isalnum((unsigned char)ch) || ch == '-' || ch == '_' || ch == '.')) ch = '_';
     if (httpd_query_key_value(q, "as", as, sizeof as) == ESP_OK && as[0]) {
         std::string a;
         for (const char* p = as; *p; p++) a += (isalnum((unsigned char)*p) || *p == '-' || *p == '_' || *p == '.') ? *p : '_';
-        if (a.size() > 4 && a.compare(a.size() - 4, 4, ".txt") == 0) name = a;
+        if (!ext.empty() && a.size() > ext.size() && extOf(a) == ext) name = a;
     }
     std::string disp = std::string("attachment; filename=\"") + name + "\"";
     httpd_resp_set_hdr(req, "Content-Disposition", disp.c_str());

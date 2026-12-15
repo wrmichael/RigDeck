@@ -168,6 +168,9 @@ public:
     bool consoleLogOn() const { return cfg.consoleLog < 0 ? betaBuild() : cfg.consoleLog != 0; }
     std::string otaUpd_;
     void (*logFn)(const char* line) = nullptr;      // platform log (serial monitor on the ESP32)
+    // The saved passwords (hotspot, home network, e-mail), given at start-up and after each settings change: the
+    // platform blanks them out of the console log.
+    void (*secretsFn)(const std::vector<std::string>& secrets) = nullptr;
     void logLine(const std::string& s);
     // APRS for the touch screen: stations (newest first), messages, own position and channel state.
     struct AprsStaView { PStr call, comment, path;      // PSRAM: up to 300 stations, copied for the touch screen
@@ -321,7 +324,9 @@ private:
     int64_t aprsNextBeacon_ = 0, aprsClearSince_ = 0, aprsLastTx_ = 0;
     int aprsMsgId_ = 0;
     uint32_t aprsSeq_ = 0;                          // changes when stations or messages change (touch screen redraws)
-    void aprsFileLog(const char* dir, const std::string& tnc2);   // RigDeck/aprs_YYYYMMDD.txt
+    void aprsFileLog(const char* dir, const std::string& tnc2);   // RigDeck/logs/aprs_YYYYMMDD.txt
+    std::string textLogDir() const;
+    void moveOldTextLogs();
     bool aprsTuneReq_ = false, aprsWasEnabled_ = false;
     std::string aprsMyCall() const;
     bool aprsMyPos(double& lat, double& lon, std::string& src) const;
