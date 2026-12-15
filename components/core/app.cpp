@@ -16,6 +16,8 @@
 #include <cerrno>
 #include <sys/stat.h>
 #include <dirent.h>
+#include <fcntl.h>
+#include <unistd.h>
 
 static const float kPi = 3.14159265358979f;
 
@@ -132,6 +134,22 @@ void App::begin(const std::string& dataDir, const std::string& logDir) {
 
 // ---- log files ----------------------------------------------------------------------------------
 static bool fileExists(const std::string& p) { struct stat st; return stat(p.c_str(), &st) == 0; }
+
+// One line (or record) appended with open / write / close, not through stdio's buffer. Mobile unit, 2026-12-11 and
+// 2026-12-14: each time one station's beacon was heard, the heap check failed when aprsFileLog's fclose() freed
+// the FILE's buffer (the guard word in front of it was overwritten between fopen and fclose).
+static bool appendFile(const std::string& path, const std::string& s) {
+    int fd = open(path.c_str(), O_WRONLY | O_CREAT | O_APPEND, 0644);
+    if (fd < 0) return false;
+    size_t off = 0;
+    bool ok = true;
+    while (off < s.size()) {
+        ssize_t w = write(fd, s.data() + off, s.size() - off);
+        if (w <= 0) { ok = false; break; }
+        off += (size_t)w;
+    }
+    return close(fd) == 0 && ok;
+}
 static long fileSize(const std::string& p) { struct stat st; return stat(p.c_str(), &st) == 0 ? (long)st.st_size : 0; }
 
 // Moves the contents of src onto the end of dst (or renames it when dst does not exist yet and both
@@ -327,11 +345,7 @@ std::string App::logChange(bool archive, int idx, const std::string& expectCall,
         f.emplace_back("APP_RIGDECK_DELETED", ts);
         f.emplace_back("APP_RIGDECK_FROM", inOther ? "both" : (archive ? "all" : "cur"));
         bool fresh = !fileExists(trashPath());
-        FILE* fp = fopen(trashPath().c_str(), "a");
-        if (fp) {
-            if (fresh) fputs(adifHeader().c_str(), fp);
-            fputs(adifBuild(f).c_str(), fp); fputc('\n', fp); fclose(fp);
-        }
+        appendFile(trashPath(), (fresh ? adifHeader() : std::string()) + adifBuild(f) + "\n");
         if (!logOnSd_) trashPurge();
     }
     {
@@ -419,11 +433,7 @@ static bool insertByTime(const std::string& path, const std::string& rec) {
     if (n < 0) return false;
     if (!done) {                                       // empty or missing file
         bool fresh = !fileExists(path);
-        FILE* f = fopen(path.c_str(), "a");
-        if (!f) return false;
-        if (fresh) fputs(adifHeader().c_str(), f);
-        bool ok = fputs(rec.c_str(), f) >= 0 && fputc('\n', f) != EOF;
-        return (fclose(f) == 0) && ok;
+        return appendFile(path, (fresh ? adifHeader() : std::string()) + rec + "\n");
     }
     return true;
 }
@@ -1903,12 +1913,7 @@ void App::aprsFileLog(const char* dir, const std::string& tnc2) {        // mtx_
     char name[40], head[32];
     snprintf(name, sizeof name, "/aprs_%04d%02d%02d.txt", tm.tm_year + 1900, tm.tm_mon + 1, tm.tm_mday);
     snprintf(head, sizeof head, "%02d:%02d:%02dZ %s ", tm.tm_hour, tm.tm_min, tm.tm_sec, dir);
-    FILE* f = fopen((logDir_ + name).c_str(), "a");
-    if (!f) return;
-    fputs(head, f);
-    fwrite(tnc2.data(), 1, std::min<size_t>(tnc2.size(), 300), f);
-    fputc('\n', f);
-    fclose(f);
+    appendFile(logDir_ + name, head + tnc2.substr(0, 300) + "\n");
 }
 
 App::AprsView App::aprsView(bool withLists) {
@@ -1987,12 +1992,7 @@ static bool appendAdif(const std::string& path, const std::string& rec) {
     FILE* probe = fopen(path.c_str(), "r");
     bool fresh = !probe;
     if (probe) fclose(probe);
-    FILE* f = fopen(path.c_str(), "a");
-    if (!f) return false;
-    bool ok = true;
-    if (fresh) ok = fputs(adifHeader().c_str(), f) >= 0;
-    ok = ok && fputs(rec.c_str(), f) >= 0 && fputc('\n', f) != EOF;
-    return (fclose(f) == 0) && ok;
+    return appendFile(path, (fresh ? adifHeader() : std::string()) + rec + "\n");
 }
 
 void App::logQso(const QsoRecord& in) {              // mtx_ held
@@ -2149,8 +2149,7 @@ bool App::netOnce() {
         if (!isTest && proto != LOG_NONE) {          // remember it, so "Send unsent" skips it
             std::string k = sentKey(rec);
             if (sent_.insert(k)) {
-                FILE* f = fopen(sentPath().c_str(), "a");
-                if (f) { fputs(k.c_str(), f); fputc('\n', f); fclose(f); }
+                appendFile(sentPath(), k + "\n");
                 if (unsent_ > 0) unsent_--;
             }
         }

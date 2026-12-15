@@ -1,5 +1,13 @@
 # Changes
 
+## 1.1.55-beta
+- **Log files written without stdio's buffer:** on the mobile unit (2026-12-11 and 2026-12-14) each time KC9MWQ-1's
+  beacon was heard, the heap check failed in fclose() when the APRS file log closed its file: the guard word in
+  front of the file's buffer had been overwritten between fopen and fclose. The APRS file log, the QSO logs, the
+  deleted-QSO file and the list of sent QSOs now append each line with one open / write / close, so no stdio
+  buffer is taken from the heap. What overwrote the guard word is not known yet; if the board still restarts on
+  a failed heap check, the crash report names the new place.
+
 ## 1.1.54-beta
 - **Crash report: the callers, not constants:** the report lists the words on the crashed task's stack that look
   like code addresses. It took anything in the code's address range, so text and data addresses filled the
