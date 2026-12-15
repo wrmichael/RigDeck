@@ -1,5 +1,12 @@
 # Changes
 
+## 1.1.57 (Stable)
+- Stable release: everything from 1.1.39-beta to 1.1.57-beta below. The heap damage that restarted the mobile unit when certain APRS packets were heard
+  (a C library bug, see 1.1.57-beta) is fixed; on 2026-12-15 the packet that caused it was heard three times on a
+  drive with no restart.
+- The heap check of 1.1.53-beta (guard words around each memory block) stays in Beta builds only: Stable builds
+  leave it off and keep its 15 kB of internal RAM.
+
 ## 1.1.57-beta
 - **Cause of the mobile unit's heap damage found: a C library bug.** In picolibc 1.8.10 (the C library of ESP-IDF
   6.1), fwrite can leave a file's 128-byte buffer exactly full, and the next fputc, fputs or fprintf then stores
