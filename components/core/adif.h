@@ -38,7 +38,7 @@ using AdifRecFn = std::function<bool(std::string_view rec, int idx, long endOff)
 // controller moves data by DMA straight to / from the caller's buffer; buffers in PSRAM went wrong
 // there (reads came back empty until a restart), so file data never goes to or from PSRAM directly.
 size_t fileRead(FILE* f, char* dst, size_t n);
-bool fileWrite(FILE* f, const char* src, size_t n);
+bool fileWrite(FILE* f, const char* src, size_t n);   // ends with fflush: see adif.cpp (picolibc fwrite + fputc)
 bool adifForEach(const std::string& path, const AdifRecFn& fn, long start = 0);
 // Rewrites a file through a temp file: fn(rec, index, out) returns true to keep the record, or false
 // to write out in its place (empty = drop it; several lines are fine). tail (record lines) goes at

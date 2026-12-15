@@ -1,5 +1,17 @@
 # Changes
 
+## 1.1.57-beta
+- **Cause of the mobile unit's heap damage found: a C library bug.** In picolibc 1.8.10 (the C library of ESP-IDF
+  6.1), fwrite can leave a file's 128-byte buffer exactly full, and the next fputc, fputs or fprintf then stores
+  one byte past the end of the buffer. The APRS file log up to 1.1.54 wrote each line as fputs + fwrite + fputc,
+  so a line of exactly 129 bytes overwrote the heap's guard word. KC9MWQ-1's beacon, digipeated by W9GO-3, makes
+  such a line, and the heap check failed in fclose each time it was heard (2026-12-11 to 2026-12-14); seen in the
+  library code of the firmware (disassembled), not yet reproduced on a board on purpose. 1.1.55 already writes the
+  APRS file without stdio. Now every other place that writes with fwrite flushes right after it (QSO log
+  rewrites and moves, the console log), so the buffer is never left full. The 3252 packets the mobile unit
+  logged, replayed through RigDeck's APRS receive path on a PC under AddressSanitizer, gave no fault in
+  RigDeck's own code.
+
 ## 1.1.56-beta
 - **APRS day files can be downloaded from the web page:** all text logs on the microSD card are now in one folder,
   RigDeck/logs, and every file in it can be downloaded from Settings, Diagnostics, Log files: the console logs and

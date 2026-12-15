@@ -250,7 +250,12 @@ bool fileWrite(FILE* f, const char* src, size_t n) {
         src += k;
         n -= k;
     }
-    return true;
+    // picolibc 1.8.10 (ESP-IDF 6.1): fwrite can leave the FILE's 128-byte buffer exactly full, and the next
+    // fputc / fputs / fprintf then stores one byte past its end before flushing (it writes, then checks). That
+    // byte lands on the heap guard word: the mobile unit's failed heap checks in fclose (2026-12-11 to 12-14) came
+    // from aprsFileLog writing a 129-byte line (KC9MWQ-1's beacon) as fputs + fwrite + fputc. Flushing here
+    // means the buffer is never left full; with nothing buffered the flush writes nothing.
+    return fflush(f) == 0;
 }
 
 static std::string_view recLine(std::string_view l) {     // a record line, trimmed, or "" if not one
