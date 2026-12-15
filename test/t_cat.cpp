@@ -725,7 +725,21 @@ int main() {
         clk::setUtcMs(1796600000000LL, "test");                                    // on a 15 s slot edge
         const int64_t s0 = simMs;
         int16_t pcm[480];
-        auto ticks = [&](int ms) { for (int i = 0; i < ms / 10; i++) { simMs += 10; app.tick(); if (app.txActive()) app.txAudio48k(pcm, 480); } };
+        std::vector<std::string> txTexts;                                          // the TX text at each transmission's start
+        bool wasTx = false;
+        auto ticks = [&](int ms) {
+            for (int i = 0; i < ms / 10; i++) {
+                simMs += 10; app.tick();
+                bool on = app.txActive();
+                if (on && !wasTx) {
+                    std::string js = app.stateJson(0, 0, false, 0);
+                    size_t a = js.find("\"text\":\""), b = a == std::string::npos ? a : js.find('"', a + 8);
+                    txTexts.push_back(b == std::string::npos ? "" : js.substr(a + 8, b - a - 8));
+                }
+                wasTx = on;
+                if (on) app.txAudio48k(pcm, 480);
+            }
+        };
         ticks(90000);                                                              // first beacon due after a minute
         CHECK(f.txEv.empty());                                                     // SUB on 146.52: nothing sent
         CHECK(app.stateJson(0, 0, false, 0).find("\"sub\":{\"f\":146520000,\"m\":5,\"tx\":true}") != std::string::npos);
@@ -738,6 +752,7 @@ int main() {
             CHECK(f.txEv[0].side == 1);                                            // SUB transmits
         }
         CHECK(f.ftSide == 0 && !f.tx);                                             // MAIN the transmit side again, receiving
+        CHECK(txTexts.size() == 1 && txTexts[0] == "APRS on SUB: beacon");      // what went out, on screen and page
         // FT8 calling CQ on MAIN: TX on MAIN (FT0), and the beacon still only in the gap
         f.txEv.clear();
         CHECK(okr(app.command("cq", {})) && okr(app.command("txen", {{"v", "1"}})));
@@ -748,7 +763,16 @@ int main() {
             if (e.side == 1) { sub++; if (t < 13000) badGap++; } else mainTx++;
         }
         CHECK(sub == 1 && badGap == 0 && mainTx >= 4);
-        printf("    APRS on SUB: beacon at %lld ms into the slot; with FT8 CQ: %d FT8 on MAIN, %d APRS on SUB\n", (long long)inSlot, mainTx, sub);
+        // A message on SUB: the TX text names the addressee and the text
+        CHECK(okr(app.command("txen", {{"v", "0"}})));
+        txTexts.clear();
+        CHECK(okr(app.command("aprsmsg", {{"to", "AK9R"}, {"text", "hello"}})));
+        ticks(30000);
+        bool msgText = false;
+        for (auto& t : txTexts) if (t == "APRS on SUB: message to AK9R: hello") msgText = true;
+        CHECK(msgText);
+        printf("    APRS on SUB: beacon at %lld ms into the slot; with FT8 CQ: %d FT8 on MAIN, %d APRS on SUB; TX text \"%s\"\n",
+               (long long)inSlot, mainTx, sub, txTexts.empty() ? "" : txTexts.back().c_str());
     }
     {   // ---------------- the USB link lost during two transmissions in a row (RF in the cable?): Enable TX off
         const char* dir = "test/out/cat";

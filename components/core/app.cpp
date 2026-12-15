@@ -1565,11 +1565,13 @@ void App::aprsBuildFrames(std::vector<std::vector<uint8_t>>& frames, size_t& na,
     std::vector<std::string> path;
     { std::string p = cfg.aprsPath, cur; for (size_t i = 0; i <= p.size(); i++) { if (i == p.size() || p[i] == ',') { if (!cur.empty()) path.push_back(cur); cur.clear(); } else cur += p[i]; } }
     na = 0;
+    if (send) subTxText_ = "APRS on SUB";
     for (size_t i = 0; i < aprsOut_.size() && i < 3; i++, na++) {
         aprs::Frame f;
         f.src = aprsMyCall(); f.dst = "APZRDK"; f.path = path; f.info = aprsOut_[i];
         frames.push_back(aprs::encodeFrame(f));
         if (!send) continue;
+        if (subTxNow_) subTxText_ += (i ? "; " : ": ") + aprsTxWhat(aprsOut_[i]);
         aprsRaw_.push_back({clk::utcMs(), "TX " + aprs::tnc2(f).substr(0, 200)});
         logLine(std::string(subTxNow_ ? "APRS sent on SUB: " : "APRS sent: ") + aprs::tnc2(f).substr(0, 160));
         aprsFileLog("TX", aprs::tnc2(f));
@@ -1577,8 +1579,21 @@ void App::aprsBuildFrames(std::vector<std::vector<uint8_t>>& frames, size_t& na,
             if (m.out && !m.acked && m.nextMono < 0 && aprs::encodeMessage(m.to, m.text, m.id) == aprsOut_[i]) m.nextMono = mono + 30000;
     }
     if (!send) return;
+    if (subTxText_.size() > 64) subTxText_ = subTxText_.substr(0, 61) + "...";   // fits the touch screen's TX line
     while (aprsRaw_.size() > 30) aprsRaw_.pop_front();
     aprsOut_.erase(aprsOut_.begin(), aprsOut_.begin() + (long)na);
+}
+
+// What an APRS packet going out is, for the TX text: "beacon", "message to AK9R: hello", "ack to AK9R".
+std::string App::aprsTxWhat(const std::string& info) {
+    aprs::Message m;
+    if (aprs::parseMessage(info, m)) {
+        if (m.isAck) return "ack to " + m.to;
+        if (m.isRej) return "reject to " + m.to;
+        return "message to " + m.to + ": " + m.text;
+    }
+    if (!info.empty() && (info[0] == '!' || info[0] == '=' || info[0] == '/' || info[0] == '@')) return "beacon";
+    return "packet";
 }
 
 bool App::aprsBeaconsOn() const {
@@ -2992,7 +3007,7 @@ void App::uiState(UiState& u) {
     u.askCq = askCq_; u.askLog = askLog_ && logCount_ > 0; u.askTag = cfg.cqTag; u.askRef = cfg.mySigInfo;
     u.waitNext = seq.waitNext;
     u.txMsg = seq.txMsg; u.txPar = seq.txParity; u.txFreq = cfg.txFreq; u.tries = seq.retries;
-    u.txText = u.txOn ? (gen_ == GEN_TUNE ? "TUNE" : (gen_ == GEN_PSK ? "PSK31" : (gen_ == GEN_APRS ? (subTxNow_ ? "APRS on SUB" : "APRS") : txText_))) : "";
+    u.txText = u.txOn ? (gen_ == GEN_TUNE ? "TUNE" : (gen_ == GEN_PSK ? "PSK31" : (gen_ == GEN_APRS ? (subTxNow_ ? subTxText_ : std::string("APRS")) : txText_))) : "";
     u.nextText = seq.compose(seq.txMsg);
     u.dx = seq.dxCall; u.grid = seq.dxGrid; u.rptSent = seq.rptSent; u.rptRcvd = seq.rptRcvd;
     int pk = rxPeak_.load();
@@ -3242,7 +3257,7 @@ std::string App::stateJson(uint32_t sinceDecode, uint32_t sincePsk, bool withCfg
     o += "}";
     o += ",\"slot\":{\"len\":" + jnum(L) + ",\"t\":" + jnum(now % L) + ",\"par\":" + jnum((now / L) & 1) + "}";
     o += std::string(",\"tx\":{\"en\":") + jbool(seq.txEnabled) + ",\"wait\":" + jbool(seq.waitNext) + ",\"on\":" + jbool(txState_ == ST_TX) + ",\"msg\":" + jnum(seq.txMsg) + ",\"par\":" + jnum(seq.txParity);
-    o += ",\"text\":" + jstr(txState_ == ST_TX ? (gen_ == GEN_TUNE ? "TUNE" : (gen_ == GEN_PSK ? "PSK31" : (gen_ == GEN_APRS ? (subTxNow_ ? "APRS on SUB" : "APRS") : txText_))) : "") + ",\"last\":" + jstr(lastTx_);
+    o += ",\"text\":" + jstr(txState_ == ST_TX ? (gen_ == GEN_TUNE ? "TUNE" : (gen_ == GEN_PSK ? "PSK31" : (gen_ == GEN_APRS ? (subTxNow_ ? subTxText_ : std::string("APRS")) : txText_))) : "") + ",\"last\":" + jstr(lastTx_);
     o += ",\"freq\":" + jnum(cfg.txFreq) + ",\"lvl\":" + jnum(cfg.txLevel) + ",\"txLvl\":" + jnum((int)lroundf(txLevelNow())) + std::string(",\"tune\":") + jbool(tuneReq_) + std::string(",\"wd\":") + jbool(watchdogTripped_) + std::string(",\"rf\":") + jbool(rfTripped_) +
          ",\"wdLeft\":" + jnum(wdLeftSec()) + ",\"wdMin\":" + jnum(cfg.watchdogMin) + "}";
     o += ",\"qso\":{\"dx\":" + jstr(seq.dxCall) + ",\"grid\":" + jstr(seq.dxGrid) + ",\"rs\":" + jnum(seq.rptSent) + ",\"rr\":" + jnum(seq.rptRcvd) + ",\"try\":" + jnum(seq.retries) + ",\"m\":[";

@@ -374,6 +374,8 @@ private:
     bool aprsBeaconsOn() const;
     int64_t subNextBeacon_ = 0, subNoteMono_ = -1000000;
     bool subTxNow_ = false;                         // this transmission is APRS on SUB
+    std::string subTxText_ = "APRS on SUB";         // its TX text: "APRS on SUB: message to AK9R: hello"
+    static std::string aprsTxWhat(const std::string& info);
     std::string subNote_;                          // the dial before APRS, to go back to
     int64_t gpsFreshSince_ = 0, gridSampleMono_ = 0;
     double gridSampleLat_ = 0, gridSampleLon_ = 0, gridKmh_ = 0;

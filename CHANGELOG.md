@@ -1,5 +1,10 @@
 # Changes
 
+## 1.1.58-beta
+- **APRS on SUB says what it sends:** while a packet goes out on the FTX-1's SUB, the TX line on the touch screen
+  and the web page names it: "APRS on SUB: beacon", "APRS on SUB: message to AK9R: hello", "APRS on SUB: ack to
+  AK9R" (several packets at once: separated by ";", cut at 64 characters). Plain APRS mode still shows "APRS".
+
 ## 1.1.57 (Stable)
 - Stable release: everything from 1.1.39-beta to 1.1.57-beta below. The heap damage that restarted the mobile unit when certain APRS packets were heard
   (a C library bug, see 1.1.57-beta) is fixed; on 2026-12-15 the packet that caused it was heard three times on a
