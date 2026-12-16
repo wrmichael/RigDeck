@@ -18,8 +18,13 @@ roadmap) and Claude Code on Wayne's PC (builds, flashing, crash lookups). Both p
 - Stable is 1.1.57 (released). The repo is at 1.1.58-beta: the next change goes into 1.1.58-beta or later, never
   1.1.57. Pull before starting.
 - APRS on SUB is done, including the TX text (beacon, message, ack) in 1.1.58-beta: not an open item.
+- DX hours is done in 1.1.61-beta (PC session, 2026-12-15; not released yet): windows in UTC (Wayne), the "worked
+  within" limit applies to entities too (Wayne). Code: components/core/dxhours.*, App::dxWork, main/ctydat.cpp, t_dx.
+- **Firmware size:** the 7B image must fit the 3 MB factory partition (partitions_p4.csv) that USB and the web flasher
+  write; idf.py only warns ("1/3 app partitions are too small") because the OTA slots are 4 MB. 1.1.61-beta: 3,106,480
+  bytes, 38 kB free, after compiling ui.cpp and the DX hours files with -Os. Check the size after each feature.
 
-## Next feature: DX hours (for the PC session; Wayne will say when to start)
+## DX hours (done in 1.1.61-beta; the brief it was built from)
 Wayne's decisions (2026-12-11 / 12-15):
 - **DX hours** = time windows the operator sets. During them **Auto hunt answers only stations from a DXCC entity
   that is new on this band and mode** (not worked on this band in this mode). Worked counts (no LoTW/QSL needed).
