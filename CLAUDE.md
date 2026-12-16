@@ -14,6 +14,11 @@ roadmap) and Claude Code on Wayne's PC (builds, flashing, crash lookups). Both p
   directions that were not taken, and nothing guessed written as fact: guesses go to Wayne as questions.
 - New features: update docs/guide.html and the CHANGELOG with them.
 
+## Current state (2026-12-15)
+- Stable is 1.1.57 (released). The repo is at 1.1.58-beta: the next change goes into 1.1.58-beta or later, never
+  1.1.57. Pull before starting.
+- APRS on SUB is done, including the TX text (beacon, message, ack) in 1.1.58-beta: not an open item.
+
 ## What it is
 ESP32-P4 firmware: FT8/FT4/FT-CW/PSK31/CW/APRS/packet station controller for USB radios (FTX-1, IC-705, IC-7100,
 QMX, TS-2000 ...). Boards: Waveshare ESP32-P4-WIFI6-Touch-LCD-7B (touch screen, `build\`) and ESP32-P4-NANO
