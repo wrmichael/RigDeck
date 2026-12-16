@@ -105,6 +105,11 @@ struct Settings {
     int prioOn = 0;                      // 1 = choose between stations by the priority list below
     std::string prio = "pota,sota,dx,ses,-weak,strong";   // order of the rules; '-' = rule off
     int dxKm = 2500;                     // the "DX" rule: farther than this, from the grid in its message
+    // DX hours (dxhours.h): in these windows Auto hunt answers only stations of a DXCC entity new on the band and mode
+    int dxOn = 0;                        // 1 = on (needs RigDeck/cty.dat on the microSD card)
+    std::string dxWin;                   // UTC windows: "Mon-Fri 22:00-02:00, Sat Sun 12:00-16:00"
+    int dxGrey = 0;                      // 1 = the grey line too: dxGreyMin minutes either side of sunrise and sunset here
+    int dxGreyMin = 30;
     // APRS (mode APRS on the web page): 1200 baud packets on FM
     std::string aprsCall;                // call-SSID on the air, e.g. AC9HP-9 (empty = the station callsign)
     std::string pktCall;                 // packet terminal call-SSID (empty = the station callsign)

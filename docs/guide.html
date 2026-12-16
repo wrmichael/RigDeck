@@ -275,6 +275,17 @@ footer{margin-top:56px;color:var(--dim);font-size:14px}
   </tbody>
 </table></div>
 <p>On the web page, tick the rules you want and move them with the ▲ ▼ buttons. The touch screen turns priority on and off; the order is set on the web page.</p>
+<h3 id="dxhours">DX hours <span class="pill">BETA</span></h3>
+<p>Time windows in which <b>Auto hunt answers only stations from a DXCC entity that is new on the band and mode in use</b>, that is, an entity with no contact on this band in this mode. Web page: Settings, FT8, <b>DX hours</b>. Touch screen: Settings, Operating.</p>
+<ul>
+  <li><b>Windows (UTC)</b>: days and a time range, commas between windows, e.g. <code>Mon-Fri 22:00-02:00, Sat Sun 12:00-16:00</code>. Without days a window is every day. A range may cross midnight: <code>Mon 22:00-02:00</code> ends on Tuesday at 02:00.</li>
+  <li><b>Grey line</b>: a window around sunrise and around sunset at your station, a number of minutes either side (default 30). The position is your grid square, or the GPS position when RigDeck has one. Time windows and the grey line can both be on.</li>
+  <li>Worked means a contact in your log or, when the station call uses one, in the <a href="#worked">shared worked-before list</a>; no QSL or LoTW confirmation is needed. <b>A contact counts as worked</b> applies here too: with 1 year, an entity last worked on 20 m FT8 two years ago is new again.</li>
+  <li>If no new entity is heard, Auto hunt stays quiet until one is, or until the window closes. Outside the windows Auto hunt works as usual.</li>
+  <li>Auto CQ is not changed: stations that answer your CQ are answered as always. The do-not-work list and answer priority still apply, and POTA, WWFF and SOTA activators are answered only when they are a new entity too.</li>
+  <li>The Operate tab (web page) and the transmit line (touch screen) show "DX hours until 02:00 UTC" or the next window. Decodes from a new entity are shown in green.</li>
+</ul>
+<p>The DXCC entities come from AD1C's <b>cty.dat</b> (<a href="https://www.country-files.com/">country-files.com</a>). It is not part of RigDeck: with DX hours on, RigDeck downloads it to the microSD card (<code>RigDeck/cty.dat</code>) when it is on the home network, and gets a new copy when the one on the card is more than a week old. You can also copy the file onto the card yourself. Without the file DX hours says so and stays off, and Auto hunt works as usual. At start-up and when the file changes, RigDeck reads your log in the background (a few seconds for a big log); meanwhile, in a window, Auto hunt waits.</p>
 
 <h2 id="safety">Transmit safeguards</h2>
 <h3>TX watchdog and the traffic light</h3>

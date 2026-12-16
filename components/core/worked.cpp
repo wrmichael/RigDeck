@@ -196,6 +196,21 @@ void WorkedList::open(const std::string& dir, const std::string& call, uint32_t 
     if (!epoch_) epoch_ = newEpoch;
 }
 
+void WorkedList::forEachEntry(const std::string& path,
+                              const std::function<void(const std::string&, const std::string&, const std::string&, uint32_t)>& fn) {
+    FILE* f = fopen(path.c_str(), "r");
+    if (!f) return;
+    char line[160];
+    std::string c, b, m;
+    uint32_t d;
+    while (fgets(line, sizeof line, f)) {
+        if (line[0] == '#') continue;
+        const char* comma = strchr(line, ',');
+        if (comma && workedParse(comma + 1, c, b, m, d)) fn(c, b, m, d);
+    }
+    fclose(f);
+}
+
 void WorkedList::close() {
     call_.clear();
     path_.clear();
@@ -243,6 +258,7 @@ int WorkedList::add(std::string_view lines) {
     std::string out;
     for (auto& k : cand) {
         workedParse(k.line, c, b, m, d);
+        if (onEntry) onEntry(c, b, m, d);
         out += std::to_string(++seq_) + "," + c + "," + b + "," + m + "," + std::to_string(d) + "\n";
         if (out.size() > 8192) { append(out); out.clear(); }
         batch.push_back({k.h, k.date});
@@ -291,6 +307,7 @@ bool WorkedList::applyNumbered(std::string_view lines) {
         uint32_t n = (uint32_t)strtoul(std::string(l.substr(0, comma)).c_str(), nullptr, 10);
         if (n <= seq_ || !workedParse(l.substr(comma + 1), c, b, m, d)) { ok = false; break; }
         batch.push_back({WorkedIndex::hashOf(workedKey(c, b, m)), d});
+        if (onEntry) onEntry(c, b, m, d);
         seq_ = n;
         out += std::to_string(n) + "," + c + "," + b + "," + m + "," + std::to_string(d) + "\n";
     }

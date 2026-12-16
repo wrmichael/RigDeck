@@ -10,6 +10,7 @@
 // reached). The epoch changes when the master starts a new file: a copy with another epoch starts again from 0.
 #pragma once
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -72,6 +73,13 @@ public:
     std::string queued() const;
     size_t queuedCount() const;
     void clearQueue();
+
+    // Called for every entry that add() or applyNumbered() takes in (not for those open() reads): DX hours keeps
+    // its worked entities up to date with it.
+    std::function<void(const std::string& call, const std::string& band, const std::string& mode, uint32_t date)> onEntry;
+    // Every entry of a list file, read without the list (or the app's lock): DX hours builds its index from it.
+    static void forEachEntry(const std::string& path,
+                             const std::function<void(const std::string& call, const std::string& band, const std::string& mode, uint32_t date)>& fn);
 
     // The whole list as CSV ("call,band,mode,date") or ADIF.
     std::string path() const { return path_; }

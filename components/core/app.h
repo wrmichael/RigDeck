@@ -25,6 +25,7 @@
 #include "ax25.h"
 #include "bbs.h"
 #include "worked.h"
+#include "dxhours.h"
 
 enum DigiMode { DM_FT8 = 0, DM_FT4 = 1, DM_PSK31 = 2, DM_CW = 3, DM_APRS = 4 };   // DM_CW = "FT-CW": FT8-style contacts in Morse (cwx.h)
 
@@ -112,8 +113,12 @@ public:
         std::string cwDecText;                         // CW decoder: last decoded text, speed, pitch, key lamp
         int cwDecWpm = 0, cwDecFreq = 0;
         bool cwDecKey = false;
+        bool dxOn = false, dxAct = false;              // DX hours: on in Settings; a window is open now (and cty.dat loaded)
+        int64_t dxUntil = 0, dxNext = 0;               // UTC ms: end of the open window / start of the next one (0 none)
+        std::string dxMsg;                             // why DX hours cannot work now ("" = it can)
     };
-    struct UiDecode { uint32_t id; int64_t slotMs; int snr; float dt; int freq; std::string text; bool cq, toMe; };
+    // newEnt: DX hours is on and the sender is from a DXCC entity not worked on this band and mode.
+    struct UiDecode { uint32_t id; int64_t slotMs; int snr; float dt; int freq; std::string text; bool cq, toMe, newEnt; };
     void uiState(UiState& s);
     void uiDecodes(uint32_t since, std::vector<UiDecode>& out);
     void uiSpectrum(uint8_t out[Spectrum::BINS], uint32_t& seq) { spec_.snapshot(out, seq); }
@@ -141,6 +146,14 @@ public:
     bool wlSyncDone(const WlSync& s, const WlResult& r);   // true: more lines to fetch now
     std::string wlPath();                              // the list file of the station call in use ("" none)
     std::string wlCall();
+
+    // --- DX hours (dxhours.h; settings dxOn, dxWin, dxGrey, dxGreyMin) --------------------------------------------
+    // Every few seconds from a board task (main/ctydat.cpp; host tests call it directly): reads RigDeck/cty.dat when it
+    // is new or changed, builds the index of entities worked per band and mode from the own log and the shared list
+    // (without holding the lock: the files can be big), and works out whether a window is open now.
+    void dxWork();
+    bool dxWanted() { std::lock_guard<std::mutex> lk(mtx_); return cfg.dxOn != 0; }
+    std::string ctyPath() const { return logOnSd_ ? logDir_ + "/cty.dat" : ""; }   // "" without a microSD card
 
     // --- GPS time ------------------------------------------------------------------------------
     // Bytes from the radio's second USB serial port (NMEA passed through from a GPS on DATA1).
@@ -435,6 +448,22 @@ private:
     std::string myClaim();                             // CALL|band|MODE of the contact in progress, or ""
     static uint32_t todayUtc();
     HashIndex workedDay_;                              // "CALL|band|mode|YYYYMMDD" (parks: once a day)
+    // DX hours
+    CtyDat cty_;                                       // swapped only by dxWork (read there without the lock)
+    WorkedIndex dxWorked_;                             // "#ENTITY|band|MODE" -> latest date: own log and shared list
+    bool dxReady_ = false;                             // dxWorked_ is built for the cty_ in use
+    bool dxBuilding_ = false;                          // dxWork is building it: dxNote also keeps what it adds
+    std::atomic<bool> dxDirty_{true};                  // logs or list changed: build again
+    std::vector<std::pair<std::string, uint32_t>> dxPending_;
+    long long ctyStamp_ = -2;                          // size and time of the cty.dat loaded (-1 none)
+    bool dxAct_ = false;
+    int64_t dxUntil_ = 0, dxNext_ = 0;
+    std::string dxMsg_, dxWinParsed_;
+    std::vector<DxWindow> dxWin_;
+    std::mutex dxWorkMtx_;                             // one dxWork at a time
+    std::string dxKey(int ent, const std::string& band, const std::string& mode) const;
+    void dxNote(const std::string& call, const std::string& band, const std::string& mode, uint32_t date);   // mtx_ held
+    int dxNewEnt(const std::string& call);             // mtx_ held: 1 new on this band and mode, 0 worked, -1 not known / not ready
     static std::string dayKey(std::string_view rec);
     int logCount_ = 0, archiveCount_ = 0;
     bool archiveBehind_ = false;                     // a QSO is in the current log but not in the archive

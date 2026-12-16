@@ -48,7 +48,7 @@ inline lv_color_t C(uint32_t rgb) {
     return lv_color_hex(rgb);
 }
 const uint32_t BG = 0x0d1317, PAN = 0x151e25, PAN2 = 0x1c2831, LINE = 0x2a3944, TXC = 0xff5b5b, RXC = 0x3fcf8e,
-               AMB = 0xf6b93b, TXT = 0xdce5ea, DIM = 0x8498a5, CQC = 0x7fd0ff, MEC = 0xff9d9d;
+               AMB = 0xf6b93b, TXT = 0xdce5ea, DIM = 0x8498a5, CQC = 0x7fd0ff, MEC = 0xff9d9d, NXC = 0x5fff5f;
 
 struct BandDef { const char* name; uint32_t ft8, ft4, cw; };       // dial frequencies per mode (0 = none)
 const BandDef kBands[] = {{"160", 1840000, 0, 1835000}, {"80", 3573000, 3575000, 3565000}, {"60", 5357000, 0, 0}, {"40", 7074000, 7047500, 7065000},
@@ -96,7 +96,7 @@ uint16_t lut[256];
 uint32_t specSeq = 0xFFFFFFFF;
 
 // band activity model
-struct Row { uint32_t id; int kind; int par; std::string c[5]; };   // kind: 0 normal, 1 CQ, 2 to me, 3 our TX
+struct Row { uint32_t id; int kind; int par; std::string c[5]; };   // kind: 0 normal, 1 CQ, 2 to me, 3 our TX, 4 new DXCC entity
 std::vector<Row> rows;
 uint32_t lastDecId = 0;
 std::string lastTxText;
@@ -290,7 +290,7 @@ void onTableDraw(lv_event_t* e) {
     const Row& r = rows[base->id1];
     lv_draw_label_dsc_t* ld = lv_draw_task_get_label_dsc(t);
     if (ld) {
-        ld->color = C(r.kind == 1 ? CQC : (r.kind == 2 ? MEC : (r.kind == 3 ? AMB : TXT)));
+        ld->color = C(r.kind == 1 ? CQC : (r.kind == 2 ? MEC : (r.kind == 3 ? AMB : (r.kind == 4 ? NXC : TXT))));
         ld->align = base->id2 == 4 ? LV_TEXT_ALIGN_LEFT : LV_TEXT_ALIGN_RIGHT;
     }
     lv_draw_fill_dsc_t* fd = lv_draw_task_get_fill_dsc(t);
@@ -1196,6 +1196,10 @@ const SField kSet[] = {
     {"confirmQso", "POTA mode: confirm each QSO", 1, SK_DROP, 0, "Off\nOn: press Next QSO after each", "0|1", nullptr},
     {"dnw", "Do-not-work list", 1, SK_TEXT, 600, nullptr, nullptr, "e.g. W1ABC, XX9* (more on the web page)"},
     {"prioOn", "Answer priority", 1, SK_DROP, 0, "Off: strongest first\nOn: order set on the web page", "0|1", nullptr},
+    {"dxOn", "DX hours (Auto hunt)", 1, SK_DROP, 0, "Off\nOn: only new DXCC entities in the windows", "0|1", nullptr},
+    {"dxWin", "DX hours windows (UTC)", 1, SK_TEXT, 300, nullptr, nullptr, "e.g. Mon-Fri 22:00-02:00, Sat Sun 12:00-16:00"},
+    {"dxGrey", "DX hours on the grey line", 1, SK_DROP, 0, "Off\nOn: around sunrise and sunset here", "0|1", nullptr},
+    {"dxGreyMin", "Grey line: minutes either side", 1, SK_NUM, 3, nullptr, nullptr, "5 - 120"},
     {"radioType", "Radio", 2, SK_DROP, 0, "Find automatically\nIcom (CI-V)\nYaesu (FTX-1, FTDX10, FT-991A...)\nQRP Labs QMX / QMX+\nKenwood / Elecraft (TS-2000, K2, KX2...)\nNo CAT (SignaLink / sound card)\nFX-4CR\nXiegu (CI-V)\nKenwood TS-2000", "0|1|2|3|4|5|6|7|8", nullptr},
     {"pttMethod", "PTT", 2, SK_DROP, 0, "CAT command\nSerial RTS (Digirig)\nSerial DTR\nVOX (sound card keys it)", "0|1|2|3", nullptr},
     {"catRts", "CAT cable RTS", 2, SK_DROP, 0, "Off\nOn (TS-2000 handshake)", "0|1", nullptr},
@@ -2238,9 +2242,23 @@ void refresh(lv_timer_t*) {
     // slot bar and transmit line
     lv_bar_set_value(barSlot, s.mode == DM_PSK31 ? (s.txOn ? 1000 : 0) : s.slotT * 1000 / std::max(1, s.slotLen), LV_ANIM_OFF);
     setBg(barSlot, s.txOn ? TXC : RXC, LV_PART_INDICATOR);
+    std::string dx;                                      // DX hours, after the transmit line
+    if (s.dxOn) {
+        auto when = [](int64_t ms) {
+            time_t t = (time_t)(ms / 1000);
+            struct tm tm;
+            gmtime_r(&t, &tm);
+            char w[24];
+            strftime(w, sizeof w, "%a %H:%M UTC", &tm);
+            return std::string(w);
+        };
+        if (!s.dxMsg.empty()) dx = "   DX hours: " + s.dxMsg;
+        else if (s.dxAct) dx = "   DX hours until " + when(s.dxUntil) + ": new entities only";
+        else if (s.dxNext) dx = "   DX hours next " + when(s.dxNext);
+    }
     if (s.txOn) { setText(lTx, "TX   " + s.txText); setTextColor(lTx, TXC); }
-    else if (s.txEn && !s.nextText.empty()) { setText(lTx, "Next:  " + s.nextText + (s.txPar ? "   (odd slots)" : "   (even slots)")); setTextColor(lTx, AMB); }
-    else { setText(lTx, "Receiving"); setTextColor(lTx, DIM); }
+    else if (s.txEn && !s.nextText.empty()) { setText(lTx, "Next:  " + s.nextText + (s.txPar ? "   (odd slots)" : "   (even slots)") + dx); setTextColor(lTx, AMB); }
+    else { setText(lTx, "Receiving" + dx); setTextColor(lTx, s.dxAct ? NXC : DIM); }
     if (lv_tick_get() < noteUntil && !noteText.empty()) { setText(lStatus, noteText); setTextColor(lStatus, AMB); }
     else if (s.rf) { setText(lStatus, "USB dropped while transmitting (RF?): TX off - touch Enable TX"); setTextColor(lStatus, AMB); }
     else if (s.wd) { setText(lStatus, "TX watchdog stopped auto TX - touch Enable TX"); setTextColor(lStatus, AMB); }
@@ -2326,7 +2344,7 @@ void refresh(lv_timer_t*) {
             char dt[12];
             if (x.dt > -0.05f && x.dt < 0.05f) snprintf(dt, sizeof dt, "0.0");
             else snprintf(dt, sizeof dt, "%+.1f", x.dt);
-            Row r{x.id, x.toMe ? 2 : (x.cq ? 1 : 0), (int)((x.slotMs / std::max(1, s.slotLen)) & 1),
+            Row r{x.id, x.toMe ? 2 : (x.newEnt ? 4 : (x.cq ? 1 : 0)), (int)((x.slotMs / std::max(1, s.slotLen)) & 1),
                   {hhmmss(x.slotMs), num(x.snr), dt, num(x.freq), x.text}};
             rows.push_back(r);
         }

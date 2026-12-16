@@ -16,6 +16,8 @@ void updcheck_start(App& app);
 // K0DOG game: downloaded to the microSD card and served from there (k0dog.cpp).
 void k0dog_start(App& app);
 void k0dog_register(httpd_handle_t srv);
+// DX hours: cty.dat on the microSD card (downloaded from country-files.com) and App::dxWork (ctydat.cpp).
+void ctydat_start(App& app);
 // Emailing the log (mailer.cpp): POST /api/mail a=send&f=cur|all, a=stat.
 void mailer_register(httpd_handle_t srv, App& app);
 // Shared worked-before list (worklist.cpp): GET/POST /api/wl, and the copy's sync task.

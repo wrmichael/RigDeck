@@ -22,6 +22,8 @@ bool callListed(const std::vector<std::string>& list, const std::string& call);
 std::vector<std::string> parseCallList(const std::string& text);   // commas, spaces or new lines between calls
 // Distance in km between the centres of two 4- or 6-character grid squares (-1 if either is not a grid).
 int gridKm(const std::string& a, const std::string& b);
+// Centre of a 4- or 6-character grid square, degrees (north and east positive). False if it is not a grid.
+bool gridLL(const std::string& grid, double& lat, double& lon);
 
 // Answer priority: which station to take when several CQ (Auto hunt) or answer our CQ.
 enum PrioRule { PR_POTA, PR_SOTA, PR_DX, PR_SES, PR_WEAK, PR_STRONG, PR_COUNT };
@@ -56,6 +58,9 @@ public:
     std::function<bool(const std::string&)> workedBefore;
     // Parks (CQ POTA, CQ WWFF) count once per UTC day, band and mode: true = already worked today.
     std::function<bool(const std::string&)> workedToday;
+    // DX hours: false = Auto hunt leaves this CQ alone now (its DXCC entity is not new on this band and mode, or not
+    // known). Not set, or true: as usual.
+    std::function<bool(const std::string&)> dxAllow;
     std::function<int64_t()> now;
     // Stations never worked automatically, and the answer priority list (off: the strongest signal first).
     std::vector<std::string> doNotWork;

@@ -282,6 +282,7 @@ void Sequencer::onDecodes(const std::vector<Decode>& list, int parity) {
             } else if (workedBefore && workedBefore(p.from)) continue;
             auto ig = ignore_.find(p.from);
             if (ig != ignore_.end() && ig->second > t) continue;
+            if (opMode == 2 && dxAllow && !dxAllow(p.from)) continue;
             cqs.push_back({&d, p});
         } else if (p.to == myCall && p.kind != K_OTHER) {
             if (!dxCall.empty() && p.from == dxCall) { forMe = &d; forMeP = p; }
@@ -350,7 +351,7 @@ bool callListed(const std::vector<std::string>& list, const std::string& call) {
     return false;
 }
 
-static bool gridLL(const std::string& g0, double& lat, double& lon) {
+bool gridLL(const std::string& g0, double& lat, double& lon) {
     std::string g = upperCall(g0);
     if (g.size() < 4 || g[0] < 'A' || g[0] > 'R' || g[1] < 'A' || g[1] > 'R' || !isdigit((unsigned char)g[2]) || !isdigit((unsigned char)g[3])) return false;
     lon = (g[0] - 'A') * 20 - 180 + (g[2] - '0') * 2 + 1.0;

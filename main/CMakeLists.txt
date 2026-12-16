@@ -4,7 +4,7 @@ if(IDF_TARGET STREQUAL "esp32p4")
     # (a dependency in idf_component.yml, so its headers are already available here).
     list(APPEND srcs "wifi_chip.cpp")
     # microSD card for the log (the Waveshare BSP mounts it)
-    list(APPEND srcs "sdcard.c" "sdlog.cpp" "mapfile.cpp" "updcheck.cpp" "k0dog.cpp" "mailer.cpp" "worklist.cpp")
+    list(APPEND srcs "sdcard.c" "sdlog.cpp" "mapfile.cpp" "updcheck.cpp" "k0dog.cpp" "ctydat.cpp" "mailer.cpp" "worklist.cpp")
 endif()
 if(CONFIG_IC7100_DISPLAY)
     # On-device touch interface (LVGL) for the Waveshare ESP32-P4-WIFI6-Touch-LCD-7B.
@@ -17,6 +17,8 @@ idf_component_register(
     PRIV_REQUIRES core fatfs sdmmc esp_driver_sdmmc esp_app_format esp_wifi esp_netif esp_event nvs_flash esp_http_server spiffs esp_timer lwip esp_driver_uart esp_driver_gpio esp_partition app_update mbedtls esp_http_client esp-tls
     EMBED_FILES "web/icon.png")
 target_compile_options(${COMPONENT_LIB} PRIVATE -Wno-error -Wno-format -Wno-missing-field-initializers)
+# Not time-critical, compiled for size: the factory partition (3 MB, written by USB / the web flasher) is nearly full.
+set_source_files_properties(ctydat.cpp ui.cpp PROPERTIES COMPILE_OPTIONS "-Os")
 # Crash report kept across the restart (crashinfo.c)
 target_link_libraries(${COMPONENT_LIB} INTERFACE "-Wl,--wrap=esp_panic_handler" "-Wl,--wrap=_esp_error_check_failed" "-Wl,--wrap=esp_restart"
     "-Wl,-u,__wrap_esp_panic_handler" "-Wl,-u,__wrap__esp_error_check_failed" "-Wl,-u,__wrap_esp_restart")

@@ -1,5 +1,20 @@
 # Changes
 
+## 1.1.61-beta
+- **DX hours** (Settings, FT8, DX hours; touch screen: Settings, Operating): time windows in which Auto hunt answers
+  only stations from a DXCC entity not yet worked on the band and mode in use (in the own log and, when the station
+  call uses it, the shared worked-before list; "A contact counts as worked" applies). No new entity heard: Auto hunt
+  stays quiet until the window closes. Windows are in UTC, with days and a time range that may cross midnight
+  ("Mon-Fri 22:00-02:00, Sat Sun 12:00-16:00"); the grey line (minutes either side of sunrise and sunset at the
+  grid square or GPS position) can be chosen as well. Auto CQ is not changed; the do-not-work list and answer
+  priority still apply. The web page and the touch screen show "DX hours until ..." or the next window, and decodes
+  from a new entity in green.
+- The entities come from AD1C's cty.dat (country-files.com), which is not part of RigDeck: with DX hours on, the
+  board downloads it to the microSD card (RigDeck/cty.dat) on the home network and renews it weekly, or it can be
+  copied there by hand. Without it DX hours says so and stays off.
+- The touch-screen code (ui.cpp) and the new DX hours code are compiled for size: with DX hours the firmware no
+  longer fit the 3 MB partition that USB and the web flasher write. It now has 38 kB to spare (1.1.60-beta: 17 kB).
+
 ## 1.1.60-beta
 - **Shared worked-before list: copies no longer lose the master while catching up.** The master read its list file
   from the top for every page a copy asked for (Wayne's import: 132,538 entries from a 301,159-contact Log4OM

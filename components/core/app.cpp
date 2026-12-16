@@ -113,6 +113,15 @@ void App::begin(const std::string& dataDir, const std::string& logDir) {
         const char* m = mode_ == DM_FT4 ? "FT4" : mode_ == DM_CW ? "CW" : mode_ == DM_PSK31 ? "PSK31" : "FT8";
         return workedDay_.contains(upperTrim(call) + "|" + bandName(radio.freq.load()) + "|" + m + "|" + d);
     };
+    // DX hours: while a window is open (and cty.dat is loaded), Auto hunt takes only a CQ from an entity new on this
+    // band and mode; while the index is still being built, none.
+    seq.dxAllow = [this](const std::string& call) {             // called with mtx_ held
+        if (!cfg.dxOn || !dxAct_) return true;
+        return dxNewEnt(call) == 1;
+    };
+    wl_.onEntry = [this](const std::string& call, const std::string& band, const std::string& mode, uint32_t date) {
+        dxNote(call, band, mode, date);                          // (mtx_ held: wlAdd, wlSyncDone)
+    };
     seq.onLog = [this](const QsoLog& q) {           // called with mtx_ held
         QsoRecord r;
         r.call = q.call;
@@ -243,6 +252,7 @@ std::string App::dayKey(std::string_view r) {
 // After the files changed (edit, delete, switch): worked-before, counts, the recent list and the
 // unsent count, streaming through both files once.
 void App::logReload() {
+    dxDirty_ = true;                                   // DX hours: worked entities from the files again
     worked_.clear();
     workedDay_.clear();
     archiveCount_ = logCount_ = 0;
@@ -2060,6 +2070,7 @@ void App::logQso(const QsoRecord& in) {              // mtx_ held
         std::string band = adifField(rec, "BAND"), m = workedMode(adifField(rec, "MODE"), adifField(rec, "SUBMODE"));
         uint32_t d = (uint32_t)atol(adifField(rec, "QSO_DATE").c_str());
         worked_.insert(workedKey(q.call, band, m), d);
+        dxNote(q.call, band, m, d);
         if (wlOn_ && d) {                                            // the shared list: the master adds it, a copy queues it
             std::string line = upperTrim(q.call) + "," + band + "," + m + "," + std::to_string(d);
             if (cfg.wlRole == 1) wl_.add(line);
@@ -3040,6 +3051,7 @@ void App::uiState(UiState& u) {
     // full scrolling transcript.)
     u.cwDecText = cwDecText_.size() > 50 ? cwDecText_.substr(cwDecText_.size() - 50) : cwDecText_;
     u.cwDecWpm = cwDecWpm_; u.cwDecFreq = (int)lroundf(cwDecAfc_); u.cwDecKey = cwDecKey_;
+    u.dxOn = cfg.dxOn != 0; u.dxAct = cfg.dxOn && dxAct_; u.dxUntil = dxUntil_; u.dxNext = dxNext_; u.dxMsg = cfg.dxOn ? dxMsg_ : "";
 }
 
 bool App::uiWorked(const std::string& call) {
@@ -3174,8 +3186,10 @@ void App::uiDecodes(uint32_t since, std::vector<UiDecode>& out) {
     std::lock_guard<std::mutex> lk(mtx_);
     for (auto& d : decodes_) {
         if (d.id <= since) continue;
-        UiDecode r{d.id, d.slotMs, d.snr, d.dt, (int)lroundf(d.freq), sstr(d.text), false, false};
+        UiDecode r{d.id, d.slotMs, d.snr, d.dt, (int)lroundf(d.freq), sstr(d.text), false, false, false};
         r.cq = r.text.compare(0, 3, "CQ ") == 0;
+        ParsedMsg p;
+        r.newEnt = cfg.dxOn && dxReady_ && parseMsg(r.text, p) && !p.from.empty() && dxNewEnt(p.from) == 1;
         r.toMe = !cfg.call.empty() && r.text.compare(0, cfg.call.size() + 1, cfg.call + " ") == 0;
         out.push_back(r);
     }
@@ -3286,7 +3300,10 @@ std::string App::stateJson(uint32_t sinceDecode, uint32_t sincePsk, bool withCfg
         if (d.id <= sinceDecode) continue;
         char b[96];
         snprintf(b, sizeof b, "%s{\"id\":%u,\"t\":%lld,\"p\":%d,\"snr\":%d,\"dt\":%.1f,\"f\":%d,\"m\":", first ? "" : ",", (unsigned)d.id, (long long)d.slotMs, d.parity, d.snr, d.dt, (int)lroundf(d.freq));
-        o += b + jstr(sstr(d.text)) + "}";
+        o += b + jstr(sstr(d.text));
+        ParsedMsg pm;                                                   // DX hours: sender from a new entity here
+        if (cfg.dxOn && dxReady_ && parseMsg(sstr(d.text), pm) && !pm.from.empty() && dxNewEnt(pm.from) == 1) o += ",\"nx\":1";
+        o += "}";
         first = false;
     }
     o += "],\"decId\":" + jnum(nextId_) + ",\"decMs\":" + jnum(decodeMs_.load());
@@ -3300,6 +3317,10 @@ std::string App::stateJson(uint32_t sinceDecode, uint32_t sincePsk, bool withCfg
     o += jstr(cwDecText_.substr(cwDecText_.size() - cfresh)) + "}";
     if (askCq_ || (askLog_ && logCount_ > 0))                           // power-up questions still open
         o += std::string(",\"ask\":{\"cq\":") + jbool(askCq_) + ",\"tag\":" + jstr(cfg.cqTag) + ",\"ref\":" + jstr(cfg.mySigInfo) + ",\"log\":" + jnum(askLog_ ? logCount_ : 0) + "}";
+    if (cfg.dxOn)                                                       // DX hours
+        o += ",\"dxh\":{\"cty\":" + jnum((long long)cty_.entities()) + ",\"ready\":" + jbool(dxReady_) + ",\"act\":" + jbool(dxAct_) +
+             ",\"until\":" + jnum((long long)dxUntil_) + ",\"next\":" + jnum((long long)dxNext_) + ",\"n\":" + jnum((long long)dxWorked_.size()) +
+             ",\"msg\":" + jstr(dxMsg_) + "}";
     if (cfg.wlRole > 0) {                                               // the shared worked-before list
         o += std::string(",\"wl\":{\"role\":") + jnum(cfg.wlRole) + ",\"on\":" + jbool(wlOn_) + ",\"call\":" + jstr(wlOn_ ? wl_.call() : std::string()) +
              ",\"n\":" + jnum((long long)(wlOn_ ? wl_.size() : 0)) + ",\"seq\":" + jnum((long long)(wlOn_ ? wl_.lastSeq() : 0)) +
@@ -3386,13 +3407,14 @@ void App::wlRefresh() {
     bool want = cfg.wlRole > 0 && call.size() >= 3 && wlListed(call);
     if (want && wl_.isOpen() && wl_.call() == call && wlRoleOpen_ == cfg.wlRole) { wlOn_ = true; return; }
     if (!want) {
-        if (wl_.isOpen()) wl_.close();
+        if (wl_.isOpen()) { wl_.close(); dxDirty_ = true; }
         wlOn_ = false;
         return;
     }
     static uint32_t opens = 0;
     uint32_t epoch = (uint32_t)(clk::monoMs() * 2654435761u) ^ (uint32_t)clk::utcMs() ^ (uint32_t)(clk::utcMs() >> 32) ^ (++opens * 40503u);
     wl_.open(logDir_, call, epoch ? epoch : 1);
+    dxDirty_ = true;
     wlRoleOpen_ = cfg.wlRole;
     wlOn_ = true;
     wlErr_.clear();
@@ -3485,14 +3507,161 @@ bool App::wlSyncDone(const WlSync& s, const WlResult& r) {
     }
     if ((uint32_t)ep != wl_.epoch() || (uint32_t)last < wl_.lastSeq()) {   // (fewer entries than we have: also a new list)
         wl_.reset((uint32_t)ep);                                       // the master has a new list: start again
+        dxDirty_ = true;
         if (logFn) logFn("worked list: the master has a new list, copying all of it");
     }
     if (!wl_.applyNumbered(std::string_view(r.since).substr(nl + 1))) {
         wl_.reset((uint32_t)ep);
+        dxDirty_ = true;
         wlErr_ = "a line from the master could not be used; copying again";
         return true;
     }
     wlErr_.clear();
     wlLastMono_ = clk::monoMs();
     return wl_.lastSeq() < (uint32_t)last;
+}
+
+// ---- DX hours ---------------------------------------------------------------------------------------------------------
+
+std::string App::dxKey(int ent, const std::string& band, const std::string& mode) const {
+    return workedKey("#" + cty_.prefix(ent), band, mode);
+}
+
+void App::dxNote(const std::string& call, const std::string& band, const std::string& mode, uint32_t date) {
+    if (!cty_.ok()) return;
+    int e = cty_.lookup(call);
+    if (e < 0) return;
+    std::string k = dxKey(e, band, mode);
+    dxWorked_.insert(k, date);
+    if (dxBuilding_) dxPending_.push_back({k, date});
+}
+
+int App::dxNewEnt(const std::string& call) {
+    if (!cty_.ok() || !dxReady_) return -1;
+    int e = cty_.lookup(call);
+    if (e < 0) return -1;
+    uint32_t d = dxWorked_.date(dxKey(e, bandName(radio.freq.load()), workedModeNow()));
+    if (d && d >= workedCutoff(todayUtc(), cfg.wlWithinN, cfg.wlWithinU.empty() ? 'y' : cfg.wlWithinU[0])) return 0;
+    return 1;
+}
+
+static std::string hhmmUtc(int64_t ms) {
+    time_t t = (time_t)(ms / 1000);
+    struct tm tm;
+    gmtime_r(&t, &tm);
+    char b[24];
+    strftime(b, sizeof b, "%a %H:%M UTC", &tm);
+    return b;
+}
+
+void App::dxWork() {
+    std::lock_guard<std::mutex> one(dxWorkMtx_);
+    bool on;
+    {
+        std::lock_guard<std::mutex> lk(mtx_);
+        on = cfg.dxOn != 0;
+        if (!on) {                                                 // off: give the memory back
+            if (cty_.ok() || dxWorked_.size()) { cty_.clear(); dxWorked_.clear(); }
+            dxReady_ = dxAct_ = false;
+            dxUntil_ = dxNext_ = 0;
+            dxMsg_.clear();
+            ctyStamp_ = -2;
+            dxDirty_ = true;
+            return;
+        }
+    }
+    // cty.dat: (again) when it appears, changes or goes
+    std::string cp = ctyPath();
+    long long stamp = -1;
+    struct stat st;
+    if (!cp.empty() && stat(cp.c_str(), &st) == 0) stamp = (long long)st.st_size * 1000003LL + (long long)st.st_mtime;
+    if (stamp != ctyStamp_) {
+        CtyDat fresh;
+        bool ok = stamp >= 0 && fresh.load(cp);
+        size_t n = fresh.entities();
+        {
+            std::lock_guard<std::mutex> lk(mtx_);
+            std::swap(cty_, fresh);
+            ctyStamp_ = stamp;
+            dxReady_ = false;
+            dxWorked_.clear();
+            dxDirty_ = true;
+        }
+        if (stamp >= 0) logLine(ok ? "DX hours: cty.dat read, " + std::to_string(n) + " DXCC entities" : "DX hours: " + cp + " could not be read");
+    }
+    // worked entities per band and mode, from the files, outside the lock
+    if (dxDirty_ && cty_.ok()) {
+        std::string arch, cur, wl;
+        {
+            std::lock_guard<std::mutex> lk(mtx_);
+            dxDirty_ = false;
+            dxBuilding_ = true;
+            dxPending_.clear();
+            arch = archivePath();
+            cur = logPath();
+            wl = wlOn_ ? wl_.path() : "";
+        }
+        int64_t t0 = clk::monoMs();
+        WorkedIndex idx;
+        auto add = [&](const std::string& call, const std::string& band, const std::string& mode, uint32_t date) {
+            int e = cty_.lookup(call);
+            if (e >= 0) idx.bulkAdd(dxKey(e, band, mode), date);
+        };
+        auto adif = [&](std::string_view r, int, long) {
+            std::string b = adifField(r, "BAND");
+            for (char& c : b) c = (char)tolower((unsigned char)c);
+            add(adifField(r, "CALL"), b, workedMode(adifField(r, "MODE"), adifField(r, "SUBMODE")), (uint32_t)atol(adifField(r, "QSO_DATE").c_str()));
+            return true;
+        };
+        adifForEach(arch, adif);
+        {
+            std::lock_guard<std::mutex> nl(netMtx_);
+            adifForEach(cur, adif);
+        }
+        if (!wl.empty()) WorkedList::forEachEntry(wl, add);
+        idx.finish();
+        size_t n;
+        {
+            std::lock_guard<std::mutex> lk(mtx_);
+            if (!dxDirty_) {                                       // (changed meanwhile: build again next time)
+                dxWorked_.v.swap(idx.v);
+                for (auto& p : dxPending_) dxWorked_.insert(p.first, p.second);
+                dxReady_ = true;
+            }
+            dxBuilding_ = false;
+            dxPending_.clear();
+            n = dxWorked_.size();
+        }
+        logLine("DX hours: " + std::to_string(n) + " entity / band / mode combinations worked (" + std::to_string(clk::monoMs() - t0) + " ms)");
+    }
+    // the windows
+    std::lock_guard<std::mutex> lk(mtx_);
+    if (dxWinParsed_ != cfg.dxWin) {
+        std::string err;
+        parseDxWindows(cfg.dxWin, dxWin_, err);
+        dxWinParsed_ = cfg.dxWin;
+    }
+    DxPlan p;
+    p.win = dxWin_;
+    p.grey = cfg.dxGrey != 0;
+    p.greyMin = cfg.dxGreyMin;
+    if (gpsPosMono_ && clk::monoMs() - gpsPosMono_ < 600000) { p.havePos = true; p.lat = gpsLat_; p.lon = gpsLon_; }
+    else p.havePos = gridLL(cfg.grid, p.lat, p.lon);
+    bool was = dxAct_;
+    DxNow nw;
+    if (clk::valid()) nw = dxNow(p, clk::utcMs());
+    std::string msg;
+    if (!cty_.ok()) msg = cp.empty() ? "no microSD card (cty.dat goes there)" : ctyStamp_ < 0 ? "no cty.dat on the microSD card yet" : "cty.dat could not be read";
+    else if (!dxReady_) msg = "reading the log";
+    else if (p.win.empty() && !p.grey) msg = "no time window set";
+    else if (p.win.empty() && !p.havePos) msg = "grey line: no position (grid square or GPS)";
+    else if (!clk::valid()) msg = "clock not set";
+    dxMsg_ = msg;
+    dxAct_ = cty_.ok() && nw.active;                               // without cty.dat: off, Auto hunt as usual
+    dxUntil_ = dxAct_ ? nw.until : 0;
+    dxNext_ = nw.next;
+    if (dxAct_ != was) {
+        if (dxAct_) logLine("DX hours: window open until " + hhmmUtc(dxUntil_) + ": Auto hunt answers only new DXCC entities on this band and mode");
+        else logLine("DX hours: window closed" + (dxNext_ ? ", next " + hhmmUtc(dxNext_) : std::string()));
+    }
 }

@@ -3,6 +3,7 @@
 #include <vector>
 #include "qso.h"
 #include "aprs.h"
+#include "dxhours.h"
 #include <cstdio>
 #include <cstdlib>
 #include <cctype>
@@ -254,6 +255,18 @@ bool Settings::set(const std::string& k, const std::string& v) {
     if (k == "aprsLevel") return toInt(v, 1, 100, aprsLevel);
     if (k == "prio") { prio = prioText(parsePrio(v)); return true; }
     if (k == "dxKm") return toInt(v, 100, 20000, dxKm);
+    if (k == "dxOn") return toInt(v, 0, 1, dxOn);
+    if (k == "dxGrey") return toInt(v, 0, 1, dxGrey);
+    if (k == "dxGreyMin") return toInt(v, 5, 120, dxGreyMin);
+    if (k == "dxWin") {                                       // UTC windows; new lines become commas (one line in the file)
+        std::string t = v;
+        for (char& c : t) if (c == '\n' || c == '\r') c = ',';
+        std::vector<DxWindow> w;
+        std::string err;
+        if (t.size() > 300 || t.find('=') != std::string::npos || !parseDxWindows(t, w, err)) return false;
+        dxWin = t;
+        return true;
+    }
     if (k == "txLevels") {
         if (v.size() > 400 || v.find_first_of("\r\n=") != std::string::npos) return false;
         txLevels = v;
@@ -291,6 +304,7 @@ std::string Settings::serialize(bool secrets) const {
     I("cwWpm", cwWpm); I("cwDecFreq", cwDecFreq); I("usbFullSpeed", usbFullSpeed); I("tuneRadio", tuneRadio); I("gpsClock", gpsClock); I("gpsBaud", gpsBaud); I("gpsDelayMs", gpsDelayMs);
     I("gpsModule", gpsModule); I("gpsModBaud", gpsModBaud); I("gpsRxPin", gpsRxPin); I("gpsPpsPin", gpsPpsPin);
     I("bright", bright); I("contrast", contrast); I("consoleLog", consoleLog); I("betaNotice", betaNotice); S("updSeen", updSeen); I("confirmQso", confirmQso); I("deadman", deadman); S("dnw", dnw); I("prioOn", prioOn); S("prio", prio); I("dxKm", dxKm);
+    I("dxOn", dxOn); S("dxWin", dxWin); I("dxGrey", dxGrey); I("dxGreyMin", dxGreyMin);
     S("pktCall", pktCall); s += "pktFreq=" + std::to_string(pktFreq) + "\n"; I("pktAccept", pktAccept); I("pktTxDelay", pktTxDelay); I("kissPort", kissPort); I("bbsOn", bbsOn); S("bbsCall", bbsCall);
     S("aprsCall", aprsCall); s += "aprsFreq=" + std::to_string(aprsFreq) + "\n"; I("aprsBeaconMin", aprsBeaconMin); I("aprsSub", aprsSub); S("aprsSym", aprsSym); S("aprsComment", aprsComment);
     S("aprsPath", aprsPath); S("aprsLat", aprsLat); S("aprsLon", aprsLon); I("aprsLevel", aprsLevel); S("deadmanHost", deadmanHost); S("txLevels", txLevels);

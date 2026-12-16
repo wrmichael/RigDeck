@@ -264,6 +264,7 @@ extern "C" void app_main(void) {
     mapfile_start(s_app, !logDir.empty());
     updcheck_start(s_app);
     k0dog_start(s_app);
+    ctydat_start(s_app);
 #endif
     usbradio_start(s_app);
     gps_module_start(s_app);
