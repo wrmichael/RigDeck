@@ -93,7 +93,6 @@ public:
         bool txEn = false, txOn = false, tune = false, wd = false, rf = false;   // rf: TX off after USB drops while transmitting
         bool askCq = false, askLog = false;                    // power-up questions: plain CQ again? new log?
         std::string askTag, askRef;
-        std::string askWl;                                     // a new station call: use the shared worked list for it?
         int rptN = 0, rptOf = 0;                                 // a CW macro repeating: sent so far / in all
         int mode = 0, op = 0, rmode = -1, data = -1, wpm = -1, smeter = 0, po = 0, swr = 0, alc = 0;
         int slotLen = 15000, slotT = 0, txMsg = 0, txPar = 0, txFreq = 1500, tries = 0;
@@ -424,15 +423,13 @@ private:
     WorkedList wl_;                                    // shared list of the station call (when it uses one)
     bool wlOn_ = false;                                // the station call uses the shared list
     int wlRoleOpen_ = 0;
-    bool askWl_ = false;                               // a new station call: use the shared list for it?
     std::string wlErr_;                                // last sync problem (copy) / ""
     int64_t wlLastMono_ = 0;                           // last good sync (copy) or last request from a copy (master)
     std::map<std::string, std::pair<std::string, int64_t>> wlClaims_;   // master: unit -> (key, when)
     std::vector<std::string> wlOther_;                 // copy: the other units' claims
     int64_t wlOtherMono_ = 0;
     void wlRefresh();                                  // open / close the list after a change of call or settings
-    int wlUse(const std::string& call) const;          // wlCalls: 1 yes, 0 no, -1 not asked yet
-    void wlSetUse(const std::string& call, bool yes);
+    bool wlListed(const std::string& call) const;      // the call is in wlCalls (uses the shared list)
     bool workedCheck(const std::string& call, const std::string& band, const std::string& mode);
     std::string workedModeNow() const;                 // FT8 / FT4 / CW / PSK31: the worked-before mode of the digital mode in use
     std::string myClaim();                             // CALL|band|MODE of the contact in progress, or ""

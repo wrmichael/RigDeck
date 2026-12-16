@@ -72,10 +72,9 @@ int main() {
     {
         App m; m.begin(dm);
         CHECK(okr(m.command("set", {{"call", "AC9HP"}, {"grid", "EM69"}, {"wlRole", "1"}})));
-        CHECK(m.stateJson(0, 0, false, 0).find("\"wl\":\"AC9HP\"") != std::string::npos);   // asks: use the shared list?
-        CHECK(m.wlAdd("AC9HP", "K1ABC,20m,FT8,20250101\n").compare(0, 3, "ERR") == 0);    // not yet
-        CHECK(okr(m.command("bootask", {{"item", "wl"}, {"v", "yes"}})));
-        CHECK(m.stateJson(0, 0, false, 0).find("\"wl\":\"AC9HP\"") == std::string::npos);
+        CHECK(m.wlAdd("AC9HP", "K1ABC,20m,FT8,20250101\n").compare(0, 3, "ERR") == 0);    // AC9HP not listed yet
+        CHECK(okr(m.command("set", {{"wlCalls", "ac9hp, AC9HP/M"}})));
+        CHECK(m.stateJson(0, 0, false, 0).find("\"on\":true") != std::string::npos);
 
         // the import (the browser sends compact lines)
         std::string r = m.wlAdd("ac9hp", "K1ABC,20m,FT8,20250101\nK1ABC,20m,FT8,20240101\nDL1XX,20m,FT4,20260101\nJA1ZZ,15m,FT8,20100101\nbad line\n");
@@ -84,8 +83,7 @@ int main() {
         CHECK(m.wlAdd("W9AIM", "K1ABC,20m,FT8,20250101\n").compare(0, 3, "ERR") == 0);
 
         App c; c.begin(dc);
-        CHECK(okr(c.command("set", {{"call", "AC9HP"}, {"grid", "EM69"}, {"wlRole", "2"}, {"wlMaster", "192.168.68.50"}})));
-        CHECK(okr(c.command("bootask", {{"item", "wl"}, {"v", "yes"}})));
+        CHECK(okr(c.command("set", {{"call", "AC9HP"}, {"grid", "EM69"}, {"wlRole", "2"}, {"wlMaster", "192.168.68.50"}, {"wlCalls", "AC9HP"}})));
         // first join: all of it, in pages
         int rounds = 1;
         while (syncOnce(c, m, "mobile") && rounds < 10) rounds++;
@@ -141,16 +139,17 @@ int main() {
         simMs += 130000;                                              // expired
         CHECK(!m.uiWorked("EA1DDD"));
 
-        // a 1x1 special event call never uses the list and is not asked about; a club call asked: No
-        CHECK(okr(c.command("set", {{"call", "K9A"}})));
-        CHECK(c.stateJson(0, 0, false, 0).find("\"wl\":\"K9A\"") == std::string::npos);
-        CHECK(!c.wlSyncPlan(s));
+        // only the listed calls use it: a club call or a 1x1 call does not, and nothing is asked
         CHECK(okr(c.command("set", {{"call", "W9AIM"}})));
-        CHECK(c.stateJson(0, 0, false, 0).find("\"wl\":\"W9AIM\"") != std::string::npos);
-        CHECK(okr(c.command("bootask", {{"item", "wl"}, {"v", "no"}})));
         CHECK(!c.wlSyncPlan(s));
-        CHECK(okr(c.command("set", {{"call", "AC9HP"}})));             // remembered: no question, list back
-        CHECK(c.stateJson(0, 0, false, 0).find("\"ask\"") == std::string::npos || c.stateJson(0, 0, false, 0).find("\"wl\":\"AC9HP\"") == std::string::npos);
+        CHECK(c.stateJson(0, 0, false, 0).find("\"ask\"") == std::string::npos);
+        CHECK(okr(c.command("set", {{"call", "K9A"}})));
+        CHECK(!c.wlSyncPlan(s));
+        CHECK(okr(c.command("set", {{"call", "AC9HP"}})));
+        CHECK(c.wlSyncPlan(s));
+        CHECK(okr(c.command("set", {{"wlCalls", "AC9HP=0,W9AIM=1"}})));   // the earlier beta's form: =0 is off
+        CHECK(!c.wlSyncPlan(s));
+        CHECK(okr(c.command("set", {{"wlCalls", "AC9HP=1,W9AIM=0"}})));
         CHECK(c.wlSyncPlan(s));
         printf("    worked list: master %zu entries after the reset, copy rounds %d\n", (size_t)1, rounds);
     }

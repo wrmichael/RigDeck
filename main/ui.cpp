@@ -2150,15 +2150,13 @@ void askBox(const char* item, const char* title, const std::string& text, const 
 }
 void askRefresh(const App::UiState& s) {
     if (gAskBox) {                                      // answered on the web page: close it here
-        if ((gAskItem == "cq" && !s.askCq) || (gAskItem == "log" && !s.askLog) || (gAskItem == "wl" && s.askWl.empty())) {
+        if ((gAskItem == "cq" && !s.askCq) || (gAskItem == "log" && !s.askLog)) {
             lv_msgbox_close(gAskBox); gAskBox = nullptr; gAskItem.clear();
         }
         return;
     }
     if (g_confirm.box || lv_tick_get() < 6000 || lv_screen_active() != scrMain) return;   // after the start screen
-    if (!s.askWl.empty()) {
-        askBox("wl", "Shared worked-before list", "New station call " + s.askWl + ".\nUse the shared worked-before list for it?\n(No for a club call.)", "No", "Use it");
-    } else if (s.askCq) {
+    if (s.askCq) {
         std::string what = s.askTag.empty() ? std::string("plain CQ") : "CQ " + s.askTag;
         std::string t = "RigDeck calls " + what;
         if (!s.askRef.empty()) t += ", and logs every contact with the reference " + s.askRef;

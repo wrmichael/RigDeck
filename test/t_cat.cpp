@@ -827,12 +827,12 @@ int main() {
         {
             App app; app.begin(dir);                                // power-up at home
             std::string st = app.stateJson(0, 0, false, 0);
-            CHECK(st.find("\"ask\":{\"cq\":true,\"tag\":\"POTA\",\"ref\":\"US-1234\",\"log\":1,\"wl\":\"\"}") != std::string::npos);
+            CHECK(st.find("\"ask\":{\"cq\":true,\"tag\":\"POTA\",\"ref\":\"US-1234\",\"log\":1}") != std::string::npos);
             App::UiState u; app.uiState(u);
             CHECK(u.askCq && u.askLog && u.askTag == "POTA" && u.askRef == "US-1234");
             CHECK(okr(app.command("bootask", {{"item", "cq"}, {"v", "yes"}})));
             CHECK(app.cfg.cqTag.empty() && app.cfg.mySigInfo.empty() && app.cfg.mySig.empty());
-            CHECK(app.stateJson(0, 0, false, 0).find("\"ask\":{\"cq\":false,\"tag\":\"\",\"ref\":\"\",\"log\":1,\"wl\":\"\"}") != std::string::npos);
+            CHECK(app.stateJson(0, 0, false, 0).find("\"ask\":{\"cq\":false,\"tag\":\"\",\"ref\":\"\",\"log\":1}") != std::string::npos);
             CHECK(okr(app.command("bootask", {{"item", "log"}, {"v", "no"}})));       // keep the log
             CHECK(app.stateJson(0, 0, false, 0).find("\"ask\"") == std::string::npos);
         }

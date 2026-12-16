@@ -555,7 +555,7 @@ table.imp th{color:var(--dim);font-weight:500}
       <label for="s_wlRole">Worked-before list</label><select id="s_wlRole"><option value="0">This unit's own log only</option><option value="1">Shared: this unit is the master</option><option value="2">Shared: a copy of the master's list</option></select>
       <label for="s_wlMaster">Master's address (for a copy)</label><input id="s_wlMaster" placeholder="192.168.68.50">
       <label for="s_wlWithinN">A contact counts as worked</label><span><input id="s_wlWithinN" type="number" min="0" max="9999" style="width:80px" title="0 = ever"> <select id="s_wlWithinU" style="width:auto"><option value="d">days</option><option value="m">months</option><option value="y">years</option></select> <span class="hint">(0 = ever)</span></span>
-      <label for="s_wlCalls">Station calls and the shared list</label><input id="s_wlCalls" placeholder="AC9HP=1,W9AIM=0">
+      <label for="s_wlCalls">Station calls that use the shared list</label><input id="s_wlCalls" style="text-transform:uppercase" placeholder="e.g. AC9HP, AC9HP/M">
     </div>
     <div id="wlStat" class="hint" style="margin:6px 0"></div>
     <div class="row" style="flex-wrap:wrap;gap:6px">
@@ -564,7 +564,7 @@ table.imp th{color:var(--dim);font-weight:500}
       <label class="btnlike"><input type="file" id="wlFile" accept=".adi,.adif,.ADI,.ADIF,text/plain" style="display:none"><span role="button" tabindex="0">Import a log (ADIF) into the list…</span></label>
     </div>
     <div id="wlImp" class="hint" style="margin:6px 0"></div>
-    <p class="hint"><b>Worked before</b>: Auto hunt does not answer a station already worked on the same band and mode (any other mode is a new contact; FT8 and FT4 are different modes). With several RigDecks, one is the <b>master</b> and keeps the list; the others are <b>copies</b>: on the home network they send the master their new contacts and get everything the others worked, every few seconds; away from home they use their own copy and their own contacts, and catch up when they are back. While a unit is working a station, the others on the home network leave that station alone too. Each station call has its own list: a special event call of the 1x1 kind (K9A) never uses one, and for any other new call RigDeck asks once (answer No for a club call); the answers are in <b>Station calls and the shared list</b>. <b>Import a log</b> (on the master): the browser reads an ADIF file, any size, keeps call, band, mode and the latest date of each, and sends only those to the board. POTA, WWFF and SOTA activators can still be worked again on a new UTC day.</p>
+    <p class="hint"><b>Worked before</b>: Auto hunt does not answer a station already worked on the same band and mode (any other mode is a new contact; FT8 and FT4 are different modes). With several RigDecks, one is the <b>master</b> and keeps the list; the others are <b>copies</b>: on the home network they send the master their new contacts and get everything the others worked, every few seconds; away from home they use their own copy and their own contacts, and catch up when they are back. While a unit is working a station, the others on the home network leave that station alone too. Each station call has its own list. Only the calls in <b>Station calls that use the shared list</b> use one (separated by commas); any other call, such as a club or special event call, uses its own log only. <b>Import a log</b> (on the master): the browser reads an ADIF file, any size, keeps call, band, mode and the latest date of each, and sends only those to the board. POTA, WWFF and SOTA activators can still be worked again on a new UTC day.</p>
     <p class="hint"><b>Contacts on the map</b>: the touch screen's contacts map (Logbook, Map) shows where the newest this many contacts in the log are, from their grid squares, coloured by band. It draws on the same map file as APRS (Settings, APRS).</p>
   </div>
   <div class="setsub hide" data-st="gps">
@@ -699,7 +699,7 @@ function render(){
    let h="";
    if(w){
      const role=w.role===1?"master":"copy";
-     if(!w.on)h=`Shared list (${role}): not in use for this station call.`;
+     if(!w.on)h=`Shared list (${role}): not in use: the station call ${esc((S.cfg_call||"").toUpperCase())} is not in <b>Station calls that use the shared list</b>.`;
      else{
        h=`Shared list of ${esc(w.call)} (${role}): ${w.n.toLocaleString()} entries.`;
        if(w.role===2)h+=w.err?` <b style="color:#f6a">Not in touch with the master: ${esc(w.err)}</b>`:(w.ago>=0?` Last in touch with the master ${w.ago} s ago.`:" Not in touch with the master yet.");
@@ -712,7 +712,6 @@ function render(){
   {const a=S.ask, el=$("askBar");                     // power-up questions (also on the touch screen)
    let h="";
    if(a&&a.cq)h=`Still set up for the park: ${a.tag?"CQ "+esc(a.tag):"plain CQ"}${a.ref?", reference "+esc(a.ref)+" logged with every contact":""}. Back to plain CQ, without a reference? <button data-ask="cq" data-v="yes">Plain CQ</button> <button data-ask="cq" data-v="no">Keep</button>`;
-   else if(a&&a.wl)h=`New station call ${esc(a.wl)}: use the shared worked-before list for it? (No for a club call.) <button data-ask="wl" data-v="yes">Use it</button> <button data-ask="wl" data-v="no">No</button>`;
    else if(a&&a.log)h=`The current log has ${a.log} contact(s) from before. Start a new log? They stay in the archive. <button data-ask="log" data-v="yes">New log</button> <button data-ask="log" data-v="no">Keep</button>`;
    if(el.dataset.h!==h){el.dataset.h=h;el.innerHTML=h;}
    el.classList.toggle("hide",!h);}

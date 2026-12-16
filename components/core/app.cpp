@@ -2786,14 +2786,6 @@ std::string App::command(const std::string& c, const std::map<std::string, std::
         radio.setKeySpeed(w);
         return ok();
     }
-    if (c == "bootask" && arg(a, "item") == "wl") {                 // a new station call: use the shared worked list?
-        if (!askWl_) return ok();
-        wlSetUse(cfg.call, arg(a, "v") == "yes");
-        askWl_ = false;
-        wlRefresh();
-        if (!cfg.save(dir_ + "/settings.txt")) return err("Could not save settings");
-        return ok();
-    }
     if (c == "bootask") {                                            // power-up question: back to plain CQ?
         if (arg(a, "item") != "cq") return err("bad item");
         askCq_ = false;
@@ -3027,7 +3019,6 @@ void App::uiState(UiState& u) {
     u.smeter = radio.smeter; u.po = radio.po; u.swr = radio.swr; u.alc = radio.alc;
     u.slotLen = (int)L; u.slotT = (int)(u.utc % L);
     u.txEn = seq.txEnabled; u.txOn = txState_ == ST_TX; u.tune = tuneReq_; u.wd = watchdogTripped_; u.rf = rfTripped_;
-    u.askWl = askWl_ ? upperTrim(cfg.call) : std::string();
     u.askCq = askCq_; u.askLog = askLog_ && logCount_ > 0; u.askTag = cfg.cqTag; u.askRef = cfg.mySigInfo;
     u.waitNext = seq.waitNext;
     u.txMsg = seq.txMsg; u.txPar = seq.txParity; u.txFreq = cfg.txFreq; u.tries = seq.retries;
@@ -3307,9 +3298,8 @@ std::string App::stateJson(uint32_t sinceDecode, uint32_t sincePsk, bool withCfg
     uint32_t cfresh = cwDecSeq_ - sinceCwDec;
     if (sinceCwDec > cwDecSeq_ || cfresh > cwDecText_.size()) cfresh = (uint32_t)cwDecText_.size();
     o += jstr(cwDecText_.substr(cwDecText_.size() - cfresh)) + "}";
-    if (askCq_ || (askLog_ && logCount_ > 0) || askWl_)               // power-up questions still open
-        o += std::string(",\"ask\":{\"cq\":") + jbool(askCq_) + ",\"tag\":" + jstr(cfg.cqTag) + ",\"ref\":" + jstr(cfg.mySigInfo) + ",\"log\":" + jnum(askLog_ ? logCount_ : 0) +
-             ",\"wl\":" + jstr(askWl_ ? upperTrim(cfg.call) : std::string()) + "}";
+    if (askCq_ || (askLog_ && logCount_ > 0))                           // power-up questions still open
+        o += std::string(",\"ask\":{\"cq\":") + jbool(askCq_) + ",\"tag\":" + jstr(cfg.cqTag) + ",\"ref\":" + jstr(cfg.mySigInfo) + ",\"log\":" + jnum(askLog_ ? logCount_ : 0) + "}";
     if (cfg.wlRole > 0) {                                               // the shared worked-before list
         o += std::string(",\"wl\":{\"role\":") + jnum(cfg.wlRole) + ",\"on\":" + jbool(wlOn_) + ",\"call\":" + jstr(wlOn_ ? wl_.call() : std::string()) +
              ",\"n\":" + jnum((long long)(wlOn_ ? wl_.size() : 0)) + ",\"seq\":" + jnum((long long)(wlOn_ ? wl_.lastSeq() : 0)) +
@@ -3376,43 +3366,24 @@ std::string App::myClaim() {
     return workedKey(seq.dxCall, bandName(radio.freq.load()), workedModeNow());
 }
 
-int App::wlUse(const std::string& call) const {
-    std::string c = upperTrim(call), l = cfg.wlCalls + ",";
-    size_t p = 0;
-    while (p < l.size()) {
-        size_t e = l.find(',', p);
-        std::string item = l.substr(p, e - p);
-        p = e + 1;
-        size_t eq = item.find('=');
-        if (eq != std::string::npos && upperTrim(item.substr(0, eq)) == c) return item.substr(eq + 1) == "1" ? 1 : 0;
+// wlCalls: the station calls that use the shared list, separated by commas or spaces ("AC9HP, AC9HP/M").
+// (An earlier beta wrote "AC9HP=1,W9AIM=0": "=0" there still means not listed.)
+bool App::wlListed(const std::string& call) const {
+    std::string c = upperTrim(call), item;
+    for (char ch : cfg.wlCalls + ",") {
+        if (ch == ',' || ch == ' ' || ch == ';') {
+            size_t eq = item.find('=');
+            if (!item.empty() && upperTrim(item.substr(0, eq)) == c && (eq == std::string::npos || item.substr(eq + 1) != "0")) return true;
+            item.clear();
+        } else item += ch;
     }
-    return -1;
+    return false;
 }
 
-void App::wlSetUse(const std::string& call, bool yes) {
-    std::string c = upperTrim(call), out;
-    std::string l = cfg.wlCalls + ",";
-    size_t p = 0;
-    while (p < l.size()) {
-        size_t e = l.find(',', p);
-        std::string item = l.substr(p, e - p);
-        p = e + 1;
-        size_t eq = item.find('=');
-        if (item.empty() || (eq != std::string::npos && upperTrim(item.substr(0, eq)) == c)) continue;
-        out += (out.empty() ? "" : ",") + item;
-    }
-    out += (out.empty() ? "" : ",") + c + (yes ? "=1" : "=0");
-    if (out.size() > 400) out = out.substr(out.find(',') + 1);     // the oldest calls drop off
-    cfg.wlCalls = out;
-}
-
-// mtx_ held (or during begin). Opens the list of the station call when it uses one; a new call (not 1x1) asks first.
+// mtx_ held (or during begin). Opens the list of the station call when it is listed in wlCalls.
 void App::wlRefresh() {
     std::string call = upperTrim(cfg.call);
-    bool want = cfg.wlRole > 0 && call.size() >= 3 && call != "NOCALL" && !isOneByOne(call);
-    int use = want ? wlUse(call) : 0;
-    askWl_ = want && use < 0;
-    want = want && use == 1;
+    bool want = cfg.wlRole > 0 && call.size() >= 3 && wlListed(call);
     if (want && wl_.isOpen() && wl_.call() == call && wlRoleOpen_ == cfg.wlRole) { wlOn_ = true; return; }
     if (!want) {
         if (wl_.isOpen()) wl_.close();

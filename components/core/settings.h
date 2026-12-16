@@ -70,7 +70,7 @@ struct Settings {
     std::string wlMaster;                // the master's address on the home network (IP or name)
     int wlWithinN = 0;                   // a contact counts as worked: 0 ever, else within this many
     std::string wlWithinU = "y";         //   d days / m months / y years
-    std::string wlCalls;                 // station calls and whether they use the shared list: "AC9HP=1,W9AIM=0"
+    std::string wlCalls;                 // station calls that use the shared list: "AC9HP, AC9HP/M" (others do not)
     std::string macro[6] = {             // logger CW macros, "Label|text". {MYCALL} {CALL} {RST} {GRID} {REF} are filled in
         "CQ|CQ CQ DE {MYCALL} {MYCALL} K",
         "His call|{CALL}",

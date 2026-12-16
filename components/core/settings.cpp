@@ -90,7 +90,7 @@ bool Settings::set(const std::string& k, const std::string& v) {
     if (k == "wlWithinU") { if (v != "d" && v != "m" && v != "y") return false; wlWithinU = v; return true; }
     if (k == "wlMaster" || k == "wlCalls") {
         if (v.size() > (k == "wlCalls" ? 400u : 63u)) return false;
-        for (unsigned char ch : v) if (ch < 33 || ch == '"' || ch == '\\') return false;
+        for (unsigned char ch : v) if (ch < 32 || (ch == ' ' && k == "wlMaster") || ch == '"' || ch == '\\') return false;
         (k == "wlMaster" ? wlMaster : wlCalls) = v;
         return true;
     }

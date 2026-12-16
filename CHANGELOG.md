@@ -1,12 +1,18 @@
 # Changes
 
+## 1.1.59-beta
+- **Shared worked-before list: one setting for which calls use it.** "Station calls that use the shared list" is now
+  a plain list (e.g. AC9HP, AC9HP/M): a call in it uses its shared list, any other call (a club call, a special
+  event call) only its own log. No more question when the call changes, and no "=1" / "=0" (Wayne, 2026-12-15).
+  Each station call keeps its own list file, as before.
+
 ## 1.1.58-beta
 - **Shared worked-before list** (Settings, Log, Worked before): Auto hunt skips a station already worked on the
   same band and mode (before: the same band, any mode). With several RigDecks, one is the master and keeps the list
   on its card (`worked_<CALL>.txt`); the others are copies that send it their new contacts and fetch everything
   else every 5 s on the home network, queue their contacts while away and catch up at home. A unit working a
   station claims it, so the others leave it alone meanwhile. One list per station call: 1x1 special event calls
-  never use one, any other new call is asked about once ("No" for a club call). "A contact counts as worked":
+  never use one, any other new call is asked about once ("No" for a club call; replaced in 1.1.59-beta). "A contact counts as worked":
   ever (default) or within a number of days / months / years. The master's web page imports an ADIF log of any
   size (the browser reads it and sends only call / band / mode / latest date) and downloads the list as CSV or
   ADIF. Not yet tried between real boards.
