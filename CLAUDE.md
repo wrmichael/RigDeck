@@ -19,6 +19,30 @@ roadmap) and Claude Code on Wayne's PC (builds, flashing, crash lookups). Both p
   1.1.57. Pull before starting.
 - APRS on SUB is done, including the TX text (beacon, message, ack) in 1.1.58-beta: not an open item.
 
+## Next feature: DX hours (for the PC session; Wayne will say when to start)
+Wayne's decisions (2026-12-11 / 12-15):
+- **DX hours** = time windows the operator sets. During them **Auto hunt answers only stations from a DXCC entity
+  that is new on this band and mode** (not worked on this band in this mode). Worked counts (no LoTW/QSL needed).
+- **No new entity heard: stay quiet** for the whole window (no fall-back to normal hunting).
+- **Windows: time ranges the user enters, and grey line can be selected as well** (both can be on).
+- Auto CQ is left alone (no "CQ DX" was asked for). Do-not-work list, answer priority and POTA/SOTA rules still apply.
+Design notes (from the cloud session, not decided by Wayne; ask him if one matters):
+- Callsign -> entity: AD1C's cty.dat (country-files.com) format: prefixes, `=EXACTCALL` entries, portable forms
+  (W1ABC/KH6, KH6/W1ABC). **Its terms for bundling it in firmware are not checked yet**: check country-files.com
+  (or ask Wayne to ask AD1C) before putting it in the repo; the fallback is the browser fetching it from
+  country-files.com and handing it to the board, like the APRS map. Put the lookup in components/core (host tests).
+- Entities worked per band+mode: from the own log (worked_ index in App, components/core/worked.h) and, when the
+  station call uses it, the shared worked-before list (WorkedList): build an ENTITY|band|MODE set at load
+  (132,538 entries in Wayne's list: one lookup each) and add to it on every logged contact / synced entry.
+- Hook: Sequencer::onDecodes (components/core/qso.cpp, where workedBefore filters CQs) gets a "dxOnly" predicate
+  from App while a window is active.
+- Grey line: sunrise/sunset at our position (grid, or GPS when it has a fix), window around each (setting, e.g.
+  30 min). Time ranges in local time with days of the week (e.g. "Mon-Fri 22:00-02:00"; across midnight allowed).
+- Show it: "DX hours until hh:mm" / next window on the web page and the touch screen; highlight decodes from a new
+  entity. Settings on the web page (Settings, FT8) and the touch screen.
+- New beta number, CHANGELOG section, docs/guide.html section, host tests (t_dx or in t_qso). Project notes:
+  claude/roadmap-dx-hours.md (claude.ai project, not in the repo).
+
 ## What it is
 ESP32-P4 firmware: FT8/FT4/FT-CW/PSK31/CW/APRS/packet station controller for USB radios (FTX-1, IC-705, IC-7100,
 QMX, TS-2000 ...). Boards: Waveshare ESP32-P4-WIFI6-Touch-LCD-7B (touch screen, `build\`) and ESP32-P4-NANO
