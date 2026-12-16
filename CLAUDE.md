@@ -28,9 +28,10 @@ Wayne's decisions (2026-12-11 / 12-15):
 - Auto CQ is left alone (no "CQ DX" was asked for). Do-not-work list, answer priority and POTA/SOTA rules still apply.
 Design notes (from the cloud session, not decided by Wayne; ask him if one matters):
 - Callsign -> entity: AD1C's cty.dat (country-files.com) format: prefixes, `=EXACTCALL` entries, portable forms
-  (W1ABC/KH6, KH6/W1ABC). **Its terms for bundling it in firmware are not checked yet**: check country-files.com
-  (or ask Wayne to ask AD1C) before putting it in the repo; the fallback is the browser fetching it from
-  country-files.com and handing it to the board, like the APRS map. Put the lookup in components/core (host tests).
+  (W1ABC/KH6, KH6/W1ABC). **Wayne (2026-12-15): not bundled in the repo or firmware; the board downloads cty.dat
+  from country-files.com to the microSD card (RigDeck folder), like the K0DOG / map downloads (web_get, waits for a
+  receive slot); and the user can also copy the file onto the card by hand.** Without the file DX hours says so
+  and stays off. Put the parser / lookup in components/core (host tests).
 - Entities worked per band+mode: from the own log (worked_ index in App, components/core/worked.h) and, when the
   station call uses it, the shared worked-before list (WorkedList): build an ENTITY|band|MODE set at load
   (132,538 entries in Wayne's list: one lookup each) and add to it on every logged contact / synced entry.
