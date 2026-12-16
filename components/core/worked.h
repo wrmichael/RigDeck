@@ -30,8 +30,11 @@ struct WorkedIndex {
     void clear() { v.clear(); v.shrink_to_fit(); }
     void bulkAdd(std::string_view key, uint32_t date) { v.push_back({hashOf(key), date ? date : 1}); }   // 1: date unknown
     void finish();                                     // sort; keep the latest date per key
-    bool insert(std::string_view key, uint32_t date);  // true: new, or a later date than before
+    bool insert(std::string_view key, uint32_t date);  // true: new, or a later date than before (one at a time)
+    bool insertHash(uint64_t h, uint32_t date);
+    void merge(std::vector<E, PsAlloc<E>>& batch);     // many at once (an import): one pass, not one move per entry
     uint32_t date(std::string_view key) const;          // 0: not worked
+    uint32_t dateHash(uint64_t h) const;
     size_t size() const { return v.size(); }
     static uint64_t hashOf(std::string_view s);
 };

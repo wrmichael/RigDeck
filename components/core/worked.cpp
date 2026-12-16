@@ -1,5 +1,6 @@
 #include "worked.h"
 #include <algorithm>
+#include <iterator>
 #include <cctype>
 #include <cstdio>
 #include <cstdlib>
@@ -69,9 +70,10 @@ void WorkedIndex::finish() {
     v.erase(std::unique(v.begin(), v.end(), [](const E& a, const E& b) { return a.h == b.h; }), v.end());
 }
 
-bool WorkedIndex::insert(std::string_view key, uint32_t date) {
+bool WorkedIndex::insert(std::string_view key, uint32_t date) { return insertHash(hashOf(key), date); }
+
+bool WorkedIndex::insertHash(uint64_t h, uint32_t date) {
     if (!date) date = 1;                              // date unknown: still worked ("ever")
-    uint64_t h = hashOf(key);
     auto it = std::lower_bound(v.begin(), v.end(), h, [](const E& e, uint64_t x) { return e.h < x; });
     if (it != v.end() && it->h == h) {
         if (date <= it->date) return false;
@@ -82,8 +84,21 @@ bool WorkedIndex::insert(std::string_view key, uint32_t date) {
     return true;
 }
 
-uint32_t WorkedIndex::date(std::string_view key) const {
-    uint64_t h = hashOf(key);
+void WorkedIndex::merge(std::vector<E, PsAlloc<E>>& b) {
+    if (b.empty()) return;
+    auto less = [](const E& a, const E& c) { return a.h < c.h || (a.h == c.h && a.date > c.date); };
+    std::sort(b.begin(), b.end(), less);
+    std::vector<E, PsAlloc<E>> out;
+    out.reserve(v.size() + b.size());
+    std::merge(v.begin(), v.end(), b.begin(), b.end(), std::back_inserter(out), less);
+    out.erase(std::unique(out.begin(), out.end(), [](const E& a, const E& c) { return a.h == c.h; }), out.end());
+    v.swap(out);
+    b.clear();
+}
+
+uint32_t WorkedIndex::date(std::string_view key) const { return dateHash(hashOf(key)); }
+
+uint32_t WorkedIndex::dateHash(uint64_t h) const {
     auto it = std::lower_bound(v.begin(), v.end(), h, [](const E& e, uint64_t x) { return e.h < x; });
     return it != v.end() && it->h == h ? it->date : 0;
 }
@@ -174,20 +189,36 @@ void WorkedList::reset(uint32_t epoch) {
 }
 
 int WorkedList::add(std::string_view lines) {
-    int n = 0;
-    std::string out, c, b, m;
+    // The new or newer entries of this piece, the latest date per key (a piece may name a key twice), in PSRAM.
+    struct C { uint64_t h; uint32_t date, pos; std::string_view line; };
+    std::vector<C, PsAlloc<C>> cand;
+    std::string c, b, m;
     uint32_t d;
     while (!lines.empty()) {
         size_t e = lines.find('\n');
         std::string_view l = lines.substr(0, e);
         lines = e == std::string_view::npos ? std::string_view() : lines.substr(e + 1);
         if (!workedParse(l, c, b, m, d)) continue;
-        if (!idx_.insert(workedKey(c, b, m), d)) continue;
+        uint64_t h = WorkedIndex::hashOf(workedKey(c, b, m));
+        if (d <= idx_.dateHash(h)) continue;              // have it, as new or newer
+        cand.push_back({h, d, (uint32_t)cand.size(), l});
+    }
+    std::sort(cand.begin(), cand.end(), [](const C& x, const C& y) { return x.h < y.h || (x.h == y.h && x.date > y.date); });
+    cand.erase(std::unique(cand.begin(), cand.end(), [](const C& x, const C& y) { return x.h == y.h; }), cand.end());
+    std::sort(cand.begin(), cand.end(), [](const C& x, const C& y) { return x.pos < y.pos; });   // file in the order sent
+    std::vector<WorkedIndex::E, PsAlloc<WorkedIndex::E>> batch;
+    batch.reserve(cand.size());
+    std::string out;
+    for (auto& k : cand) {
+        workedParse(k.line, c, b, m, d);
         out += std::to_string(++seq_) + "," + c + "," + b + "," + m + "," + std::to_string(d) + "\n";
-        n++;
         if (out.size() > 8192) { append(out); out.clear(); }
+        batch.push_back({k.h, k.date});
     }
     if (!out.empty()) append(out);
+    int n = (int)batch.size();
+    if (batch.size() < 8) for (auto& e : batch) idx_.insertHash(e.h, e.date);   // a contact or two: in place
+    else idx_.merge(batch);
     return n;
 }
 
@@ -209,6 +240,7 @@ std::string WorkedList::since(uint32_t seq, int max) const {
 }
 
 bool WorkedList::applyNumbered(std::string_view lines) {
+    std::vector<WorkedIndex::E, PsAlloc<WorkedIndex::E>> batch;
     std::string out, c, b, m;
     uint32_t d;
     bool ok = true;
@@ -221,11 +253,12 @@ bool WorkedList::applyNumbered(std::string_view lines) {
         if (comma == std::string_view::npos) { ok = false; break; }
         uint32_t n = (uint32_t)strtoul(std::string(l.substr(0, comma)).c_str(), nullptr, 10);
         if (n <= seq_ || !workedParse(l.substr(comma + 1), c, b, m, d)) { ok = false; break; }
-        idx_.insert(workedKey(c, b, m), d);
+        batch.push_back({WorkedIndex::hashOf(workedKey(c, b, m)), d});
         seq_ = n;
         out += std::to_string(n) + "," + c + "," + b + "," + m + "," + std::to_string(d) + "\n";
     }
     if (!out.empty()) append(out);
+    idx_.merge(batch);
     return ok;
 }
 

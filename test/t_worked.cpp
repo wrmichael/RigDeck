@@ -1,6 +1,7 @@
 // Shared worked-before list: the index, the list file, master <-> copy sync, claims, the per-call question.
 #include <cstdio>
 #include <cstring>
+#include <ctime>
 #include <string>
 #include <sys/stat.h>
 #include <dirent.h>
@@ -63,6 +64,38 @@ int main() {
         CHECK(ix.size() == 2 && ix.date("A|20m|FT8") == 20240101 && ix.date("C|20m|FT8") == 0);
         CHECK(!ix.insert("A|20m|FT8", 20220101) && ix.insert("A|20m|FT8", 20250101) && ix.date("A|20m|FT8") == 20250101);
         CHECK(ix.insert("C|20m|FT8", 20250101) && ix.size() == 3);
+    }
+
+    // ---- a big import: 300,000 entries in pieces of 2000, as the web page sends them
+    {
+        const char* db = "test/out/wl_big";
+        mkdir("test/out", 0755); mkdir(db, 0755); cleanDir(db);
+        WorkedList wl;
+        wl.open(db, "AC9HP", 7);
+        const char* bands[] = {"160m", "80m", "40m", "30m", "20m", "17m", "15m", "12m", "10m", "6m"};
+        const char* modes[] = {"FT8", "FT4", "SSB", "CW"};
+        struct timespec t0, t1;
+        clock_gettime(CLOCK_MONOTONIC, &t0);
+        int added = 0;
+        for (int chunk = 0; chunk < 150; chunk++) {
+            std::string lines;
+            for (int i = 0; i < 2000; i++) {
+                int k = chunk * 2000 + i;
+                char l[64];
+                snprintf(l, sizeof l, "K%dX%c,%s,%s,2020%02d01\n", k / 40, 'A' + k % 26, bands[k % 10], modes[(k / 10) % 4], 1 + k % 12);
+                lines += l;
+            }
+            added += wl.add(lines);
+        }
+        clock_gettime(CLOCK_MONOTONIC, &t1);
+        double s = (t1.tv_sec - t0.tv_sec) + (t1.tv_nsec - t0.tv_nsec) / 1e9;
+        CHECK(added > 250000 && wl.size() == (size_t)added);
+        CHECK(wl.date("K0XA|160m|FT8") == 20200101);
+        CHECK(s < 10);
+        printf("    import of 300,000 lines in 150 pieces: %d entries, %.2f s on this PC\n", added, s);
+        WorkedList again;                                              // and loading the file at start-up
+        again.open(db, "AC9HP", 9);
+        CHECK(again.size() == wl.size() && again.lastSeq() == (uint32_t)added && again.epoch() == 7);
     }
 
     // ---- two units: master (home) and copy (mobile), both AC9HP

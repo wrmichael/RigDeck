@@ -1,6 +1,10 @@
 # Changes
 
 ## 1.1.59-beta
+- **Shared worked-before list: a big import no longer bogs the master down.** Each new entry was put into the
+  sorted list on its own, moving the rest of the list every time, so an import slowed down more and more as the
+  list grew (Wayne, 2026-12-15: a 25 MB Log4OM export). Each piece the web page sends (2000 entries) is now merged
+  in one pass; on a PC 300,000 entries take 0.3 s in all. Copies take the master's entries the same way.
 - **Shared worked-before list: one setting for which calls use it.** "Station calls that use the shared list" is now
   a plain list (e.g. AC9HP, AC9HP/M): a call in it uses its shared list, any other call (a club call, a special
   event call) only its own log. No more question when the call changes, and no "=1" / "=0" (Wayne, 2026-12-15).
