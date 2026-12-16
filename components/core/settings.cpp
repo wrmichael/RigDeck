@@ -85,6 +85,15 @@ bool Settings::set(const std::string& k, const std::string& v) {
         (k == "mailHost" ? mailHost : k == "mailUser" ? mailUser : k == "mailPass" ? mailPass : mailTo) = v;
         return true;
     }
+    if (k == "wlRole") return toInt(v, 0, 2, wlRole);
+    if (k == "wlWithinN") return toInt(v, 0, 9999, wlWithinN);
+    if (k == "wlWithinU") { if (v != "d" && v != "m" && v != "y") return false; wlWithinU = v; return true; }
+    if (k == "wlMaster" || k == "wlCalls") {
+        if (v.size() > (k == "wlCalls" ? 400u : 63u)) return false;
+        for (unsigned char ch : v) if (ch < 33 || ch == '"' || ch == '\\') return false;
+        (k == "wlMaster" ? wlMaster : wlCalls) = v;
+        return true;
+    }
     if (k == "logHost") { if (v.size() > 63) return false; logHost = v; return true; }
     if (k == "civAddr") return toInt(v, 1, 0xDF, civAddr);
     if (k == "civBaud") return toInt(v, 4800, 115200, civBaud);
@@ -272,6 +281,7 @@ std::string Settings::serialize(bool secrets) const {
     I("gridGps", gridGps); I("radioType", radioType); I("pttMethod", pttMethod); I("catRts", catRts); I("spkRadio", spkRadio); I("spkVol", spkVol); I("logMapN", logMapN);
     I("ctWpm", ctWpm); I("ctEff", ctEff); I("ctTone", ctTone); I("ctVol", ctVol); I("ctOrder", ctOrder); I("ctN", ctN); I("ctAuto", ctAuto); I("ctKey", ctKey);
     I("ctGroups", ctGroups); I("ctGlen", ctGlen); I("ctList", ctList); I("ctOnce", ctOnce); I("ctQstyle", ctQstyle); S("ctStats", ctStats); I("dialMode", dialMode); I("dialData", dialData); s += "dialHz=" + std::to_string(dialHz) + "\n"; I("catBaud", catBaud); S("catFound", catFound); I("keyWpm", keyWpm); I("macroRptSec", macroRptSec); I("bootAskCq", bootAskCq); I("bootAskLog", bootAskLog); I("macroRptN", macroRptN);
+    I("wlRole", wlRole); S("wlMaster", wlMaster); I("wlWithinN", wlWithinN); S("wlWithinU", wlWithinU); S("wlCalls", wlCalls);
     for (int i = 0; i < 6; i++) { snprintf(b, sizeof b, "macro%d", i + 1); S(b, macro[i]); }
     for (int i = 0; i < kMsets; i++) { snprintf(b, sizeof b, "mset%d", i + 1); S(b, mset[i]); }   // after the macros
     I("msetOn", msetOn);

@@ -24,6 +24,7 @@
 #include "aprs.h"
 #include "ax25.h"
 #include "bbs.h"
+#include "worked.h"
 
 enum DigiMode { DM_FT8 = 0, DM_FT4 = 1, DM_PSK31 = 2, DM_CW = 3, DM_APRS = 4 };   // DM_CW = "FT-CW": FT8-style contacts in Morse (cwx.h)
 
@@ -92,6 +93,7 @@ public:
         bool txEn = false, txOn = false, tune = false, wd = false, rf = false;   // rf: TX off after USB drops while transmitting
         bool askCq = false, askLog = false;                    // power-up questions: plain CQ again? new log?
         std::string askTag, askRef;
+        std::string askWl;                                     // a new station call: use the shared worked list for it?
         int rptN = 0, rptOf = 0;                                 // a CW macro repeating: sent so far / in all
         int mode = 0, op = 0, rmode = -1, data = -1, wpm = -1, smeter = 0, po = 0, swr = 0, alc = 0;
         int slotLen = 15000, slotT = 0, txMsg = 0, txPar = 0, txFreq = 1500, tries = 0;
@@ -125,7 +127,21 @@ public:
     void logMapContacts(size_t max, std::vector<MapContact>& out, int& scanned);
     // newest entry of "recently deleted" (idx -1 if none) and how many there are
     void uiTrashNewest(UiLogEntry& e, int& count);
-    bool uiWorked(const std::string& call);                        // already in the log on the band the radio is on      // newest first, from the current log file
+    bool uiWorked(const std::string& call);                        // worked before on the band and mode in use
+
+    // --- Shared worked-before list (worked.h; settings wlRole, wlMaster, wlWithinN/U, wlCalls) ---------------------
+    // Master side (web handlers): the lines after seq ("OK <epoch> <lastSeq>" first; another epoch: from the start),
+    // new contacts / an import ("OK <new> <total>"), and claims (a unit's current contact; answer: the others' claims).
+    std::string wlSince(const std::string& call, uint32_t epoch, uint32_t seq, int max);
+    std::string wlAdd(const std::string& call, const std::string& lines);
+    std::string wlClaim(const std::string& unit, const std::string& key);
+    // Copy side (the sync task in main/): what to send and ask for, and the answers.
+    struct WlSync { std::string master, call, queued, claim; uint32_t epoch = 0, seq = 0; };
+    bool wlSyncPlan(WlSync& s);                        // false: not a copy, or no master address / list
+    struct WlResult { bool ok = false; std::string err; bool queuedSent = false; std::string since, claims; };
+    bool wlSyncDone(const WlSync& s, const WlResult& r);   // true: more lines to fetch now
+    std::string wlPath();                              // the list file of the station call in use ("" none)
+    std::string wlCall();
 
     // --- GPS time ------------------------------------------------------------------------------
     // Bytes from the radio's second USB serial port (NMEA passed through from a GPS on DATA1).
@@ -404,7 +420,23 @@ private:
     void logOpen();                                    // pick the station's files (moving older ones in) and load them
     int eraseAllLogs();                                // every log file of every station; returns files removed
     std::deque<QsoRecord, PsAlloc<QsoRecord>> recent_;
-    HashIndex worked_;                                 // "CALL|band"
+    WorkedIndex worked_;                               // own log: "CALL|band|MODE" -> latest date
+    WorkedList wl_;                                    // shared list of the station call (when it uses one)
+    bool wlOn_ = false;                                // the station call uses the shared list
+    int wlRoleOpen_ = 0;
+    bool askWl_ = false;                               // a new station call: use the shared list for it?
+    std::string wlErr_;                                // last sync problem (copy) / ""
+    int64_t wlLastMono_ = 0;                           // last good sync (copy) or last request from a copy (master)
+    std::map<std::string, std::pair<std::string, int64_t>> wlClaims_;   // master: unit -> (key, when)
+    std::vector<std::string> wlOther_;                 // copy: the other units' claims
+    int64_t wlOtherMono_ = 0;
+    void wlRefresh();                                  // open / close the list after a change of call or settings
+    int wlUse(const std::string& call) const;          // wlCalls: 1 yes, 0 no, -1 not asked yet
+    void wlSetUse(const std::string& call, bool yes);
+    bool workedCheck(const std::string& call, const std::string& band, const std::string& mode);
+    std::string workedModeNow() const;                 // FT8 / FT4 / CW / PSK31: the worked-before mode of the digital mode in use
+    std::string myClaim();                             // CALL|band|MODE of the contact in progress, or ""
+    static uint32_t todayUtc();
     HashIndex workedDay_;                              // "CALL|band|mode|YYYYMMDD" (parks: once a day)
     static std::string dayKey(std::string_view rec);
     int logCount_ = 0, archiveCount_ = 0;

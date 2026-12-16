@@ -18,3 +18,5 @@ void k0dog_start(App& app);
 void k0dog_register(httpd_handle_t srv);
 // Emailing the log (mailer.cpp): POST /api/mail a=send&f=cur|all, a=stat.
 void mailer_register(httpd_handle_t srv, App& app);
+// Shared worked-before list (worklist.cpp): GET/POST /api/wl, and the copy's sync task.
+void worklist_register(httpd_handle_t srv, App& app);

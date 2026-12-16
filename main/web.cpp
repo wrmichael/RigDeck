@@ -175,7 +175,7 @@ void web_start(App& app) {
     s_app = &app;
     httpd_config_t cfg = HTTPD_DEFAULT_CONFIG();
     cfg.stack_size = 10240;
-    cfg.max_uri_handlers = 32;
+    cfg.max_uri_handlers = 40;
     cfg.recv_wait_timeout = 30;                      // a firmware upload pauses while the Wi-Fi chip erases
     cfg.lru_purge_enable = true;
     httpd_handle_t srv = nullptr;
@@ -205,5 +205,6 @@ void web_start(App& app) {
     mapfile_register(srv);
     k0dog_register(srv);
     mailer_register(srv, *s_app);
+    worklist_register(srv, *s_app);
 #endif
 }

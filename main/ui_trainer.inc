@@ -594,8 +594,25 @@ void buildTrainerScreen() {
     tDit = pad(10, (W - 30) / 2, "DIT", 1);
     tDah = pad(20 + (W - 30) / 2, (W - 30) / 2, "DAH", 2);
 
+    // One page: digits, capitals and the CW punctuation; no shift (copy is upper case anyway).
+    static const char* kTrainKeys[] = {"1", "2", "3", "4", "5", "6", "7", "8", "9", "0", LV_SYMBOL_BACKSPACE, "\n",
+                                       "Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P", "/", "\n",
+                                       "A", "S", "D", "F", "G", "H", "J", "K", "L", "?", ".", "\n",
+                                       "Z", "X", "C", "V", "B", "N", "M", ",", "=", "\n",
+                                       LV_SYMBOL_KEYBOARD, " ", LV_SYMBOL_LEFT, LV_SYMBOL_RIGHT, LV_SYMBOL_OK, ""};
+    static const lv_buttonmatrix_ctrl_t kTrainCtrl[] = {
+        (lv_buttonmatrix_ctrl_t)1, (lv_buttonmatrix_ctrl_t)1, (lv_buttonmatrix_ctrl_t)1, (lv_buttonmatrix_ctrl_t)1, (lv_buttonmatrix_ctrl_t)1,
+        (lv_buttonmatrix_ctrl_t)1, (lv_buttonmatrix_ctrl_t)1, (lv_buttonmatrix_ctrl_t)1, (lv_buttonmatrix_ctrl_t)1, (lv_buttonmatrix_ctrl_t)1, (lv_buttonmatrix_ctrl_t)2,
+        (lv_buttonmatrix_ctrl_t)1, (lv_buttonmatrix_ctrl_t)1, (lv_buttonmatrix_ctrl_t)1, (lv_buttonmatrix_ctrl_t)1, (lv_buttonmatrix_ctrl_t)1,
+        (lv_buttonmatrix_ctrl_t)1, (lv_buttonmatrix_ctrl_t)1, (lv_buttonmatrix_ctrl_t)1, (lv_buttonmatrix_ctrl_t)1, (lv_buttonmatrix_ctrl_t)1, (lv_buttonmatrix_ctrl_t)1,
+        (lv_buttonmatrix_ctrl_t)1, (lv_buttonmatrix_ctrl_t)1, (lv_buttonmatrix_ctrl_t)1, (lv_buttonmatrix_ctrl_t)1, (lv_buttonmatrix_ctrl_t)1,
+        (lv_buttonmatrix_ctrl_t)1, (lv_buttonmatrix_ctrl_t)1, (lv_buttonmatrix_ctrl_t)1, (lv_buttonmatrix_ctrl_t)1, (lv_buttonmatrix_ctrl_t)1, (lv_buttonmatrix_ctrl_t)1,
+        (lv_buttonmatrix_ctrl_t)1, (lv_buttonmatrix_ctrl_t)1, (lv_buttonmatrix_ctrl_t)1, (lv_buttonmatrix_ctrl_t)1, (lv_buttonmatrix_ctrl_t)1,
+        (lv_buttonmatrix_ctrl_t)1, (lv_buttonmatrix_ctrl_t)1, (lv_buttonmatrix_ctrl_t)1, (lv_buttonmatrix_ctrl_t)1,
+        (lv_buttonmatrix_ctrl_t)2, (lv_buttonmatrix_ctrl_t)5, (lv_buttonmatrix_ctrl_t)1, (lv_buttonmatrix_ctrl_t)1, (lv_buttonmatrix_ctrl_t)2};
     tKb = lv_keyboard_create(scrTrainer);
-    lv_keyboard_set_mode(tKb, LV_KEYBOARD_MODE_TEXT_UPPER);
+    lv_keyboard_set_map(tKb, LV_KEYBOARD_MODE_USER_1, kTrainKeys, kTrainCtrl);
+    lv_keyboard_set_mode(tKb, LV_KEYBOARD_MODE_USER_1);
     lv_obj_set_size(tKb, W, 250);
     lv_obj_align(tKb, LV_ALIGN_BOTTOM_MID, 0, 0);
     lv_obj_set_style_text_font(tKb, f20, 0);

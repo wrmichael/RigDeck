@@ -100,8 +100,8 @@ void App::begin(const std::string& dataDir, const std::string& logDir) {
     alcLoad();
     radio.addr = (uint8_t)cfg.civAddr;
     seq.now = [] { return clk::utcMs(); };
-    seq.workedBefore = [this](const std::string& call) {
-        return worked_.contains(call + "|" + bandName(radio.freq.load()));
+    seq.workedBefore = [this](const std::string& call) {        // called with mtx_ held
+        return workedCheck(call, bandName(radio.freq.load()), workedModeNow());
     };
     seq.workedToday = [this](const std::string& call) {
         if (!clk::valid()) return false;
@@ -230,6 +230,7 @@ void App::logOpen() {
     logReload();
     if (!logOnSd_) trashPurge();
     if (logFn) logFn(("log: " + logPath() + " (" + std::to_string(logCount_) + " contacts), archive " + std::to_string(archiveCount_)).c_str());
+    wlRefresh();
 }
 
 // "CALL|band|mode|date" of a logged contact; the mode is the submode when there is one (FT4).
@@ -246,8 +247,12 @@ void App::logReload() {
     workedDay_.clear();
     archiveCount_ = logCount_ = 0;
     HashIndex inArchive;                               // which contacts the archive has (to spot any it lacks)
+    auto ownAdd = [this](std::string_view r) {
+        worked_.bulkAdd(workedKey(adifField(r, "CALL"), adifField(r, "BAND"), workedMode(adifField(r, "MODE"), adifField(r, "SUBMODE"))),
+                        (uint32_t)atol(adifField(r, "QSO_DATE").c_str()));
+    };
     adifForEach(archivePath(), [&](std::string_view r, int, long) {
-        worked_.bulkAdd(adifField(r, "CALL") + "|" + adifField(r, "BAND"));
+        ownAdd(r);
         inArchive.bulkAdd(sentKey(r));
         workedDay_.bulkAdd(dayKey(r));
         archiveCount_++;
@@ -260,7 +265,7 @@ void App::logReload() {
     {
         std::lock_guard<std::mutex> nl(netMtx_);
         adifForEach(logPath(), [&](std::string_view r, int, long) {
-            worked_.bulkAdd(adifField(r, "CALL") + "|" + adifField(r, "BAND"));
+            ownAdd(r);
             logCount_++;
             workedDay_.bulkAdd(dayKey(r));
             if (!inArchive.contains(sentKey(r))) missing++;
@@ -2051,7 +2056,16 @@ void App::logQso(const QsoRecord& in) {              // mtx_ held
     else { archiveBehind_ = true; saved = false; }
     if (appendAdif(logPath(), rec)) logCount_++;
     else saved = false;
-    worked_.insert(q.call + "|" + bandName(q.freqHz));
+    {
+        std::string band = adifField(rec, "BAND"), m = workedMode(adifField(rec, "MODE"), adifField(rec, "SUBMODE"));
+        uint32_t d = (uint32_t)atol(adifField(rec, "QSO_DATE").c_str());
+        worked_.insert(workedKey(q.call, band, m), d);
+        if (wlOn_ && d) {                                            // the shared list: the master adds it, a copy queues it
+            std::string line = upperTrim(q.call) + "," + band + "," + m + "," + std::to_string(d);
+            if (cfg.wlRole == 1) wl_.add(line);
+            else if (cfg.wlRole == 2) wl_.queue(line);
+        }
+    }
     workedDay_.insert(dayKey(rec));
     recent_.push_back(q);
     while (recent_.size() > 30) recent_.pop_front();
@@ -2581,7 +2595,7 @@ std::string App::command(const std::string& c, const std::map<std::string, std::
             }
         }
         if (!clk::valid()) return err("Clock not set yet");
-        bool dupe = worked_.contains(q.call + "|" + bandName(q.freqHz ? q.freqHz : radio.freq.load()));
+        bool dupe = workedCheck(q.call, bandName(q.freqHz ? q.freqHz : radio.freq.load()), workedMode(q.mode, q.submode));
         q.startMs = q.endMs = clk::utcMs();
         logQso(q);
         if (dupe) status("Logged " + q.call + " (worked before on this band)");
@@ -2772,6 +2786,14 @@ std::string App::command(const std::string& c, const std::map<std::string, std::
         radio.setKeySpeed(w);
         return ok();
     }
+    if (c == "bootask" && arg(a, "item") == "wl") {                 // a new station call: use the shared worked list?
+        if (!askWl_) return ok();
+        wlSetUse(cfg.call, arg(a, "v") == "yes");
+        askWl_ = false;
+        wlRefresh();
+        if (!cfg.save(dir_ + "/settings.txt")) return err("Could not save settings");
+        return ok();
+    }
     if (c == "bootask") {                                            // power-up question: back to plain CQ?
         if (arg(a, "item") != "cq") return err("bad item");
         askCq_ = false;
@@ -2958,6 +2980,7 @@ std::string App::command(const std::string& c, const std::map<std::string, std::
             status("Station " + station_ + ": " + std::to_string(logCount_) + " contacts in the current log, " + std::to_string(archiveCount_) + " in the archive");
         }
         if (alcReset) { alcLevel_.clear(); alcSave(); }
+        wlRefresh();
         radio.addr = (uint8_t)cfg.civAddr;
         syncSeq();
         if (!cfg.save(dir_ + "/settings.txt")) return err("Could not save settings");
@@ -3004,6 +3027,7 @@ void App::uiState(UiState& u) {
     u.smeter = radio.smeter; u.po = radio.po; u.swr = radio.swr; u.alc = radio.alc;
     u.slotLen = (int)L; u.slotT = (int)(u.utc % L);
     u.txEn = seq.txEnabled; u.txOn = txState_ == ST_TX; u.tune = tuneReq_; u.wd = watchdogTripped_; u.rf = rfTripped_;
+    u.askWl = askWl_ ? upperTrim(cfg.call) : std::string();
     u.askCq = askCq_; u.askLog = askLog_ && logCount_ > 0; u.askTag = cfg.cqTag; u.askRef = cfg.mySigInfo;
     u.waitNext = seq.waitNext;
     u.txMsg = seq.txMsg; u.txPar = seq.txParity; u.txFreq = cfg.txFreq; u.tries = seq.retries;
@@ -3029,7 +3053,7 @@ void App::uiState(UiState& u) {
 
 bool App::uiWorked(const std::string& call) {
     std::lock_guard<std::mutex> lk(mtx_);
-    return worked_.contains(upperTrim(call) + "|" + bandName(radio.freq.load()));
+    return workedCheck(call, bandName(radio.freq.load()), workedModeNow());
 }
 
 void App::uiLogTail(size_t max, std::vector<UiLogEntry>& out) {
@@ -3283,8 +3307,16 @@ std::string App::stateJson(uint32_t sinceDecode, uint32_t sincePsk, bool withCfg
     uint32_t cfresh = cwDecSeq_ - sinceCwDec;
     if (sinceCwDec > cwDecSeq_ || cfresh > cwDecText_.size()) cfresh = (uint32_t)cwDecText_.size();
     o += jstr(cwDecText_.substr(cwDecText_.size() - cfresh)) + "}";
-    if (askCq_ || (askLog_ && logCount_ > 0))                           // power-up questions still open
-        o += std::string(",\"ask\":{\"cq\":") + jbool(askCq_) + ",\"tag\":" + jstr(cfg.cqTag) + ",\"ref\":" + jstr(cfg.mySigInfo) + ",\"log\":" + jnum(askLog_ ? logCount_ : 0) + "}";
+    if (askCq_ || (askLog_ && logCount_ > 0) || askWl_)               // power-up questions still open
+        o += std::string(",\"ask\":{\"cq\":") + jbool(askCq_) + ",\"tag\":" + jstr(cfg.cqTag) + ",\"ref\":" + jstr(cfg.mySigInfo) + ",\"log\":" + jnum(askLog_ ? logCount_ : 0) +
+             ",\"wl\":" + jstr(askWl_ ? upperTrim(cfg.call) : std::string()) + "}";
+    if (cfg.wlRole > 0) {                                               // the shared worked-before list
+        o += std::string(",\"wl\":{\"role\":") + jnum(cfg.wlRole) + ",\"on\":" + jbool(wlOn_) + ",\"call\":" + jstr(wlOn_ ? wl_.call() : std::string()) +
+             ",\"n\":" + jnum((long long)(wlOn_ ? wl_.size() : 0)) + ",\"seq\":" + jnum((long long)(wlOn_ ? wl_.lastSeq() : 0)) +
+             ",\"queued\":" + jnum((long long)(wlOn_ && cfg.wlRole == 2 ? wl_.queuedCount() : 0)) +
+             ",\"ago\":" + jnum(wlLastMono_ ? (long long)((clk::monoMs() - wlLastMono_) / 1000) : -1LL) +
+             ",\"claims\":" + jnum((long long)(cfg.wlRole == 1 ? wlClaims_.size() : wlOther_.size())) + ",\"err\":" + jstr(wlErr_) + "}";
+    }
     o += ",\"log\":{\"n\":" + jnum(logCount_) + ",\"all\":" + jnum(archiveCount_) + std::string(",\"behind\":") + jbool(archiveBehind_) + ",\"ok\":" + jnum(netOk_.load()) + ",\"fail\":" + jnum(netFail_.load()) + ",\"unsent\":" + jnum(unsent_.load()) + ",\"fwd\":" + [this] { std::lock_guard<std::mutex> nl(netMtx_); return jstr(netLast_) + ",\"fwdT\":" + jnum((long long)netLastMs_); }() + ",\"last\":[";
     first = true;
     for (auto& q : recent_) {
@@ -3305,4 +3337,180 @@ std::string App::stateJson(uint32_t sinceDecode, uint32_t sincePsk, bool withCfg
          ",\"sdT\":" + jnum((long long)sdTotal_.load()) + ",\"sdU\":" + jnum((long long)sdUsed_.load()) + ",\"left\":" + jnum(left_.load()) + "}";
     if (withCfg) o += ",\"cfg\":" + cfg.json();
     return o + "}";
+}
+
+// ---- Shared worked-before list ---------------------------------------------------------------------------------------
+
+uint32_t App::todayUtc() {
+    if (!clk::valid()) return 0;
+    time_t t = (time_t)(clk::utcMs() / 1000);
+    struct tm tm;
+    gmtime_r(&t, &tm);
+    return (uint32_t)((tm.tm_year + 1900) * 10000 + (tm.tm_mon + 1) * 100 + tm.tm_mday);
+}
+
+std::string App::workedModeNow() const {
+    return mode_ == DM_FT4 ? "FT4" : mode_ == DM_CW ? "CW" : mode_ == DM_PSK31 ? "PSK31" : "FT8";
+}
+
+// Worked before = the own log or the shared list has CALL|band|mode with a date inside "worked before: within ...",
+// or (shared list) another unit is working that station on this band and mode right now.
+bool App::workedCheck(const std::string& call, const std::string& band, const std::string& mode) {
+    std::string k = workedKey(call, band, mode);
+    uint32_t d = worked_.date(k);
+    if (wlOn_) d = std::max(d, wl_.date(k));
+    if (d && d >= workedCutoff(todayUtc(), cfg.wlWithinN, cfg.wlWithinU.empty() ? 'y' : cfg.wlWithinU[0])) return true;
+    if (wlOn_) {
+        int64_t now = clk::monoMs();
+        if (cfg.wlRole == 1) {
+            for (auto& c : wlClaims_) if (c.second.first == k && now - c.second.second < 120000) return true;
+        } else if (now - wlOtherMono_ < 120000) {
+            for (auto& c : wlOther_) if (c == k) return true;
+        }
+    }
+    return false;
+}
+
+std::string App::myClaim() {
+    if (seq.dxCall.empty() || seq.logged) return "";
+    return workedKey(seq.dxCall, bandName(radio.freq.load()), workedModeNow());
+}
+
+int App::wlUse(const std::string& call) const {
+    std::string c = upperTrim(call), l = cfg.wlCalls + ",";
+    size_t p = 0;
+    while (p < l.size()) {
+        size_t e = l.find(',', p);
+        std::string item = l.substr(p, e - p);
+        p = e + 1;
+        size_t eq = item.find('=');
+        if (eq != std::string::npos && upperTrim(item.substr(0, eq)) == c) return item.substr(eq + 1) == "1" ? 1 : 0;
+    }
+    return -1;
+}
+
+void App::wlSetUse(const std::string& call, bool yes) {
+    std::string c = upperTrim(call), out;
+    std::string l = cfg.wlCalls + ",";
+    size_t p = 0;
+    while (p < l.size()) {
+        size_t e = l.find(',', p);
+        std::string item = l.substr(p, e - p);
+        p = e + 1;
+        size_t eq = item.find('=');
+        if (item.empty() || (eq != std::string::npos && upperTrim(item.substr(0, eq)) == c)) continue;
+        out += (out.empty() ? "" : ",") + item;
+    }
+    out += (out.empty() ? "" : ",") + c + (yes ? "=1" : "=0");
+    if (out.size() > 400) out = out.substr(out.find(',') + 1);     // the oldest calls drop off
+    cfg.wlCalls = out;
+}
+
+// mtx_ held (or during begin). Opens the list of the station call when it uses one; a new call (not 1x1) asks first.
+void App::wlRefresh() {
+    std::string call = upperTrim(cfg.call);
+    bool want = cfg.wlRole > 0 && call.size() >= 3 && call != "NOCALL" && !isOneByOne(call);
+    int use = want ? wlUse(call) : 0;
+    askWl_ = want && use < 0;
+    want = want && use == 1;
+    if (want && wl_.isOpen() && wl_.call() == call && wlRoleOpen_ == cfg.wlRole) { wlOn_ = true; return; }
+    if (!want) {
+        if (wl_.isOpen()) wl_.close();
+        wlOn_ = false;
+        return;
+    }
+    static uint32_t opens = 0;
+    uint32_t epoch = (uint32_t)(clk::monoMs() * 2654435761u) ^ (uint32_t)clk::utcMs() ^ (uint32_t)(clk::utcMs() >> 32) ^ (++opens * 40503u);
+    wl_.open(logDir_, call, epoch ? epoch : 1);
+    wlRoleOpen_ = cfg.wlRole;
+    wlOn_ = true;
+    wlErr_.clear();
+    if (logFn) logFn(("worked list: " + wl_.path() + " (" + std::to_string(wl_.size()) + " entries, " +
+                      (cfg.wlRole == 1 ? "master" : "copy of " + cfg.wlMaster) + ")").c_str());
+}
+
+std::string App::wlPath() { std::lock_guard<std::mutex> lk(mtx_); return wlOn_ ? wl_.path() : ""; }
+std::string App::wlCall() { std::lock_guard<std::mutex> lk(mtx_); return wlOn_ ? wl_.call() : ""; }
+
+std::string App::wlSince(const std::string& call, uint32_t epoch, uint32_t seq, int max) {
+    std::lock_guard<std::mutex> lk(mtx_);
+    if (cfg.wlRole != 1 || !wlOn_) return "ERR this RigDeck is not the master of a worked-before list\n";
+    if (upperTrim(call) != wl_.call()) return "ERR the master keeps the list of " + wl_.call() + ", not " + upperTrim(call) + "\n";
+    if (epoch != wl_.epoch()) seq = 0;                                 // a new list on the master: all of it
+    wlLastMono_ = clk::monoMs();
+    return "OK " + std::to_string(wl_.epoch()) + " " + std::to_string(wl_.lastSeq()) + "\n" + wl_.since(seq, max < 1 ? 1 : max > 5000 ? 5000 : max);
+}
+
+std::string App::wlAdd(const std::string& call, const std::string& lines) {
+    std::lock_guard<std::mutex> lk(mtx_);
+    if (cfg.wlRole != 1 || !wlOn_) return "ERR this RigDeck is not the master of a worked-before list\n";
+    if (upperTrim(call) != wl_.call()) return "ERR the master keeps the list of " + wl_.call() + ", not " + upperTrim(call) + "\n";
+    int n = wl_.add(lines);
+    return "OK " + std::to_string(n) + " " + std::to_string(wl_.size()) + "\n";
+}
+
+std::string App::wlClaim(const std::string& unit, const std::string& key) {
+    std::lock_guard<std::mutex> lk(mtx_);
+    if (cfg.wlRole != 1 || !wlOn_) return "ERR this RigDeck is not the master of a worked-before list\n";
+    int64_t now = clk::monoMs();
+    if (!unit.empty()) wlClaims_[unit] = {key, now};
+    std::string o = "OK\n", mine = myClaim();
+    if (!mine.empty()) o += mine + "\n";                               // the master's own contact
+    for (auto it = wlClaims_.begin(); it != wlClaims_.end();) {
+        if (now - it->second.second > 120000) { it = wlClaims_.erase(it); continue; }
+        if (it->first != unit && !it->second.first.empty()) o += it->second.first + "\n";
+        ++it;
+    }
+    return o;
+}
+
+bool App::wlSyncPlan(WlSync& s) {
+    std::lock_guard<std::mutex> lk(mtx_);
+    if (cfg.wlRole != 2 || !wlOn_ || cfg.wlMaster.empty()) return false;
+    s.master = cfg.wlMaster;
+    s.call = wl_.call();
+    s.epoch = wl_.epoch();
+    s.seq = wl_.lastSeq();
+    s.queued = wl_.queued();
+    s.claim = myClaim();
+    return true;
+}
+
+bool App::wlSyncDone(const WlSync& s, const WlResult& r) {
+    std::lock_guard<std::mutex> lk(mtx_);
+    if (!wlOn_ || cfg.wlRole != 2 || wl_.call() != s.call) return false;
+    if (!r.ok) { wlErr_ = r.err; return false; }
+    if (r.queuedSent && !s.queued.empty() && wl_.queued() == s.queued) wl_.clearQueue();   // (none added meanwhile)
+    wlOther_.clear();
+    {
+        std::string c = r.claims;
+        size_t p = 0;
+        while (p < c.size()) {
+            size_t e = c.find('\n', p);
+            if (e == std::string::npos) e = c.size();
+            std::string k = c.substr(p, e - p);
+            if (!k.empty() && k != "OK") wlOther_.push_back(k);
+            p = e + 1;
+        }
+        wlOtherMono_ = clk::monoMs();
+    }
+    // "OK <epoch> <lastSeq>" then the lines
+    size_t nl = r.since.find('\n');
+    unsigned long ep = 0, last = 0;
+    if (nl == std::string::npos || sscanf(r.since.c_str(), "OK %lu %lu", &ep, &last) != 2) {
+        wlErr_ = r.since.compare(0, 4, "ERR ") == 0 ? r.since.substr(4, r.since.find('\n') - 4) : "the master's answer was not understood";
+        return false;
+    }
+    if ((uint32_t)ep != wl_.epoch() || (uint32_t)last < wl_.lastSeq()) {   // (fewer entries than we have: also a new list)
+        wl_.reset((uint32_t)ep);                                       // the master has a new list: start again
+        if (logFn) logFn("worked list: the master has a new list, copying all of it");
+    }
+    if (!wl_.applyNumbered(std::string_view(r.since).substr(nl + 1))) {
+        wl_.reset((uint32_t)ep);
+        wlErr_ = "a line from the master could not be used; copying again";
+        return true;
+    }
+    wlErr_.clear();
+    wlLastMono_ = clk::monoMs();
+    return wl_.lastSeq() < (uint32_t)last;
 }

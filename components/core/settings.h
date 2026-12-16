@@ -65,6 +65,12 @@ struct Settings {
     int keyWpm = 0;                      // logger: keyer speed sent to the radio when it connects (0 = leave it alone)
     int macroRptSec = 3;                 // logger: a long-pressed CW macro repeats, this many seconds after it ends
     int macroRptN = 99;                  //   and this many times in all
+    // Worked before (shared list across RigDecks): 0 own log only, 1 this unit is the master, 2 copy from wlMaster
+    int wlRole = 0;
+    std::string wlMaster;                // the master's address on the home network (IP or name)
+    int wlWithinN = 0;                   // a contact counts as worked: 0 ever, else within this many
+    std::string wlWithinU = "y";         //   d days / m months / y years
+    std::string wlCalls;                 // station calls and whether they use the shared list: "AC9HP=1,W9AIM=0"
     std::string macro[6] = {             // logger CW macros, "Label|text". {MYCALL} {CALL} {RST} {GRID} {REF} are filled in
         "CQ|CQ CQ DE {MYCALL} {MYCALL} K",
         "His call|{CALL}",

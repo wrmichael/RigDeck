@@ -303,6 +303,7 @@ static void scenario(const char* title, const char* mode, int64_t slotLen, bool 
         App again;
         again.begin(db);
         again.radio.freq = 14074000;                 // station B never changed band
+        if (strcmp(mode, "FT8")) again.command("mode", {{"m", mode}});     // worked before = same band and mode
         CHECK(again.seq.workedBefore("W9XYZ") && !again.seq.workedBefore("N0CALL"));
         CHECK(again.stateJson(0, 0, false).find("\"log\":{\"n\":0,\"all\":1") != std::string::npos);
         CHECK(again.command("eraselogs", {{"confirm", "yes"}}).find("true") != std::string::npos);

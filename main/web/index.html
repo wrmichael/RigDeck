@@ -550,6 +550,21 @@ table.imp th{color:var(--dim);font-weight:500}
     </div>
     <p class="hint">Each logged contact can also go to a logging program on your network, as ADIF text over TCP or UDP, or in the WSJT-X format. The log files on the device and the downloads on the Log tab are kept either way.</p>
     <p class="hint"><b>Email</b>: the Email buttons on the Log tab make the board itself send the log as an ADIF attachment, so it works from any phone or browser; RigDeck needs a home network with internet at that moment. It connects with SSL/TLS from the start (port 465); a mail server that only offers port 587 (STARTTLS) does not work here yet. For Gmail: server smtp.gmail.com, port 465, your Gmail address as the login, and an app password (Google account, Security, 2-Step Verification, App passwords; type it without spaces), not your normal password. The password is kept on the board and is not shown or exported.</p>
+    <h3 style="margin-top:18px">Worked before (shared by your RigDecks)</h3>
+    <div class="form">
+      <label for="s_wlRole">Worked-before list</label><select id="s_wlRole"><option value="0">This unit's own log only</option><option value="1">Shared: this unit is the master</option><option value="2">Shared: a copy of the master's list</option></select>
+      <label for="s_wlMaster">Master's address (for a copy)</label><input id="s_wlMaster" placeholder="192.168.68.50">
+      <label for="s_wlWithinN">A contact counts as worked</label><span><input id="s_wlWithinN" type="number" min="0" max="9999" style="width:80px" title="0 = ever"> <select id="s_wlWithinU" style="width:auto"><option value="d">days</option><option value="m">months</option><option value="y">years</option></select> <span class="hint">(0 = ever)</span></span>
+      <label for="s_wlCalls">Station calls and the shared list</label><input id="s_wlCalls" placeholder="AC9HP=1,W9AIM=0">
+    </div>
+    <div id="wlStat" class="hint" style="margin:6px 0"></div>
+    <div class="row" style="flex-wrap:wrap;gap:6px">
+      <a class="dl" href="/api/wl?op=csv" download="worked-list.csv">&#11015; Download the list (CSV)</a>
+      <a class="dl" href="/api/wl?op=adif" download="worked-list.adi">&#11015; Download the list (ADIF)</a>
+      <label class="btnlike"><input type="file" id="wlFile" accept=".adi,.adif,.ADI,.ADIF,text/plain" style="display:none"><span role="button" tabindex="0">Import a log (ADIF) into the list…</span></label>
+    </div>
+    <div id="wlImp" class="hint" style="margin:6px 0"></div>
+    <p class="hint"><b>Worked before</b>: Auto hunt does not answer a station already worked on the same band and mode (any other mode is a new contact; FT8 and FT4 are different modes). With several RigDecks, one is the <b>master</b> and keeps the list; the others are <b>copies</b>: on the home network they send the master their new contacts and get everything the others worked, every few seconds; away from home they use their own copy and their own contacts, and catch up when they are back. While a unit is working a station, the others on the home network leave that station alone too. Each station call has its own list: a special event call of the 1x1 kind (K9A) never uses one, and for any other new call RigDeck asks once (answer No for a club call); the answers are in <b>Station calls and the shared list</b>. <b>Import a log</b> (on the master): the browser reads an ADIF file, any size, keeps call, band, mode and the latest date of each, and sends only those to the board. POTA, WWFF and SOTA activators can still be worked again on a new UTC day.</p>
     <p class="hint"><b>Contacts on the map</b>: the touch screen's contacts map (Logbook, Map) shows where the newest this many contacts in the log are, from their grid squares, coloured by band. It draws on the same map file as APRS (Settings, APRS).</p>
   </div>
   <div class="setsub hide" data-st="gps">
@@ -680,9 +695,24 @@ function addRow(cls,t,snr,dt,f,msg,id,sep){
 
 function render(){
   const r=S.radio, tx=S.tx, q=S.qso, psk=S.mode==="PSK31";
+  {const w=S.wl, el=$("wlStat");                      // the shared worked-before list
+   let h="";
+   if(w){
+     const role=w.role===1?"master":"copy";
+     if(!w.on)h=`Shared list (${role}): not in use for this station call.`;
+     else{
+       h=`Shared list of ${esc(w.call)} (${role}): ${w.n.toLocaleString()} entries.`;
+       if(w.role===2)h+=w.err?` <b style="color:#f6a">Not in touch with the master: ${esc(w.err)}</b>`:(w.ago>=0?` Last in touch with the master ${w.ago} s ago.`:" Not in touch with the master yet.");
+       if(w.role===2&&w.queued)h+=` ${w.queued} new contact(s) waiting to go to the master.`;
+       if(w.role===1)h+=w.ago>=0?` A copy last asked ${w.ago} s ago.`:"";
+       if(w.claims)h+=` ${w.claims} contact(s) in progress on other units.`;
+     }
+   }
+   if(el&&el.dataset.h!==h){el.dataset.h=h;el.innerHTML=h;}}
   {const a=S.ask, el=$("askBar");                     // power-up questions (also on the touch screen)
    let h="";
    if(a&&a.cq)h=`Still set up for the park: ${a.tag?"CQ "+esc(a.tag):"plain CQ"}${a.ref?", reference "+esc(a.ref)+" logged with every contact":""}. Back to plain CQ, without a reference? <button data-ask="cq" data-v="yes">Plain CQ</button> <button data-ask="cq" data-v="no">Keep</button>`;
+   else if(a&&a.wl)h=`New station call ${esc(a.wl)}: use the shared worked-before list for it? (No for a club call.) <button data-ask="wl" data-v="yes">Use it</button> <button data-ask="wl" data-v="no">No</button>`;
    else if(a&&a.log)h=`The current log has ${a.log} contact(s) from before. Start a new log? They stay in the archive. <button data-ask="log" data-v="yes">New log</button> <button data-ask="log" data-v="no">Keep</button>`;
    if(el.dataset.h!==h){el.dataset.h=h;el.innerHTML=h;}
    el.classList.toggle("hide",!h);}
@@ -1419,6 +1449,77 @@ async function dgPost(body){
   $("dgOut").textContent="…";
   try{const r=await fetch("/api/lab",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams(body)});$("dgOut").textContent=await r.text();}
   catch(e){$("dgOut").textContent="No answer from the board.";}
+}
+// Importing a log into the shared worked-before list: the browser reads the ADIF file (it may be 100+ MB) as a
+// stream, keeps call / band / mode and the latest date of each, and sends the board only those lines, in pieces.
+function wlBand(mhz){const B=[[1.8,2,"160m"],[3.5,4,"80m"],[5.06,5.45,"60m"],[7,7.3,"40m"],[10.1,10.15,"30m"],[14,14.35,"20m"],[18.068,18.168,"17m"],[21,21.45,"15m"],[24.89,24.99,"12m"],[28,29.7,"10m"],[50,54,"6m"],[144,148,"2m"],[222,225,"1.25m"],[420,450,"70cm"]];for(const b of B)if(mhz>=b[0]&&mhz<=b[1])return b[2];return "";}
+function wlMode(m,s){m=(m||"").toUpperCase().trim();s=(s||"").toUpperCase().trim();if(m==="SSB"||m==="USB"||m==="LSB")return "SSB";return s||m;}
+let wlParsed=null;
+$("wlFile").onchange=async e=>{
+  const f=e.target.files[0];e.target.value="";if(!f)return;
+  const out=$("wlImp");out.textContent="Reading "+f.name+" …";
+  const by=new Map();let recs=0,skipped=0,buf="",rec={},inHeader=true;
+  const take=()=>{                                    // one record done
+    const call=(rec.CALL||"").toUpperCase().trim(), date=(rec.QSO_DATE||"").trim();
+    let band=(rec.BAND||"").toLowerCase().trim();if(!band&&rec.FREQ)band=wlBand(parseFloat(rec.FREQ));
+    const mode=wlMode(rec.MODE,rec.SUBMODE), st=(rec.STATION_CALLSIGN||rec.OPERATOR||"").toUpperCase().trim();
+    rec={};recs++;
+    if(!/^[A-Z0-9\/]{3,16}$/.test(call)||!band||!mode||!/^\d{8}$/.test(date)){skipped++;return;}
+    if(!by.has(st))by.set(st,new Map());
+    const m=by.get(st),k=call+","+band+","+mode,d=+date;
+    if(!(m.get(k)>=d))m.set(k,d);
+  };
+  try{
+    const rd=f.stream().pipeThrough(new TextDecoderStream("utf-8")).getReader();
+    let done=false,read=0;
+    while(!done){
+      const r=await rd.read();done=r.done;
+      if(r.value){if(!read)inHeader=r.value.replace(/^\uFEFF/,"").trimStart()[0]!=="<";buf+=r.value;read+=r.value.length;}   // no header when it starts with a field
+      let p=0;
+      for(;;){
+        const lt=buf.indexOf("<",p);if(lt<0){p=buf.length;break;}
+        const gt=buf.indexOf(">",lt);if(gt<0){p=lt;break;}
+        const tag=buf.slice(lt+1,gt).split(":"),name=tag[0].toUpperCase().trim();
+        if(name==="EOH"){inHeader=false;rec={};p=gt+1;continue;}
+        if(name==="EOR"){take();p=gt+1;continue;}
+        const len=parseInt(tag[1]);
+        if(!(len>=0)){p=gt+1;continue;}
+        if(gt+1+len>buf.length){p=lt;break;}             // the value goes on in the next piece
+        if(!inHeader)rec[name]=buf.substr(gt+1,len);
+        p=gt+1+len;
+      }
+      buf=buf.slice(p);
+      out.textContent=`Reading ${f.name}: ${recs.toLocaleString()} contacts …`;
+    }
+  }catch(x){out.textContent="Could not read the file: "+(x.message||x);return;}
+  wlParsed=by;
+  const cur=(S.wl&&S.wl.call)||(S.cfg_call||"").toUpperCase();
+  const opts=[...by.entries()].map(([st,m])=>`<option value="${esc(st)}"${st===cur?" selected":""}>${st?esc(st):"(no station call in the record)"}: ${m.size.toLocaleString()}</option>`).join("");
+  out.innerHTML=`${recs.toLocaleString()} contacts read${skipped?`, ${skipped.toLocaleString()} without call, band, mode or date left out`:""}. Different call / band / mode, by the station call they were made with:<br>
+    <select id="wlSt" multiple size="${Math.min(6,by.size)}" style="width:auto;min-width:240px">${opts}</select><br>
+    Add the selected ones (Ctrl / long press for several) to the list of <b>${esc(cur||"?")}</b>: <button id="wlSend">Add to the list</button>`;
+  if(by.has("")&&cur)for(const o of $("wlSt").options)if(o.value==="")o.selected=true;
+  $("wlSend").onclick=()=>wlSend(cur);
+};
+async function wlSend(call){
+  const out=$("wlImp"),sel=[...$("wlSt").selectedOptions].map(o=>o.value);
+  if(!call){out.textContent="Set the station call first.";return;}
+  if(!sel.length){out.textContent="Select at least one station call.";return;}
+  const all=new Map();
+  for(const st of sel)for(const [k,d] of wlParsed.get(st))if(!(all.get(k)>=d))all.set(k,d);
+  const lines=[...all].map(([k,d])=>k+","+d);
+  let added=0,total=0;
+  for(let i=0;i<lines.length;i+=2000){
+    out.textContent=`Sending to the board: ${i.toLocaleString()} of ${lines.length.toLocaleString()} …`;
+    let t="";
+    try{t=await (await fetch("/api/wl?op=add&call="+encodeURIComponent(call),{method:"POST",headers:{"Content-Type":"text/plain"},body:lines.slice(i,i+2000).join("\n")+"\n"})).text();}
+    catch(x){out.textContent="The board did not answer: "+(x.message||x)+". Try again: entries already sent are kept.";return;}
+    const m=/^OK (\d+) (\d+)/.exec(t);
+    if(!m){out.textContent="The board said: "+t.replace(/^ERR /,"");return;}
+    added+=+m[1];total=+m[2];
+  }
+  out.textContent=`Done: ${lines.length.toLocaleString()} sent, ${added.toLocaleString()} new or newer; the list of ${call} now has ${total.toLocaleString()} entries.`;
+  wlParsed=null;
 }
 // Emailing the log: the board sends it (mailer.cpp); the page asks how it is going until it is done.
 async function mailPost(a,f){

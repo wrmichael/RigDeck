@@ -1,6 +1,17 @@
 # Changes
 
 ## 1.1.58-beta
+- **Shared worked-before list** (Settings, Log, Worked before): Auto hunt skips a station already worked on the
+  same band and mode (before: the same band, any mode). With several RigDecks, one is the master and keeps the list
+  on its card (`worked_<CALL>.txt`); the others are copies that send it their new contacts and fetch everything
+  else every 5 s on the home network, queue their contacts while away and catch up at home. A unit working a
+  station claims it, so the others leave it alone meanwhile. One list per station call: 1x1 special event calls
+  never use one, any other new call is asked about once ("No" for a club call). "A contact counts as worked":
+  ever (default) or within a number of days / months / years. The master's web page imports an ADIF log of any
+  size (the browser reads it and sends only call / band / mode / latest date) and downloads the list as CSV or
+  ADIF. Not yet tried between real boards.
+- **CW trainer keyboard on the touch screen:** one page with digits, capital letters and / ? . , = (no shift,
+  no second page); the tick checks the answer.
 - **APRS on SUB says what it sends:** while a packet goes out on the FTX-1's SUB, the TX line on the touch screen
   and the web page names it: "APRS on SUB: beacon", "APRS on SUB: message to AK9R: hello", "APRS on SUB: ack to
   AK9R" (several packets at once: separated by ";", cut at 64 characters). Plain APRS mode still shows "APRS".
