@@ -1,5 +1,10 @@
 # Changes
 
+## 1.1.64-beta
+- **Shared worked-before list:** a copy that paused the sync for a weak signal (below -80 dBm) starts again only
+  above -75 dBm. On 2026-12-16 the mobile unit, driving away, read -82 then -80 dBm and tried one more sync just
+  before the network dropped.
+
 ## 1.1.63-beta
 - **Shared worked-before list: a unit leaving no longer stalls the master.** The master's web server answers one
   request at a time, and it waited without limit for the rest of a request from a copy that had gone out of range,

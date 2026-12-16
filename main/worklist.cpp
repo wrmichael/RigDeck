@@ -159,6 +159,7 @@ static std::string urlPart(const std::string& s) {
 }
 
 static const int kWeakDbm = -80;                       // below this the copy does not sync (it is leaving / far off)
+static const int kGoodDbm = -75;                       // ... and starts again only above this (no on / off at the edge)
 
 static void syncTask(void*) {
     std::string lastErr;
@@ -169,7 +170,7 @@ static void syncTask(void*) {
         bool more = false;
         if (s_app->wlSyncPlan(s) && s_app->staStatus().state == "connected") {
             int rssi = net_sta_rssi();
-            if (rssi != 0 && rssi < kWeakDbm) {
+            if (rssi != 0 && (rssi < kWeakDbm || (weakNoted && rssi <= kGoodDbm))) {
                 if (!weakNoted) ESP_LOGI(TAG, "worked list: home network signal weak (%d dBm): sync paused", rssi);
                 weakNoted = true;
                 vTaskDelay(pdMS_TO_TICKS(5000));
