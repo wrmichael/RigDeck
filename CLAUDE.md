@@ -23,6 +23,13 @@ roadmap) and Claude Code on Wayne's PC (builds, flashing, crash lookups). Both p
 - **Firmware size:** the 7B image must fit the 3 MB factory partition (partitions_p4.csv) that USB and the web flasher
   write; idf.py only warns ("1/3 app partitions are too small") because the OTA slots are 4 MB. 1.1.61-beta: 3,106,480
   bytes, 38 kB free, after compiling ui.cpp and the DX hours files with -Os. Check the size after each feature.
+- **Re-check before the next Stable: SD card bounce buffer (PC session, 2026-12-16).** When a file is read into PSRAM
+  or written from it, ESP-IDF's SD driver (sdmmc_cmd.c) borrows an internal DMA buffer of up to 16 sectors (8 kB)
+  for that call. On the 7B boards (about 25 kB internal DMA free) the cty.dat download and read took DMA-capable RAM
+  to 21 kB (.53, 1.1.61-beta). No allocation failure or crash was found in it (24 console logs of .94/.53/.95,
+  2026-12-15/16; the driver halves the buffer when memory is short), so nothing was changed. Possible fix if it
+  shows up: set `s_card->host.unaligned_multi_block_rw_max_chunk_size = 4` (2 kB) in sdcard.c after the map has
+  loaded (mapfile.cpp loadTask), so the startup map load keeps 8 kB chunks.
 
 ## DX hours (done in 1.1.61-beta; the brief it was built from)
 Wayne's decisions (2026-12-11 / 12-15):
