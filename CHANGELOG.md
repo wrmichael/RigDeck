@@ -1,5 +1,10 @@
 # Changes
 
+## 1.1.62-beta
+- **Wi-Fi chip: Install latest from the internet** (web page, Settings, Device, Wi-Fi chip): the browser downloads
+  rigdeck-wifi-chip.bin from the RigDeck site and sends it to the board, like Install latest Stable / Beta does for
+  RigDeck itself. Choosing a downloaded file still works.
+
 ## 1.1.61-beta
 - **DX hours** (Settings, FT8, DX hours; touch screen: Settings, Operating): time windows in which Auto hunt answers
   only stations from a DXCC entity not yet worked on the band and mode in use (in the own log and, when the station

@@ -15,7 +15,7 @@ roadmap) and Claude Code on Wayne's PC (builds, flashing, crash lookups). Both p
 - New features: update docs/guide.html and the CHANGELOG with them.
 
 ## Current state (2026-12-15)
-- Stable is 1.1.57 (released). The repo is at 1.1.58-beta: the next change goes into 1.1.58-beta or later, never
+- Stable is 1.1.57 (released). The repo is at 1.1.62-beta (Wi-Fi chip "Install latest from the internet"): the next change goes into 1.1.62-beta or later, never
   1.1.57. Pull before starting.
 - APRS on SUB is done, including the TX text (beacon, message, ack) in 1.1.58-beta: not an open item.
 - DX hours is done in 1.1.61-beta (PC session, 2026-12-15; not released yet): windows in UTC (Wayne), the "worked

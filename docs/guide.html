@@ -106,7 +106,7 @@ footer{margin-top:56px;color:var(--dim);font-size:14px}
 <h3>What you need</h3>
 <ul>
   <li>The Waveshare board and a 5 V supply (a 2–3 A USB charger gives the most headroom).</li>
-  <li>Or, without a screen: the <b>Waveshare ESP32-P4-NANO</b> <span class="pill">BETA</span>. It runs the same RigDeck, operated from the web page and the <a href="#multi">All stations page</a>; pick it on the flasher page. It has a full-size USB-A port for the radio and a microSD slot, like the 7-inch board. Tested on the air with an IC-705 (FT8). <b>First thing on a new NANO:</b> update its Wi-Fi chip. It comes with older Wi-Fi chip firmware; with that, the hotspot works but the web page does not open over your home network. Download <a href="https://wrmichael.github.io/RigDeck/firmware/rigdeck-wifi-chip.bin">rigdeck-wifi-chip.bin</a>, join the NANO's hotspot, open 192.168.4.1, and use Settings, Device, <b>Wi-Fi chip</b>. Afterwards the Wi-Fi chip line there reads 3.1.0.</li>
+  <li>Or, without a screen: the <b>Waveshare ESP32-P4-NANO</b> <span class="pill">BETA</span>. It runs the same RigDeck, operated from the web page and the <a href="#multi">All stations page</a>; pick it on the flasher page. It has a full-size USB-A port for the radio and a microSD slot, like the 7-inch board. Tested on the air with an IC-705 (FT8). <b>First thing on a new NANO:</b> update its Wi-Fi chip. It comes with older Wi-Fi chip firmware; with that, the hotspot works but the web page does not open over your home network. Download <a href="https://wrmichael.github.io/RigDeck/firmware/rigdeck-wifi-chip.bin">rigdeck-wifi-chip.bin</a>, join the NANO's hotspot, open 192.168.4.1, and use Settings, Device, <b>Wi-Fi chip</b> (choose the file; <b>Install latest from the internet</b> works too when the browser has internet). Afterwards the Wi-Fi chip line there reads 3.1.0.</li>
   <li>A USB cable from the board's <b>USB-A</b> port to your radio.</li>
   <li>Optional: a <b>microSD card</b> (FAT32) for a much bigger log and the console log.</li>
   <li>Optional: a GPS module for exact time with no internet (see <a href="#time">Keeping the time</a>).</li>
@@ -451,7 +451,7 @@ footer{margin-top:56px;color:var(--dim);font-size:14px}
   <li>The board's Wi-Fi is <b>2.4 GHz only</b>.</li>
   <li>Phones often leave a hotspot with no internet. On Android choose <b>Stay connected</b> and turn off switching to mobile data for the RigDeck network; on iPhone turn off <b>Wi-Fi Assist</b>.</li>
   <li>When RigDeck is on your home network it gets the hotspot name (or RigDeck-XXXXXX) as its network name, which helps you find it in your router's list.</li>
-  <li>Frequent dropouts: update the board's Wi-Fi chip (Settings, Wi-Fi chip) with the file from the flasher page.</li>
+  <li>Frequent dropouts: update the board's Wi-Fi chip: Settings, Device, Wi-Fi chip, <b>Install latest from the internet</b> (the browser downloads the file from the RigDeck site), or choose the file from the flasher page. The Wi-Fi chip line should read 3.1.0 afterwards.</li>
 </ul>
 
 <h3 id="k0dog">K0DOG, the QSL-card dog</h3>

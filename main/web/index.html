@@ -616,8 +616,9 @@ table.imp th{color:var(--dim);font-weight:500}
     <p class="hint">Updates RigDeck over Wi-Fi, no USB cable needed. The internet buttons need this browser to be online (the board on your home network). Or download <b>rigdeck-x.y.z.bin</b> from the <a href="https://wrmichael.github.io/RigDeck/" target="_blank" rel="noopener">flasher page</a> and install the file. RigDeck stops transmitting, keeps its settings and logs, and restarts when done (about a minute). If the new version does not start properly, the board goes back to the one it had.</p>
     <h3>Wi-Fi chip</h3>
     <div class="row"><span id="wcVer">Firmware: …</span></div>
+    <div class="row"><button id="wcNet">Install latest from the internet</button></div>
     <div class="row"><input type="file" id="wcFile" accept=".bin"><button id="wcGo">Update Wi-Fi chip</button><span id="wcMsg" class="hint"></span></div>
-    <p class="hint">Updates the firmware of the board's Wi-Fi chip with <b>rigdeck-wifi-chip.bin</b> (from the RigDeck release, or build it with build_wifi_chip.bat). Join the RigDeck hotspot and use 192.168.4.1 for this, keep the board powered, and allow about a minute. The chip keeps its old firmware unless the new one arrives complete, and RigDeck restarts when it is done.</p>
+    <p class="hint">Updates the firmware of the board's Wi-Fi chip with <b>rigdeck-wifi-chip.bin</b>. <b>Install latest from the internet</b> has this browser download it from the RigDeck site and send it to the board, so the browser must be online. Or download the file from the <a href="https://wrmichael.github.io/RigDeck/firmware/rigdeck-wifi-chip.bin" target="_blank" rel="noopener">RigDeck site</a> (or build it with build_wifi_chip.bat) and choose it. If this page opens only over the RigDeck hotspot (192.168.4.1), the browser may have no internet there: download the file first. Keep the board powered and allow about a minute. The chip keeps its old firmware unless the new one arrives complete, and RigDeck restarts when it is done.</p>
     <h3>Device</h3>
     <div id="dvAbout" class="form" style="margin-bottom:8px"></div>
     <div class="form">
@@ -1886,19 +1887,33 @@ $("lgDel").onclick=async()=>{
 };
 
 var wcBusy=false;   // var: render() may run before this line
+function wcSend(blob){
+  const m=$("wcMsg");
+  wcBusy=true;$("wcGo").disabled=$("wcNet").disabled=true;
+  const x=new XMLHttpRequest();let sentAll=false;
+  x.open("POST","/api/wifichip");x.timeout=300000;
+  x.upload.onprogress=e=>{if(e.lengthComputable){m.textContent=`Sending ${Math.round(e.loaded*100/e.total)} %`;sentAll=e.loaded>=e.total;}};
+  const end=t=>{m.textContent=t;wcBusy=false;$("wcGo").disabled=$("wcNet").disabled=false;};
+  x.onload=()=>{let j={};try{j=JSON.parse(x.responseText);}catch(e){}
+    end(j.ok?j.msg:(j.err||"Update failed"));};
+  x.onerror=x.ontimeout=()=>end(sentAll?"The connection dropped at the end: the Wi-Fi chip is probably restarting with the new firmware. Reconnect in a minute and check the version above.":"Upload failed: connection lost. The Wi-Fi chip keeps its old firmware.");
+  x.send(blob);
+}
 $("wcGo").onclick=()=>{
   const f=$("wcFile").files[0], m=$("wcMsg");
   if(!f){m.textContent="Choose rigdeck-wifi-chip.bin first";return;}
   if(!confirm(`Update the Wi-Fi chip with ${f.name}? RigDeck stops transmitting and restarts afterwards.`))return;
-  wcBusy=true;$("wcGo").disabled=true;
-  const x=new XMLHttpRequest();let sentAll=false;
-  x.open("POST","/api/wifichip");x.timeout=300000;
-  x.upload.onprogress=e=>{if(e.lengthComputable){m.textContent=`Sending ${Math.round(e.loaded*100/e.total)} %`;sentAll=e.loaded>=e.total;}};
-  const end=t=>{m.textContent=t;wcBusy=false;$("wcGo").disabled=false;};
-  x.onload=()=>{let j={};try{j=JSON.parse(x.responseText);}catch(e){}
-    end(j.ok?j.msg:(j.err||"Update failed"));};
-  x.onerror=x.ontimeout=()=>end(sentAll?"The connection dropped at the end: the Wi-Fi chip is probably restarting with the new firmware. Reconnect in a minute and check the version above.":"Upload failed: connection lost. The Wi-Fi chip keeps its old firmware.");
-  x.send(f);
+  wcSend(f);
+};
+$("wcNet").onclick=async()=>{
+  const m=$("wcMsg"),have=(S.wchip&&S.wchip.ver)||"unknown";
+  if(!confirm(`Install the Wi-Fi chip firmware from the RigDeck site? The chip has ${have} now. RigDeck stops transmitting and restarts afterwards.`))return;
+  try{
+    m.textContent="Downloading rigdeck-wifi-chip.bin …";
+    const r=await fetch(OTA_SITE+"firmware/rigdeck-wifi-chip.bin",{cache:"no-store"});
+    if(!r.ok)throw new Error("HTTP "+r.status);
+    wcSend(await r.blob());
+  }catch(e){m.textContent="Could not reach the RigDeck site from this browser ("+e.message+"). Is it online? Otherwise download the file on another device and choose it below.";}
 };
 // RigDeck firmware update over Wi-Fi: a file, or the newest release fetched from GitHub Pages by this browser.
 var otaBusy=false;
