@@ -1,5 +1,14 @@
 # Changes
 
+## 1.1.63-beta
+- **Shared worked-before list: a unit leaving no longer stalls the master.** The master's web server answers one
+  request at a time, and it waited without limit for the rest of a request from a copy that had gone out of range,
+  so for minutes no other unit could sync (2026-12-16: the mobile unit synced while driving away). The master now
+  gives up on a copy that sends or takes nothing for 4 s.
+- Copies pause the sync while their home-network signal is below -80 dBm, and after a failed try wait 10, 20, 40,
+  then 60 s before the next one (5 s while it works). A sync that gets no answer in time now says so instead of
+  "the master answered -1".
+
 ## 1.1.62-beta
 - **Wi-Fi chip: Install latest from the internet** (web page, Settings, Device, Wi-Fi chip): the browser downloads
   rigdeck-wifi-chip.bin from the RigDeck site and sends it to the board, like Install latest Stable / Beta does for

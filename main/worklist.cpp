@@ -1,8 +1,15 @@
 // Shared worked-before list over the home network (components/core/worked.h, App::wl*).
 // Master: GET /api/wl?op=since|csv|adif, POST /api/wl?op=add|claim (body: lines).
 // Copy: a task that, every 5 s while the home network is up, sends its queued contacts and its contact in progress
-// to the master and fetches the entries it does not have yet (plain HTTP on the home network).
+// to the master and fetches the entries it does not have yet (plain HTTP on the home network). While the signal is
+// weak (a mobile unit leaving) it pauses, and after a failure it waits longer before the next try.
+// The master's web server answers one request at a time: a copy that stops answering mid-request (out of range)
+// must not hold it, so these requests get short socket time-outs (2026-12-16: a unit driving away stalled the
+// master for every other unit).
 #include "mapfile.h"
+#include "platform.h"
+#include "lwip/sockets.h"
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <cctype>
@@ -64,24 +71,37 @@ static esp_err_t sendList(httpd_req_t* req, bool adif) {
     return r;
 }
 
+// Sync requests from copies: give up on a peer that sends or takes nothing for kSockS seconds (the server default
+// waits 30 s per receive, which a firmware upload needs).
+static const int kSockS = 4;
+static void shortTimeouts(httpd_req_t* req) {
+    int fd = httpd_req_to_sockfd(req);
+    if (fd < 0) return;
+    struct timeval tv = {kSockS, 0};
+    setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof tv);
+    setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof tv);
+}
+
 static esp_err_t hGet(httpd_req_t* req) {
     std::string op = qv(req, "op");
     if (op == "csv" || op == "adif") return sendList(req, op == "adif");
-    if (op == "since")
+    if (op == "since") {
+        shortTimeouts(req);
         return sendText(req, s_app->wlSince(qv(req, "call"), (uint32_t)strtoul(qv(req, "epoch").c_str(), nullptr, 10),
                                             (uint32_t)strtoul(qv(req, "seq").c_str(), nullptr, 10), atoi(qv(req, "max").c_str())));
+    }
     return sendText(req, "ERR unknown op\n");
 }
 
 static esp_err_t hPost(httpd_req_t* req) {
     std::string op = qv(req, "op");
     if (req->content_len > 512 * 1024) return sendText(req, "ERR too much at once (send it in pieces)\n");
+    shortTimeouts(req);
     std::string body(req->content_len, '\0');
     size_t got = 0;
     while (got < body.size()) {
         int n = httpd_req_recv(req, &body[got], body.size() - got);
-        if (n == HTTPD_SOCK_ERR_TIMEOUT) continue;
-        if (n <= 0) return ESP_FAIL;
+        if (n <= 0) return ESP_FAIL;               // includes a time-out: the sender stopped (it used to wait forever)
         got += (size_t)n;
     }
     if (op == "add") return sendText(req, s_app->wlAdd(qv(req, "call"), body));
@@ -112,6 +132,7 @@ static std::string ask(const std::string& url, const std::string* post, std::str
             esp_http_client_fetch_headers(h);
             int st = esp_http_client_get_status_code(h);
             if (st == 404) err = "the master's RigDeck is too old for the shared list (update it)";
+            else if (st <= 0) err = "the master did not answer in time";
             else if (st != 200) err = "the master answered " + std::to_string(st);
             char buf[1024];
             while (err.empty()) {
@@ -137,12 +158,25 @@ static std::string urlPart(const std::string& s) {
     return o;
 }
 
+static const int kWeakDbm = -80;                       // below this the copy does not sync (it is leaving / far off)
+
 static void syncTask(void*) {
     std::string lastErr;
+    int fails = 0;                                     // failed syncs in a row: the next try waits 5, 10, 20 ... 60 s
+    bool weakNoted = false;
     for (;;) {
         App::WlSync s;
         bool more = false;
         if (s_app->wlSyncPlan(s) && s_app->staStatus().state == "connected") {
+            int rssi = net_sta_rssi();
+            if (rssi != 0 && rssi < kWeakDbm) {
+                if (!weakNoted) ESP_LOGI(TAG, "worked list: home network signal weak (%d dBm): sync paused", rssi);
+                weakNoted = true;
+                vTaskDelay(pdMS_TO_TICKS(5000));
+                continue;
+            }
+            if (weakNoted) ESP_LOGI(TAG, "worked list: home network signal good again (%d dBm)", rssi);
+            weakNoted = false;
             std::string base = "http://" + s.master + "/api/wl?call=" + urlPart(s.call);
             std::string unit = s_app->cfg.rigName.empty() ? std::string("unit") : s_app->cfg.rigName;
             App::WlResult r;
@@ -159,6 +193,7 @@ static void syncTask(void*) {
             }
             r.ok = e.empty();
             r.err = e;
+            fails = e.empty() ? 0 : std::min(fails + 1, 5);
             more = s_app->wlSyncDone(s, r);
             if (e != lastErr) {
                 if (!e.empty()) ESP_LOGW(TAG, "worked list: %s", e.c_str());
@@ -166,7 +201,8 @@ static void syncTask(void*) {
                 lastErr = e;
             }
         }
-        vTaskDelay(pdMS_TO_TICKS(more ? 200 : 5000));
+        int waitMs = more ? 200 : (fails ? std::min(5000 << fails, 60000) : 5000);
+        vTaskDelay(pdMS_TO_TICKS(waitMs));
     }
 }
 

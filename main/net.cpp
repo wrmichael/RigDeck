@@ -133,6 +133,20 @@ static void askRssi() {
     if (!s_rssiBroken) xTaskCreate(rssiTask, "rssi", 3072, nullptr, 2, nullptr);
 }
 
+// The signal strength now, asked from the calling task (it may block while the Wi-Fi chip answers). 0 = not known
+// (not connected, or a Wi-Fi chip that does not report it).
+int net_sta_rssi() {
+    if (s_rssiBroken) return 0;
+    {
+        std::lock_guard<std::mutex> lk(s_stMtx);
+        if (s_st.state != "connected") return 0;
+    }
+    wifi_ap_record_t ap;
+    if (esp_wifi_sta_get_ap_info(&ap) != ESP_OK) return 0;
+    { std::lock_guard<std::mutex> lk(s_stMtx); s_st.rssi = ap.rssi; }
+    return ap.rssi;
+}
+
 static void startSntp() {
     if (s_sntp) return;
     s_sntp = true;

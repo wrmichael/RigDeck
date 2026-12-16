@@ -1,6 +1,7 @@
 #pragma once
 #include "app.h"
 void net_start(App& app);          // Wi-Fi access point (+ optional station), NTP
+int net_sta_rssi();                // home network signal strength now (dBm), 0 = not known; may block briefly
 void web_start(App& app);
 void wifichip_start(App& app);     // ESP32-P4 only: reads the Wi-Fi chip's firmware version          // HTTP server with the control page and JSON API
 void ota_start(App& app);          // firmware update slots: which one runs, keep a new image once it works
