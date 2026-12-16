@@ -59,6 +59,9 @@ public:
     int add(std::string_view lines);
     // Master: the numbered lines after seq, at most max of them.
     std::string since(uint32_t seq, int max) const;
+    // The same in two steps, so the file can be read without holding the app's lock: where to start, then read.
+    long offsetFor(uint32_t seq) const;
+    static std::string readSince(const std::string& path, long offset, uint32_t seq, uint32_t last, int max);
     // Copy: numbered lines from the master. False if one could not be used (the copy then starts again).
     bool applyNumbered(std::string_view lines);
     // Copy: start again from nothing with the master's epoch.
@@ -75,6 +78,9 @@ public:
 
 private:
     bool append(const std::string& text);
+    void noteLine(const char* line, long off);
+    long size_ = 0;                                    // bytes in the file
+    std::vector<long, PsAlloc<long>> blockOff_;        // file offset of entry 1, 1001, 2001, ...
     std::string call_, path_, qpath_;
     uint32_t epoch_ = 0, seq_ = 0;
     WorkedIndex idx_;

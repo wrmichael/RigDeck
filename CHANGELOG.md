@@ -1,6 +1,11 @@
 # Changes
 
 ## 1.1.59-beta
+- **Shared worked-before list: copies no longer lose the master while catching up.** The master read its list file
+  from the top for every page a copy asked for (Wayne's import: 132,538 entries from a 301,159-contact Log4OM
+  export, 3.9 MB), and held RigDeck's main lock while it read, so FT8, the radio link and the web page waited and
+  copies ran into their time-out. Now the master notes where every 1000th entry starts in the file and reads only
+  the page asked for, without holding the lock.
 - **Shared worked-before list: a big import no longer bogs the master down.** Each new entry was put into the
   sorted list on its own, moving the rest of the list every time, so an import slowed down more and more as the
   list grew (Wayne, 2026-12-15: a 25 MB Log4OM export). Each piece the web page sends (2000 entries) is now merged

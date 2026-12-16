@@ -96,6 +96,24 @@ int main() {
         WorkedList again;                                              // and loading the file at start-up
         again.open(db, "AC9HP", 9);
         CHECK(again.size() == wl.size() && again.lastSeq() == (uint32_t)added && again.epoch() == 7);
+        // a copy asking for the entries after any number gets exactly those, from the right place in the file
+        for (uint32_t from : {0u, 999u, 1000u, 1500u, 299999u, 300000u}) {
+            std::string a = wl.since(from, 3), b2 = again.since(from, 3);
+            uint32_t first = a.empty() ? 0 : (uint32_t)strtoul(a.c_str(), nullptr, 10);
+            CHECK(a == b2);
+            CHECK(from >= 300000u ? a.empty() : first == from + 1);
+        }
+        // a whole copy, in pages of 3000, as a copy fetches it
+        const char* dcp = "test/out/wl_bigcopy";
+        mkdir(dcp, 0755); cleanDir(dcp);
+        WorkedList cp;
+        cp.open(dcp, "AC9HP", 7);
+        clock_gettime(CLOCK_MONOTONIC, &t0);
+        int pages = 0;
+        while (cp.lastSeq() < wl.lastSeq() && pages < 200) { CHECK(cp.applyNumbered(wl.since(cp.lastSeq(), 3000))); pages++; }
+        clock_gettime(CLOCK_MONOTONIC, &t1);
+        CHECK(pages == 100 && cp.size() == wl.size());
+        printf("    a copy fetched it in %d pages: %.2f s on this PC\n", pages, (t1.tv_sec - t0.tv_sec) + (t1.tv_nsec - t0.tv_nsec) / 1e9);
     }
 
     // ---- two units: master (home) and copy (mobile), both AC9HP

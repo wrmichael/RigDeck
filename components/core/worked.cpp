@@ -133,11 +133,34 @@ static std::string safeCall(const std::string& c) {
     return o;
 }
 
+// Where entry seq starts in the file, for every 1000th number (seq 1, 1001, 2001, ...): a copy asking for the entries
+// after n is answered from there, not by reading the whole list from the top.
+void WorkedList::noteLine(const char* line, long off) {
+    uint32_t n = (uint32_t)strtoul(line, nullptr, 10);
+    if (n == 0 || (n - 1) % 1000) return;
+    size_t blk = (n - 1) / 1000;
+    if (blk == blockOff_.size()) blockOff_.push_back(off);
+    else if (blk < blockOff_.size()) blockOff_[blk] = off;
+}
+
+long WorkedList::offsetFor(uint32_t seq) const {
+    size_t blk = seq / 1000;                           // the block that holds seq + 1
+    if (blk < blockOff_.size()) return blockOff_[blk];
+    return blockOff_.empty() ? 0 : blockOff_.back();
+}
+
 bool WorkedList::append(const std::string& text) {
+    for (size_t p = 0; p < text.size();) {             // note the 1000th lines first (their place in the file)
+        noteLine(text.c_str() + p, size_ + (long)p);
+        size_t e = text.find('\n', p);
+        p = e == std::string::npos ? text.size() : e + 1;
+    }
     FILE* f = fopen(path_.c_str(), "a");               // open / write / close (no other stdio call after fwrite)
     if (!f) return false;
     bool ok = fwrite(text.data(), 1, text.size(), f) == text.size();
-    return fclose(f) == 0 && ok;
+    ok = fclose(f) == 0 && ok;
+    size_ += (long)text.size();
+    return ok;
 }
 
 void WorkedList::open(const std::string& dir, const std::string& call, uint32_t newEpoch) {
@@ -150,8 +173,11 @@ void WorkedList::open(const std::string& dir, const std::string& call, uint32_t 
     char line[160];
     std::string c, b, m;
     uint32_t d;
+    size_ = 0;
     while (fgets(line, sizeof line, f)) {
         std::string_view s(line);
+        long at = size_;
+        size_ += (long)s.size();
         if (s[0] == '#') {
             unsigned long e = 0;
             if (sscanf(line, "#RIGDECK-WORKED %lu", &e) == 1) epoch_ = (uint32_t)e;
@@ -162,6 +188,7 @@ void WorkedList::open(const std::string& dir, const std::string& call, uint32_t 
         uint32_t n = (uint32_t)strtoul(line, nullptr, 10);
         if (!workedParse(s.substr(comma + 1), c, b, m, d)) continue;
         idx_.bulkAdd(workedKey(c, b, m), d);
+        noteLine(line, at);
         if (n > seq_) seq_ = n;
     }
     fclose(f);
@@ -174,6 +201,8 @@ void WorkedList::close() {
     path_.clear();
     qpath_.clear();
     epoch_ = seq_ = 0;
+    size_ = 0;
+    blockOff_.clear();
     idx_.clear();
 }
 
@@ -181,10 +210,13 @@ void WorkedList::reset(uint32_t epoch) {
     idx_.clear();
     seq_ = 0;
     epoch_ = epoch ? epoch : 1;
+    blockOff_.clear();
+    size_ = 0;
     if (FILE* f = fopen(path_.c_str(), "w")) {
         std::string h = "#RIGDECK-WORKED " + std::to_string(epoch_) + " " + call_ + "\n";
         fwrite(h.data(), 1, h.size(), f);
         fclose(f);
+        size_ = (long)h.size();
     }
 }
 
@@ -222,15 +254,20 @@ int WorkedList::add(std::string_view lines) {
     return n;
 }
 
-std::string WorkedList::since(uint32_t seq, int max) const {
+std::string WorkedList::since(uint32_t seq, int max) const { return readSince(path_, offsetFor(seq), seq, seq_, max); }
+
+std::string WorkedList::readSince(const std::string& path, long offset, uint32_t seq, uint32_t last, int max) {
     std::string o;
-    FILE* f = fopen(path_.c_str(), "r");
+    FILE* f = fopen(path.c_str(), "r");
     if (!f) return o;
+    if (offset > 0) fseek(f, offset, SEEK_SET);
     char line[160];
     int n = 0;
     while (n < max && fgets(line, sizeof line, f)) {
         if (line[0] == '#') continue;
-        if ((uint32_t)strtoul(line, nullptr, 10) <= seq) continue;
+        uint32_t num = (uint32_t)strtoul(line, nullptr, 10);
+        if (num <= seq) continue;
+        if (num > last) break;                         // added after the answer's "last" was taken: next time
         o += line;
         if (o.back() != '\n') o += '\n';
         n++;

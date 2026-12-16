@@ -3404,12 +3404,23 @@ std::string App::wlPath() { std::lock_guard<std::mutex> lk(mtx_); return wlOn_ ?
 std::string App::wlCall() { std::lock_guard<std::mutex> lk(mtx_); return wlOn_ ? wl_.call() : ""; }
 
 std::string App::wlSince(const std::string& call, uint32_t epoch, uint32_t seq, int max) {
-    std::lock_guard<std::mutex> lk(mtx_);
-    if (cfg.wlRole != 1 || !wlOn_) return "ERR this RigDeck is not the master of a worked-before list\n";
-    if (upperTrim(call) != wl_.call()) return "ERR the master keeps the list of " + wl_.call() + ", not " + upperTrim(call) + "\n";
-    if (epoch != wl_.epoch()) seq = 0;                                 // a new list on the master: all of it
-    wlLastMono_ = clk::monoMs();
-    return "OK " + std::to_string(wl_.epoch()) + " " + std::to_string(wl_.lastSeq()) + "\n" + wl_.since(seq, max < 1 ? 1 : max > 5000 ? 5000 : max);
+    std::string path, head;
+    long off = 0;
+    uint32_t last = 0;
+    {
+        std::lock_guard<std::mutex> lk(mtx_);
+        if (cfg.wlRole != 1 || !wlOn_) return "ERR this RigDeck is not the master of a worked-before list\n";
+        if (upperTrim(call) != wl_.call()) return "ERR the master keeps the list of " + wl_.call() + ", not " + upperTrim(call) + "\n";
+        if (epoch != wl_.epoch()) seq = 0;                             // a new list on the master: all of it
+        wlLastMono_ = clk::monoMs();
+        head = "OK " + std::to_string(wl_.epoch()) + " " + std::to_string(wl_.lastSeq()) + "\n";
+        path = wl_.path();
+        off = wl_.offsetFor(seq);
+        last = wl_.lastSeq();
+    }
+    // The card is read without the lock: FT8, the radio and the screen carry on meanwhile. Entries added during the
+    // read are appended after what it returns, and their numbers come next time.
+    return head + WorkedList::readSince(path, off, seq, last, max < 1 ? 1 : max > 5000 ? 5000 : max);
 }
 
 std::string App::wlAdd(const std::string& call, const std::string& lines) {
