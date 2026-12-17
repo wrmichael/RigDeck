@@ -33,8 +33,11 @@ static DRAM_ATTR SizeName s_names[NAMES];
 void IRAM_ATTR esp_heap_trace_alloc_hook(void* ptr, size_t size, uint32_t caps) {
     (void)caps;
     if (!ptr || size < 64 || !esp_ptr_internal(ptr)) return;
-    const char* nm = pcTaskGetName(NULL);
-    if (esp_ptr_dma_capable(ptr)) {
+    // Early in start-up there is no task yet: pcTaskGetName(NULL) then fails an assert (1.1.67-beta crashed
+    // at boot and was rolled back). Ask for the handle and leave those allocations out.
+    TaskHandle_t self = xTaskGetCurrentTaskHandle();
+    if (self && esp_ptr_dma_capable(ptr)) {
+        const char* nm = pcTaskGetName(self);
         SizeName* e = &s_names[(size >> 2) % NAMES];  // a race between two tasks can mix a name: a guide only
         e->size = (uint32_t)size;
         for (int c = 0; c < 8; c++) { char ch = nm ? nm[c] : 0; e->name[c] = ch; if (!ch) break; }
@@ -43,7 +46,7 @@ void IRAM_ATTR esp_heap_trace_alloc_hook(void* ptr, size_t size, uint32_t caps) 
     uint32_t i = __atomic_fetch_add(&s_next, 1, __ATOMIC_RELAXED) % RING;
     s_ring[i].us = esp_timer_get_time();
     s_ring[i].size = (uint32_t)size;
-    s_ring[i].task = xTaskGetCurrentTaskHandle();
+    s_ring[i].task = self;
 }
 
 // The walk runs with the heap locked (interrupts off on this core), so it only notes each used block's size

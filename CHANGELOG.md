@@ -1,5 +1,10 @@
 # Changes
 
+## 1.1.68-beta
+- Fixes 1.1.67-beta, which crashed at start-up: the new memory tracer asked for the running task's name before
+  the first task had started. The boards went back to 1.1.66-beta on their own (the previous firmware is kept
+  for this), so they kept running. Includes everything in 1.1.67-beta.
+
 ## 1.1.67-beta
 - **Console log, "memory held" line: small blocks too.** It now counts every block in use in internal
   DMA-capable RAM by size (the size asked for, in Beta builds), names the task that last asked for each size,
