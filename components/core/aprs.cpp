@@ -429,4 +429,21 @@ bool gridCentre(const std::string& g0, double& lat, double& lon) {
     return true;
 }
 
+int smartBeaconRateS(const SmartBeacon& c, double kmh) {
+    if (kmh <= c.lowKmh) return c.slowS;
+    if (kmh >= c.highKmh) return c.fastS;
+    int r = (int)(c.fastS * (double)c.highKmh / kmh);
+    return r > c.slowS ? c.slowS : r;
+}
+
+int smartBeaconDue(const SmartBeacon& c, double kmh, double course, double lastCourse, int64_t sinceMs) {
+    if (sinceMs >= (int64_t)smartBeaconRateS(c, kmh) * 1000) return 1;
+    if (kmh > c.lowKmh && course >= 0 && lastCourse >= 0 && sinceMs >= (int64_t)c.minTurnS * 1000) {
+        double d = fabs(course - lastCourse);
+        if (d > 180) d = 360 - d;
+        if (d > c.turnDeg + c.turnSlope / kmh) return 2;
+    }
+    return 0;
+}
+
 }  // namespace aprs

@@ -73,7 +73,11 @@ void NmeaTime::takeInfo(const char* const* f, int nf, const char* type, const ch
         for (int i = 0; i < 7; i++) if (view_[i] >= 0) { sum += view_[i]; any = true; }
         if (any) info_.satsView = sum;
     } else if (!strncmp(type, "RMC", 3) && nf >= 8) {
-        if (f[2][0] == 'A') { info_.fixMono = curStart_; info_.speedKn = f[7][0] ? (float)atof(f[7]) : -1; }
+        if (f[2][0] == 'A') {
+            info_.fixMono = info_.motionMono = curStart_;
+            info_.speedKn = f[7][0] ? (float)atof(f[7]) : -1;
+            info_.courseDeg = nf >= 9 && f[8][0] ? (float)atof(f[8]) : -1;
+        }
     }
 }
 

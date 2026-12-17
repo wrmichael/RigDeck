@@ -113,6 +113,25 @@ int main() {
     }
     CHECK(fabs(distanceKm(39.77, -86.16, 41.88, -87.63) - 266) < 5 && abs(bearingDeg(39.77, -86.16, 41.88, -87.63) - 333) < 3);
 
+    // --- SmartBeaconing ---
+    {
+        SmartBeacon c;                                    // 60 s fast, 1800 s slow, 5 / 90 km/h, 28 deg + 410 / km/h
+        CHECK(smartBeaconRateS(c, 0) == 1800 && smartBeaconRateS(c, 5) == 1800);          // parked
+        CHECK(smartBeaconRateS(c, 90) == 60 && smartBeaconRateS(c, 130) == 60);           // highway
+        CHECK(smartBeaconRateS(c, 45) == 120 && smartBeaconRateS(c, 30) == 180);          // in between: fast x high / speed
+        CHECK(smartBeaconRateS(c, 6) == 900);
+        CHECK(smartBeaconDue(c, 45, 90, 90, 119000) == 0 && smartBeaconDue(c, 45, 90, 90, 120000) == 1);
+        CHECK(smartBeaconDue(c, 0, -1, 90, 1799000) == 0 && smartBeaconDue(c, 0, -1, 90, 1800000) == 1);
+        // a turn at 45 km/h needs more than 28 + 410/45 = 37.1 degrees, and 15 s since the last beacon
+        CHECK(smartBeaconDue(c, 45, 130, 90, 20000) == 2);                                // 40 degrees
+        CHECK(smartBeaconDue(c, 45, 125, 90, 20000) == 0);                                // 35 degrees
+        CHECK(smartBeaconDue(c, 45, 130, 90, 10000) == 0);                                // too soon
+        CHECK(smartBeaconDue(c, 45, 350, 30, 20000) == 2 && smartBeaconDue(c, 45, 10, 340, 20000) == 0);   // across north: 40 / 30
+        CHECK(smartBeaconDue(c, 4, 180, 90, 20000) == 0);                                 // parked: turns do not count
+        CHECK(smartBeaconDue(c, 45, 130, -1, 20000) == 0);                                // no course at the last beacon
+        CHECK(smartBeaconDue(c, 8, 130, 60, 20000) == 0 && smartBeaconDue(c, 8, 170, 60, 20000) == 2);   // slow: 28 + 51 = 79
+    }
+
     // --- modem loopback ---
     std::vector<Frame> two = {f};
     Frame f2 = f; f2.src = "W9ABC-7"; f2.info = encodeMessage("AC9HP-9", "Test message", "1"); two.push_back(f2);

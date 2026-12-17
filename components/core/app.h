@@ -203,11 +203,15 @@ public:
     // APRS for the touch screen: stations (newest first), messages, own position and channel state.
     struct AprsStaView { PStr call, comment, path;      // PSRAM: up to 300 stations, copied for the touch screen
                          double lat = 0, lon = 0, km = -1; bool pos = false; char table = '/', sym = ' '; int64_t utc = 0; int heard = 0, brg = 0; };
+    // One of our own position beacons: where it was sent from, and the digipeater that repeated it back to us
+    // ("" = not heard repeated). For the map's trail: where a digipeater picked us up and where none did.
+    struct AprsTrailPt { int64_t utc = 0; double lat = 0, lon = 0; char why = 'T'; char digi[10] = {0}; };
     struct AprsMsgView { int64_t utc = 0; std::string from, to, text; bool out = false, acked = false; int tries = 0; };
     struct AprsView {
         std::string me, src; bool havePos = false; double lat = 0, lon = 0;
         bool dcd = false, txEn = false; int queued = 0, nextS = -1; uint32_t freq = 0, seq = 0;
         std::vector<AprsStaView, PsAlloc<AprsStaView>> st; std::vector<AprsMsgView> msgs;
+        std::vector<AprsTrailPt, PsAlloc<AprsTrailPt>> trail;     // own beacons, oldest first (when aprsTrail is on)
     };
     AprsView aprsView(bool withLists);
     // GPS status (touch screen: tap the clock; web page: Settings, GPS / Clock): every source RigDeck can take a
@@ -359,6 +363,16 @@ private:
     std::string aprsMyCall() const;
     bool aprsMyPos(double& lat, double& lon, std::string& src) const;
     void aprsQueueBeacon(const std::string& info);   // one position report waiting at a time: a newer one replaces it
+    // A position beacon now (mtx_ held): queued, logged ("APRS beacon queued<where>, position from ..."), added to
+    // the trail. why: 'T' interval, 'S' SmartBeaconing (speed), 'C' SmartBeaconing (turn), 'H' by hand.
+    bool aprsBeaconNow(const std::string& where, char why, std::string* src = nullptr);
+    // Is a beacon due (mtx_ held)? Fixed interval (next), or SmartBeaconing when on and a GPS reports speed and
+    // course; then next is set to the time the next one is expected (for the display).
+    char aprsBeaconDue(int64_t mono, int64_t& next);
+    bool gpsMotion(double& kmh, double& course) const;     // a GPS's speed / course, less than 10 s old
+    int64_t aprsLastBeaconMono_ = 0;
+    double aprsLastCourse_ = -1;
+    std::deque<AprsTrailPt, PsAlloc<AprsTrailPt>> aprsTrail_;   // up to 1000 own beacons
     void aprsRx(const float* s, size_t n);
     void aprsTick(int64_t mono);
     void aprsHandle(const aprs::Frame& f);
@@ -389,6 +403,9 @@ private:
     void bbsLocalFrame(const ax25::Frame& f, int64_t mono);
     std::string bbsJson();
     double gpsLat_ = 0, gpsLon_ = 0;
+    volatile float gpsKmh_ = -1, gpsCourse_ = -1;   // from the GPS's RMC sentences (set from the USB threads)
+    volatile int64_t gpsMotionMono_ = 0;
+    void gpsTakeMotion(const NmeaInfo& i);
     int64_t gpsPosMono_ = 0, radioGpsMono_ = 0;
     int64_t radioClockMono_ = 0;
     int64_t gridGpsMono_ = 0, gridSavedMono_ = 0;      // grid square from GPS: last check, last save

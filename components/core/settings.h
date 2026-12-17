@@ -123,6 +123,12 @@ struct Settings {
     int aprsSub = 0;                     // APRS on the radio's second receiver (right USB audio channel) in FT modes:
                                          // 0 off, 1 receive, 2 receive and transmit (FTX-1 SUB, in the FT gaps)
     int aprsBeaconMin = 10;              // position beacon interval while TX is enabled (0 = no beacons)
+    int aprsSmart = 0;                   // 1 = SmartBeaconing while a GPS reports speed and course (else aprsBeaconMin)
+    int aprsSbFast = 60, aprsSbSlow = 30;  // SmartBeaconing: seconds between beacons at high speed; minutes when parked
+    int aprsSbLow = 5, aprsSbHigh = 90;  // ... km/h: at or below aprsSbLow counts as parked; aprsSbHigh and up: fastest
+    int aprsSbTurn = 28, aprsSbMinTurn = 15;   // ... a turn of more than aprsSbTurn degrees (more when slow) beacons
+                                         //     at once, at least aprsSbMinTurn seconds after the last one
+    int aprsTrail = 1;                   // APRS map (touch screen): show the trail of our own beacons
     std::string aprsSym = "/-";          // symbol table and code: /- house, /> car, /[ person, /k truck
     std::string aprsComment = "RigDeck";
     std::string aprsPath = "WIDE1-1,WIDE2-1";

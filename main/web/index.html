@@ -521,6 +521,13 @@ table.imp th{color:var(--dim);font-weight:500}
       <label for="s_aprsCall">APRS call-SSID</label><input id="s_aprsCall" maxlength="9" placeholder="e.g. AC9HP-9 (empty = callsign)" style="text-transform:uppercase">
       <label for="s_aprsFreq">APRS frequency, MHz</label><input id="s_aprsFreq" inputmode="decimal" placeholder="144.390">
       <label for="s_aprsBeaconMin">Beacon interval, minutes (0 = none)</label><input id="s_aprsBeaconMin" inputmode="numeric">
+      <label for="s_aprsSmart">SmartBeaconing</label><select id="s_aprsSmart"><option value="0">Off: the fixed interval above</option><option value="1">On: the rate follows speed and turns, while a GPS reports speed (else the interval above)</option></select>
+      <label for="s_aprsSbFast">Smart: seconds between beacons at high speed</label><input id="s_aprsSbFast" inputmode="numeric" placeholder="60">
+      <label for="s_aprsSbSlow">Smart: minutes between beacons when parked</label><input id="s_aprsSbSlow" inputmode="numeric" placeholder="30">
+      <label for="s_aprsSbLow">Smart: parked at or below, km/h</label><input id="s_aprsSbLow" inputmode="numeric" placeholder="5">
+      <label for="s_aprsSbHigh">Smart: high speed from, km/h</label><input id="s_aprsSbHigh" inputmode="numeric" placeholder="90">
+      <label for="s_aprsSbTurn">Smart: a turn of more than, degrees</label><input id="s_aprsSbTurn" inputmode="numeric" placeholder="28 (more when slow)">
+      <label for="s_aprsSbMinTurn">Smart: at least seconds between turn beacons</label><input id="s_aprsSbMinTurn" inputmode="numeric" placeholder="15">
       <label for="s_aprsSub">APRS on the second receiver</label><select id="s_aprsSub"><option value="0">Off</option><option value="1">Receive: hear APRS on the radio's right audio channel (FTX-1 SUB) while FT8 runs</option><option value="2">Receive and transmit: also beacons, messages and acks on the FTX-1's SUB, in the gaps between FT transmissions</option></select>
       <label for="s_aprsSym">Symbol</label><select id="s_aprsSym"><option value="/-">House</option><option value="/&gt;">Car</option><option value="/[">Person (walking)</option><option value="/k">Truck</option><option value="/v">Van</option><option value="/R">RV</option><option value="/b">Bicycle</option><option value="/s">Boat</option><option value="/;">Portable (tent)</option><option value="/y">House with Yagi</option></select>
       <label for="s_aprsComment">Beacon comment</label><input id="s_aprsComment" maxlength="40">

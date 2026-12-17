@@ -1221,6 +1221,13 @@ const SField kSet[] = {
     {"aprsCall", "APRS call-SSID", 4, SK_UPPER, 9, nullptr, nullptr, "e.g. AC9HP-9 (mobile)"},
     {"aprsSub", "APRS on 2nd receiver", 4, SK_DROP, 0, "Off\nReceive (FTX-1 SUB, while FT runs)\nReceive + transmit (FTX-1 SUB, between FT)", "0|1|2", nullptr},
     {"aprsBeaconMin", "Beacon interval, minutes", 4, SK_NUM, 3, nullptr, nullptr, "0 = no beacons"},
+    {"aprsSmart", "SmartBeaconing", 4, SK_DROP, 0, "Off (fixed interval)\nOn while a GPS reports speed", "0|1", nullptr},
+    {"aprsSbFast", "Smart: seconds at high speed", 4, SK_NUM, 3, nullptr, nullptr, "20 - 600 (60)"},
+    {"aprsSbSlow", "Smart: minutes when parked", 4, SK_NUM, 3, nullptr, nullptr, "1 - 120 (30)"},
+    {"aprsSbLow", "Smart: parked below, km/h", 4, SK_NUM, 3, nullptr, nullptr, "1 - 50 (5)"},
+    {"aprsSbHigh", "Smart: high speed from, km/h", 4, SK_NUM, 3, nullptr, nullptr, "10 - 200 (90)"},
+    {"aprsSbTurn", "Smart: turn, degrees", 4, SK_NUM, 2, nullptr, nullptr, "5 - 90 (28), more when slow"},
+    {"aprsSbMinTurn", "Smart: seconds between turns", 4, SK_NUM, 3, nullptr, nullptr, "5 - 120 (15)"},
     {"aprsFreq", "APRS frequency, MHz", 4, SK_MHZ, 8, nullptr, nullptr, "144.390"},
     {"aprsComment", "Beacon comment", 4, SK_TEXT, 40, nullptr, nullptr, "optional"},
     {"aprsSym", "Symbol (2 characters)", 4, SK_TEXT, 2, nullptr, nullptr, "/> car, /- house"},
@@ -1654,6 +1661,7 @@ void rebuildTable() {
 int shownBright = -1;
 
 // ---- APRS screen: map of heard stations (outlines from Natural Earth, built in), station list, messages ----
+lv_obj_t *aTrailLbl = nullptr, *aTrailKey = nullptr;
 lv_obj_t *aMapNote = nullptr, *aMapBtnLbl = nullptr, *scrAprs, *aCanvas, *aTabs, *aStaTable, *aMsgBox, *aMsgList, *aTo, *aText, *aKb, *aDetail, *aStatus, *aTitle, *aTxLbl, *aTxBtn, *aZoomLbl;
 lv_obj_t* aPane[3];
 lv_obj_t* aCallLbl[40];
@@ -1750,6 +1758,27 @@ void aDrawMap() {
                 px = x; py = y;
             }
         }, 1u << cls);
+    }
+    // our own beacons (Trail): a line along them, each one a dot: green = a digipeater repeated it back to us,
+    // red = none was heard repeating it, grey = the newest (it may still be repeated)
+    if (!v.trail.empty()) {
+        int px = 0, py = 0;
+        bool have = false;
+        for (const auto& t : v.trail) {
+            int x, y;
+            toXY(t.lat, t.lon, x, y);
+            if (have) aLine(px, py, x, y, c565(0x8a6f2a));
+            px = x; py = y; have = true;
+        }
+        int64_t now = clk::utcMs();
+        for (size_t i = 0; i < v.trail.size(); i++) {
+            const auto& t = v.trail[i];
+            int x, y;
+            toXY(t.lat, t.lon, x, y);
+            bool last = i + 1 == v.trail.size() && now - t.utc < 120000;
+            uint16_t c = t.digi[0] ? c565(0x3fcf8e) : last ? c565(0x9aa5ad) : c565(0xe0503c);
+            for (int dy = -2; dy <= 2; dy++) for (int dx = -2; dx <= 2; dx++) if (dx * dx + dy * dy <= 5) aSetPx(x + dx, y + dy, c);
+        }
     }
     // stations
     aDots.clear();
@@ -1930,6 +1959,17 @@ void onAprsStaTap(lv_event_t* e) {
     const char* call = lv_table_get_cell_value(aStaTable, r, 0);
     if (call && *call) { aSel = call; lv_textarea_set_text(aTo, call); aShowDetail(); }
 }
+void aTrailShow() {
+    bool on = g_app->cfg.aprsTrail;
+    setText(aTrailLbl, on ? "Trail on" : "Trail off");
+    if (on) lv_obj_remove_flag(aTrailKey, LV_OBJ_FLAG_HIDDEN); else lv_obj_add_flag(aTrailKey, LV_OBJ_FLAG_HIDDEN);
+}
+void onAprsTrail(lv_event_t*) {                                   // show / hide the trail of our own beacons
+    cmd("set", {{"aprsTrail", g_app->cfg.aprsTrail ? "0" : "1"}});
+    aTrailShow();
+    aShownSeq = 0xffffffff;
+    aRefresh();
+}
 void onAprsBeacon(lv_event_t*) { if (cmd("aprsbeacon")) note("APRS: position beacon queued"); }
 void onAprsField(lv_event_t* e) {
     lv_obj_t* ta = (lv_obj_t*)lv_event_get_target(e);
@@ -2004,6 +2044,12 @@ void buildAprsScreen() {
     lv_obj_remove_event_cb(b, onAprsZoom);
     lv_obj_add_event_cb(b, onAprsZoom, LV_EVENT_CLICKED, (void*)(intptr_t)1);
     aZoomLbl = label(aPane[0], A_MAP_W - 92, 116, f16, DIM, "");
+    b = button(aPane[0], A_MAP_W - 122, 142, 112, 44, "Trail", onAprsTrail, &aTrailLbl);
+    lv_obj_set_style_text_font(aTrailLbl, f16, 0);
+    aTrailKey = label(aPane[0], A_MAP_W - 172, 192, f16, DIM, "own beacons:\ngreen = repeated\nred = not heard");
+    lv_obj_set_width(aTrailKey, 162);
+    lv_obj_set_style_text_align(aTrailKey, LV_TEXT_ALIGN_RIGHT, 0);
+    aTrailShow();
     aMapNote = label(aPane[0], 8, A_MAP_H - 46, f16, DIM, aMapExt ? "Rings: quarters of the range. Map: Natural Earth 1:10m." : "No map yet: tap Get map (needs Wi-Fi with internet), or copy rigdeck-map.rdm into the RigDeck folder on the card.");
     lv_obj_set_width(aMapNote, A_MAP_W - 16);
     lv_label_set_long_mode(aMapNote, LV_LABEL_LONG_MODE_WRAP);

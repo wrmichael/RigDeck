@@ -12,6 +12,8 @@ struct NmeaInfo {
     int satsUsed = -1;             // GGA
     int satsView = -1;             // GSV, all systems (GPS, GLONASS, Galileo, BeiDou, ...)
     float hdop = -1, alt = -9999, speedKn = -1;
+    float courseDeg = -1;          // RMC: course over ground, degrees true (-1 = not given, e.g. standing still)
+    int64_t motionMono = 0;        // last RMC with a fix: speedKn / courseDeg are from then
     char talkers[8] = {0};         // systems heard, e.g. "PLAB" (GP, GL, GA, GB/BD)
 };
 

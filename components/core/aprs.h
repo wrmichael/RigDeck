@@ -98,4 +98,20 @@ bool gridCentre(const std::string& grid, double& lat, double& lon);
 // The 6-character grid square (e.g. "EM69WS") of a position; "" if out of range.
 std::string gridOf(double lat, double lon);
 
+// SmartBeaconing (Tony Arnerich KD7TA and Steve Bragg KA9MVA's method, as in most mobile APRS trackers): the
+// beacon rate follows the speed, and a turn sends one at once. Speeds in km/h, the turn slope in degrees x km/h.
+struct SmartBeacon {
+    int fastS = 60;          // seconds between beacons at highSpeed and above
+    int slowS = 1800;        // seconds between beacons at lowSpeed and below (parked)
+    int lowKmh = 5, highKmh = 90;
+    int turnDeg = 28;        // smallest heading change that counts as a turn (at high speed) ...
+    int turnSlope = 410;     // ... plus this / speed: slow turns need more degrees (255 in mph units)
+    int minTurnS = 15;       // at least this long since the last beacon before a turn sends another
+};
+// Seconds between beacons at this speed.
+int smartBeaconRateS(const SmartBeacon& c, double kmh);
+// 0 = not yet; 1 = the time for this speed has passed; 2 = a turn. sinceMs: since the last beacon; kmh, course:
+// now; lastCourse: the course at the last beacon (-1 = not known).
+int smartBeaconDue(const SmartBeacon& c, double kmh, double course, double lastCourse, int64_t sinceMs);
+
 }  // namespace aprs

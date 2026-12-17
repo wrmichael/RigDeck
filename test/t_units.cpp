@@ -113,6 +113,10 @@ int main() {
         CHECK(feed(rmc.substr(20).c_str(), 5030));
         CHECK(n.utcMs() == 1794328740000LL && n.sentenceStartMono() == 5000);
         CHECK(feed(withSum("GNZDA,163901.50,10,11,2026,00,00").c_str(), 6000) && n.utcMs() == 1794328741500LL);
+        CHECK(n.info().speedKn == 0.0f && n.info().courseDeg == 0.0f && n.info().motionMono == 5000);
+        CHECK(feed(withSum("GPRMC,163901.00,A,3946.10,N,08609.50,W,24.3,271.5,101126,,,A").c_str(), 6100));
+        CHECK(n.info().speedKn > 24.2f && n.info().speedKn < 24.4f && n.info().courseDeg > 271.4f && n.info().courseDeg < 271.6f && n.info().motionMono == 6100);
+        CHECK(feed(withSum("GPRMC,163901.50,A,3946.10,N,08609.50,W,0.1,,101126,,,A").c_str(), 6200) && n.info().courseDeg < 0);   // no course given
         CHECK(!feed(withSum("GPRMC,163902.00,V,,,,,,,101126,,,N").c_str(), 7000));  // no fix
         CHECK(!feed("$GPRMC,163900.00,A,3946.10,N,08609.50,W,0.0,0.0,101126,,,A*00\r\n", 8000));  // bad checksum
         CHECK(!feed(withSum("GPGGA,163903.00,3946.10,N,08609.50,W,1,08,1.0,250.0,M,,M,,").c_str(), 9000));  // no date in GGA

@@ -1,5 +1,18 @@
 # Changes
 
+## 1.1.65-beta
+- **APRS SmartBeaconing** (Settings, APRS; off by default): while a GPS reports speed and course, the beacon rate
+  follows the speed (every 60 s at 90 km/h and up, every 30 min when parked at 5 km/h or less, in between fast x
+  high / speed), and a turn of more than 28 degrees (more when slow: + 410 / km/h) sends one at once, at least 15 s
+  after the last. All numbers are settings (web page and touch screen). Without speed from a GPS the fixed beacon
+  interval applies. The console log says why a beacon went out (speed, turn). Asked for after a drive on
+  2026-12-16, when beacons every 10 minutes gave aprs.fi a track 7 to 12 km between points.
+- **APRS map: trail of your own beacons** (Trail button on the touch screen's map): a line along the places your
+  beacons were sent from, a dot at each: green when a digipeater was heard repeating it back (the digipeater's
+  call is kept), red when none was. Shows where the beacons reach a digipeater and where they do not.
+- The GPS reader keeps the course from RMC sentences (with the speed), for SmartBeaconing.
+- Firmware 3,116,608 bytes (28 kB below the 3 MB partition).
+
 ## 1.1.64-beta
 - **Shared worked-before list:** a copy that paused the sync for a weak signal (below -80 dBm) starts again only
   above -75 dBm. On 2026-12-16 the mobile unit, driving away, read -82 then -80 dBm and tried one more sync just

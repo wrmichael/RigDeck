@@ -1522,7 +1522,19 @@ void App::aprsHandle(const aprs::Frame& f) {                      // mtx_ held
     aprsSeq_++;
     while (aprsRaw_.size() > 30) aprsRaw_.pop_front();
     std::string me = aprsMyCall();
-    if (f.src == me) return;                                       // our own packet, digipeated back
+    if (f.src == me) {                                             // our own packet, digipeated back
+        std::string digi;
+        bool rep = false;
+        for (const auto& d : f.path) {                             // the last station that repeated it by name
+            if (d.empty() || d.back() != '*') continue;
+            rep = true;
+            if (d.compare(0, 4, "WIDE") != 0 && d.compare(0, 5, "TRACE") != 0) digi = d.substr(0, d.size() - 1);
+        }
+        if (digi.empty() && rep) digi = "digi";                    // repeated, but no digipeater put its call in
+        if (!digi.empty() && !aprsTrail_.empty() && now - aprsTrail_.back().utc < 120000 && !aprsTrail_.back().digi[0])
+            snprintf(aprsTrail_.back().digi, sizeof aprsTrail_.back().digi, "%s", digi.c_str());
+        return;
+    }
     auto sit = aprsSta_.find(std::string_view(f.src));
     if (sit == aprsSta_.end()) sit = aprsSta_.emplace(pstr(f.src), AprsSta{}).first;
     auto& st = sit->second;
@@ -1632,13 +1644,8 @@ bool App::aprsSubTick(int64_t mono) {                              // mtx_ held,
     if (!radio.isFtx1()) { note("transmitting is for the FTX-1's SUB side only"); return false; }
     if (rfTripped_) { note("not sent: transmit disabled after USB drops while transmitting (Enable TX to go on)"); aprsOut_.clear(); return false; }
     if (!subNextBeacon_) subNextBeacon_ = mono + 60000;
-    if (cfg.aprsBeaconMin > 0 && mono >= subNextBeacon_) {
-        double la, lo;
-        std::string src;
-        if (aprs::validCallSsid(aprsMyCall()) && aprsMyPos(la, lo, src)) {
-            aprsQueueBeacon(aprs::encodePosition(la, lo, cfg.aprsSym[0], cfg.aprsSym[1], cfg.aprsComment, true));
-            logLine("APRS beacon queued (SUB), position from " + src);
-        } else logLine(aprs::validCallSsid(aprsMyCall()) ? "APRS beacon skipped: no position (Settings, APRS)" : "APRS beacon skipped: callsign-SSID not valid");
+    if (char why = aprsBeaconDue(mono, subNextBeacon_)) {
+        aprsBeaconNow(" (SUB)", why);
         subNextBeacon_ = mono + (int64_t)cfg.aprsBeaconMin * 60000;
     }
     aprsMsgRetries(mono);
@@ -1715,13 +1722,9 @@ void App::aprsTick(int64_t mono) {                                 // mtx_ held,
     // Beacons only while TX is enabled (the watchdog applies as for FT8); the first one soon after enabling.
     if (seq.txEnabled && !aprsWasEnabled_) aprsNextBeacon_ = mono + 5000;
     aprsWasEnabled_ = seq.txEnabled;
-    if (seq.txEnabled && onAprs && cfg.aprsBeaconMin > 0 && aprsNextBeacon_ && mono >= aprsNextBeacon_) {
-        double la, lo;
-        std::string src;
-        if (aprs::validCallSsid(aprsMyCall()) && aprsMyPos(la, lo, src)) {
-            aprsQueueBeacon(aprs::encodePosition(la, lo, cfg.aprsSym[0], cfg.aprsSym[1], cfg.aprsComment, true));
-            logLine("APRS beacon queued, position from " + src);
-        } else logLine(aprs::validCallSsid(aprsMyCall()) ? "APRS beacon skipped: no position (Settings, APRS)" : "APRS beacon skipped: callsign-SSID not valid");
+    char why = seq.txEnabled && onAprs && aprsNextBeacon_ ? aprsBeaconDue(mono, aprsNextBeacon_) : 0;
+    if (why) {
+        aprsBeaconNow("", why);
         aprsNextBeacon_ = mono + (int64_t)cfg.aprsBeaconMin * 60000;
     }
     // Outgoing messages: up to 3 sends, 30 s apart (counted from the send), until acknowledged. The next copy is
@@ -1760,6 +1763,68 @@ void App::aprsQueueBeacon(const std::string& info) {              // mtx_ held
     for (auto& o : aprsOut_)
         if (!o.empty() && (o[0] == '=' || o[0] == '!' || o[0] == '@' || o[0] == '/')) { o = info; return; }
     aprsOut_.push_back(info);
+}
+
+bool App::aprsBeaconNow(const std::string& where, char why, std::string* srcOut) {   // mtx_ held
+    double la, lo, kmh, crs;
+    std::string src;
+    if (!aprs::validCallSsid(aprsMyCall()) || !aprsMyPos(la, lo, src)) {
+        logLine(aprs::validCallSsid(aprsMyCall()) ? "APRS beacon skipped: no position (Settings, APRS)" : "APRS beacon skipped: callsign-SSID not valid");
+        return false;
+    }
+    aprsQueueBeacon(aprs::encodePosition(la, lo, cfg.aprsSym[0], cfg.aprsSym[1], cfg.aprsComment, true));
+    bool moving = gpsMotion(kmh, crs);
+    std::string how = why == 'S' ? ", SmartBeaconing" : why == 'C' ? ", SmartBeaconing: turn" : "";
+    if (moving && (why == 'S' || why == 'C')) {
+        char b[48];
+        snprintf(b, sizeof b, " at %.0f km/h, course %.0f", kmh, crs);
+        how += b;
+    }
+    logLine("APRS beacon queued" + where + ", position from " + src + how);
+    int64_t mono = clk::monoMs();
+    aprsLastBeaconMono_ = mono;
+    aprsLastCourse_ = moving ? crs : -1;
+    AprsTrailPt t;
+    t.utc = clk::utcMs(); t.lat = la; t.lon = lo; t.why = why;
+    if (!aprsTrail_.empty() && aprsTrail_.back().lat == la && aprsTrail_.back().lon == lo) aprsTrail_.back() = t;   // parked
+    else aprsTrail_.push_back(t);
+    while (aprsTrail_.size() > 1000) aprsTrail_.pop_front();
+    aprsSeq_++;                                                    // the map redraws with the new trail point
+    if (srcOut) *srcOut = src;
+    return true;
+}
+
+bool App::gpsMotion(double& kmh, double& course) const {
+    int64_t m = gpsMotionMono_;
+    if (!m || clk::monoMs() - m > 10000 || gpsKmh_ < 0) return false;
+    kmh = gpsKmh_;
+    course = gpsCourse_;
+    return true;
+}
+
+void App::gpsTakeMotion(const NmeaInfo& i) {                       // from the USB / UART threads
+    if (!i.motionMono || i.motionMono == gpsMotionMono_) return;
+    gpsKmh_ = i.speedKn >= 0 ? i.speedKn * 1.852f : -1;
+    gpsCourse_ = i.courseDeg;
+    gpsMotionMono_ = i.motionMono;
+}
+
+char App::aprsBeaconDue(int64_t mono, int64_t& next) {             // mtx_ held
+    if (cfg.aprsBeaconMin <= 0) return 0;
+    double kmh, crs;
+    std::string src;
+    double la, lo;
+    // SmartBeaconing only with a live GPS that is also the position used (not a fixed position or the grid)
+    if (cfg.aprsSmart && aprsLastBeaconMono_ && gpsMotion(kmh, crs) && aprsMyPos(la, lo, src) && src.find("GPS") != std::string::npos) {
+        aprs::SmartBeacon c;
+        c.fastS = cfg.aprsSbFast; c.slowS = cfg.aprsSbSlow * 60; c.lowKmh = cfg.aprsSbLow; c.highKmh = cfg.aprsSbHigh;
+        c.turnDeg = cfg.aprsSbTurn; c.minTurnS = cfg.aprsSbMinTurn;
+        if (c.highKmh <= c.lowKmh) c.highKmh = c.lowKmh + 1;
+        int r = aprs::smartBeaconDue(c, kmh, crs, aprsLastCourse_, mono - aprsLastBeaconMono_);
+        next = aprsLastBeaconMono_ + (int64_t)aprs::smartBeaconRateS(c, kmh) * 1000;
+        return r == 2 ? 'C' : r == 1 ? 'S' : 0;
+    }
+    return mono >= next ? 'T' : 0;
 }
 
 // ---- packet radio
@@ -1982,6 +2047,7 @@ App::AprsView App::aprsView(bool withLists) {
     int64_t nb = mode_ == DM_APRS ? aprsNextBeacon_ : subNextBeacon_;
     v.nextS = aprsBeaconsOn() && cfg.aprsBeaconMin > 0 && nb ? (int)std::max<int64_t>(0, (nb - mono) / 1000) : -1;
     if (!withLists) return v;
+    if (cfg.aprsTrail) v.trail.assign(aprsTrail_.begin(), aprsTrail_.end());
     for (const auto& kv : aprsSta_) {
         const AprsSta& s = kv.second;
         AprsStaView x;
@@ -2664,9 +2730,8 @@ std::string App::command(const std::string& c, const std::map<std::string, std::
             double la, lo;
             std::string src;
             if (!aprsMyPos(la, lo, src)) return err("No position: set a grid, a fixed position, or a GPS");
-            aprsQueueBeacon(aprs::encodePosition(la, lo, cfg.aprsSym[0], cfg.aprsSym[1], cfg.aprsComment, true));
+            aprsBeaconNow(" by hand", 'H', &src);
             status("APRS: position beacon queued (" + src + ")");
-            logLine("APRS beacon queued by hand, position from " + src);
             return ok();
         }
         std::string to = upperTrim(arg(a, "to")), text = arg(a, "text");
@@ -3115,7 +3180,7 @@ void App::gpsRx(const uint8_t* data, size_t n) {
     int64_t mono = clk::monoMs();
     if (clk::valid()) nmea_.setDateHint(clk::utcMs());
     if (!nmea_.feed(data, n, mono)) return;
-    if (nmea_.hasPos()) { gpsLat_ = nmea_.lat(); gpsLon_ = nmea_.lon(); gpsPosMono_ = mono; gpsSrc_ = "GPS"; }
+    if (nmea_.hasPos()) { gpsLat_ = nmea_.lat(); gpsLon_ = nmea_.lon(); gpsPosMono_ = mono; gpsSrc_ = "GPS"; gpsTakeMotion(nmea_.info()); }
     if (!cfg.gpsClock || txOn_) return;
     if (cfg.gpsModule && mono - gpsLastMono.load() < 5000 && !strncmp(clk::source(), "gps-", 4)) return;   // the module's PPS is better
     if (mono - usbGpsMono_ < 5000) return;                     // a USB GPS is plugged in and has the time
@@ -3129,7 +3194,7 @@ void App::gpsModuleRx(const uint8_t* data, size_t n) {
     int64_t mono = clk::monoMs();
     if (clk::valid()) nmeaMod_.setDateHint(clk::utcMs());
     if (!nmeaMod_.feed(data, n, mono)) return;
-    if (nmeaMod_.hasPos()) { gpsLat_ = nmeaMod_.lat(); gpsLon_ = nmeaMod_.lon(); gpsPosMono_ = mono; gpsSrc_ = "GPS module"; }
+    if (nmeaMod_.hasPos()) { gpsLat_ = nmeaMod_.lat(); gpsLon_ = nmeaMod_.lon(); gpsPosMono_ = mono; gpsSrc_ = "GPS module"; gpsTakeMotion(nmeaMod_.info()); }
     if (!cfg.gpsModule || txOn_) return;
     uint32_t pc = ppsCount.load();
     int64_t sentence = nmeaMod_.sentenceStartMono();
@@ -3160,7 +3225,7 @@ void App::usbGpsRx(const uint8_t* data, size_t n) {
     int64_t mono = clk::monoMs();
     if (clk::valid()) nmeaUsb_.setDateHint(clk::utcMs());
     if (!nmeaUsb_.feed(data, n, mono)) return;
-    if (nmeaUsb_.hasPos()) { gpsLat_ = nmeaUsb_.lat(); gpsLon_ = nmeaUsb_.lon(); gpsPosMono_ = mono; gpsSrc_ = "USB GPS"; }
+    if (nmeaUsb_.hasPos()) { gpsLat_ = nmeaUsb_.lat(); gpsLon_ = nmeaUsb_.lon(); gpsPosMono_ = mono; gpsSrc_ = "USB GPS"; gpsTakeMotion(nmeaUsb_.info()); }
     if (nmeaUsb_.utcMs() == usbGpsLastUtc_) return;
     usbGpsLastUtc_ = nmeaUsb_.utcMs();
     if (txOn_) return;
