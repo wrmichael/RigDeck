@@ -31,6 +31,15 @@ roadmap) and Claude Code on Wayne's PC (builds, flashing, crash lookups). Both p
   card logs: TCP replies (lwIP pbufs in internal RAM) pile up waiting for ACKs over the weak link: the PC watcher's
   /api/recentlog (~50 kB every 45 s, since removed for the mobile unit), a browser polling /api/state, the sync.
   Idea, not decided: when the own signal is weak, answer with less / close stalled connections. Ask Wayne first.
+  2026-12-17 (PC session, card logs, 1.1.64-beta, PC watcher no longer polling it): (1) 00:22 UTC, driving past home
+  at 60 km/h: joined at -53 dBm, peers lookup and worked-list catch-up sync started, and DMA-capable RAM went 27 ->
+  3 kB within 40 s (low points while transmitting / decoding; worklist and eh_rpc_rx allocations); 5-7 kB until the
+  link dropped at 00:26. **After the disconnect it came back only to 14-16 kB and stayed there for hours while
+  away**: about 12 kB was not given back, so it is not only replies waiting for ACKs. (2) 02:48 UTC at home, already
+  at 8 kB: a /api/state request took it to 2 kB (largest block 0 kB), send failed (11), "uri handler execution
+  failed"; a browser had the page open (Wayne). It went on, no crash. 1.1.65-beta (16:27 run) at home at -69 dBm:
+  20-21 kB, lowest 16 kB. sdkconfig: CONFIG_SPIRAM_TRY_ALLOCATE_WIFI_LWIP not set (lwIP buffers in internal RAM),
+  TCP window / send buffer 5760, esp_hosted host mempool off.
 - **Re-check before the next Stable: SD card bounce buffer (PC session, 2026-12-16).** When a file is read into PSRAM
   or written from it, ESP-IDF's SD driver (sdmmc_cmd.c) borrows an internal DMA buffer of up to 16 sectors (8 kB)
   for that call. On the 7B boards (about 25 kB internal DMA free) the cty.dat download and read took DMA-capable RAM
