@@ -1,5 +1,13 @@
 # Changes
 
+## 1.1.66-beta
+- **Console log: who holds internal DMA-capable RAM.** On a new low point, every 5 minutes, and every minute while
+  less than 16 kB is free, a "memory held" line lists the blocks of 512 bytes or more taken after start-up and not
+  given back, per task, and a "tcp" line lists the network connections holding data (waiting for an
+  acknowledgement, not sent yet, received but not read) with how often they were resent. To find out why the mobile
+  unit ran low on this RAM near the edge of the home network: on 2026-12-17 about 12 kB stayed taken for hours after
+  a three-minute visit.
+
 ## 1.1.65-beta
 - **APRS SmartBeaconing** (Settings, APRS; off by default): while a GPS reports speed and course, the beacon rate
   follows the speed (every 60 s at 90 km/h and up, every 30 min when parked at 5 km/h or less, in between fast x

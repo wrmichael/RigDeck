@@ -6,6 +6,7 @@
 #include "platform.h"
 #include "crashinfo.h"
 #include "peers_net.h"
+#include "netdiag.h"
 #include "kiss_net.h"
 #include "ui.h"
 #include "clock.h"
@@ -81,6 +82,7 @@ extern std::atomic<bool> g_sdlogBusy;
 // (after the first minute), one line says what was going on at that moment, so the peak can be
 // traced to its cause (TX starting, a decode, a web request, a card write, Wi-Fi...).
 extern "C" void memtrace_recent(char* out, size_t cap, int ms);
+extern "C" void memtrace_held(char* out, size_t cap);
 // LVGL's memory functions live in main/lv_mem_psram.c; LVGL is linked after main, so pull that
 // object in explicitly (the linker would otherwise not take it from libmain.a).
 extern "C" void* lv_malloc_core(size_t size);
@@ -92,6 +94,15 @@ static std::atomic<TaskHandle_t> s_failTask{nullptr};
 static void allocFailed(size_t size, uint32_t caps, const char* fn) {
     (void)fn;
     s_failSize = (uint32_t)size; s_failCaps = caps; s_failTask = xTaskGetCurrentTaskHandle();
+}
+
+// Who holds internal DMA-capable RAM now: blocks of 512 bytes or more taken after the first 90 s and not
+// given back (per task), and the TCP connections holding data (that line follows from netdiag).
+static void logHeld(const char* why) {
+    char held[300];
+    memtrace_held(held, sizeof held);
+    ESP_LOGW(TAG, "memory held (%s): %s", why, held[0] ? held : "no blocks of 512 B or more taken since start-up");
+    netdiag_tcp_log(why);
 }
 
 static void lowPointTrace(int64_t now) {
@@ -121,14 +132,17 @@ static void lowPointTrace(int64_t now) {
     ESP_LOGW(TAG, "RAM low point: internal DMA-capable %u kB lowest (now %u kB free, largest block %u kB) while %s",
              (unsigned)(low / 1024), (unsigned)(heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA) / 1024),
              (unsigned)(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA) / 1024), what.c_str());
+    logHeld("RAM low point");
 }
 
 static void controlTask(void*) {
     heap_caps_register_failed_alloc_callback(allocFailed);
     int64_t lastMem = 0;
+    int memRounds = 0;
     for (;;) {
         s_app.tick();
         lowPointTrace(monoMs());
+        netdiag_poll();
 #if CONFIG_IDF_TARGET_ESP32P4
         sdlog_enable(s_app.consoleLogOn());
 #endif
@@ -150,6 +164,12 @@ static void controlTask(void*) {
                      (unsigned)(heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA) / 1024),
                      (unsigned)(heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA) / 1024),
                      (unsigned)(heap_caps_get_free_size(MALLOC_CAP_SPIRAM) / 1024));
+            // Who holds the DMA-capable RAM: every 5 minutes, and every minute while it is low (mobile unit,
+            // 2026-12-17: 12 kB stayed taken for hours after a short visit to the home network).
+            if (++memRounds >= 5 || heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA) < 16 * 1024) {
+                memRounds = 0;
+                logHeld(heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA) < 16 * 1024 ? "low, each minute" : "every 5 min");
+            }
             App::StaStatus w = s_app.staStatus();            // and the home network, to line up with "can't reach it"
             if (w.state != "off")
                 ESP_LOGI(TAG, "home network: %s %s %s%s%s", w.state.c_str(), w.ssid.c_str(), w.ip.c_str(),
