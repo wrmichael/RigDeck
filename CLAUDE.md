@@ -23,6 +23,13 @@ roadmap) and Claude Code on Wayne's PC (builds, flashing, crash lookups). Both p
 - **Firmware size:** the 7B image must fit the 3 MB factory partition (partitions_p4.csv) that USB and the web flasher
   write; idf.py only warns ("1/3 app partitions are too small") because the OTA slots are 4 MB. 1.1.61-beta: 3,106,480
   bytes, 38 kB free, after compiling ui.cpp and the DX hours files with -Os. Check the size after each feature.
+- **Open (2026-12-16, PC session): mobile unit runs out of internal DMA RAM at the edge of home Wi-Fi.** Seen three
+  times on the mobile unit (7B, 1.1.62-1.1.64-beta): after rejoining GaMeRz, or parked in the driveway at -81 dBm,
+  internal DMA-capable RAM went from 15-29 kB to 2-9 kB (21:48: 2 kB, largest block 0 kB, "uri handler execution
+  failed"), and it stopped answering. No crash. While away (no network) it held 15 kB. Not proven, to check from its
+  card logs: TCP replies (lwIP pbufs in internal RAM) pile up waiting for ACKs over the weak link: the PC watcher's
+  /api/recentlog (~50 kB every 45 s, since removed for the mobile unit), a browser polling /api/state, the sync.
+  Idea, not decided: when the own signal is weak, answer with less / close stalled connections. Ask Wayne first.
 - **Re-check before the next Stable: SD card bounce buffer (PC session, 2026-12-16).** When a file is read into PSRAM
   or written from it, ESP-IDF's SD driver (sdmmc_cmd.c) borrows an internal DMA buffer of up to 16 sectors (8 kB)
   for that call. On the 7B boards (about 25 kB internal DMA free) the cty.dat download and read took DMA-capable RAM
