@@ -1,5 +1,11 @@
 # Changes
 
+## 1.1.67-beta
+- **Console log, "memory held" line: small blocks too.** It now counts every block in use in internal
+  DMA-capable RAM by size (the size asked for, in Beta builds), names the task that last asked for each size,
+  and lists the sizes that grew or shrank since the last line. 1.1.66-beta listed only blocks of 512 bytes or
+  more, and on the mobile unit about 6 kB went in smaller pieces that it could not show.
+
 ## 1.1.66-beta
 - **Console log: who holds internal DMA-capable RAM.** On a new low point, every 5 minutes, and every minute while
   less than 16 kB is free, a "memory held" line lists the blocks of 512 bytes or more taken after start-up and not

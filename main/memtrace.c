@@ -1,7 +1,7 @@
 // Who takes internal RAM at its low points (used by the low-point tracer in app_main.cpp).
 // ESP-IDF calls esp_heap_trace_alloc_hook() after every allocation (CONFIG_HEAP_USE_HOOKS). Each
 // internal-RAM allocation of 256 bytes or more goes into a small ring: time, size, task. When the
-// tracer sees a new low point it sums up the last 100 ms of the ring per task.
+// tracer sees a new low point it sums up the last 150 ms of the ring per task.
 #include "sdkconfig.h"
 #include <stdint.h>
 #include <stdio.h>
@@ -19,82 +19,137 @@ typedef struct { int64_t us; uint32_t size; TaskHandle_t task; } Rec;
 static DRAM_ATTR Rec s_ring[RING];
 static DRAM_ATTR volatile uint32_t s_next;
 
-// Who holds internal DMA-capable RAM: every such allocation of 512 bytes or more made after the first
-// 90 s (the start-up ones stay for good and would fill the table) is kept here until it is freed, with
-// the first 8 letters of the allocating task's name (a handle could belong to a task that is gone).
-// 64 entries (1 kB); what does not fit is counted. A realloc that moves a block inside its heap is not
-// seen as a free, so an entry can stay behind: the figures are a guide, not exact.
-#define HELD 64
-#define HELD_MIN 512
-typedef struct { void* p; uint32_t size; char name[8]; } Held;
-static DRAM_ATTR Held s_held[HELD];
-static DRAM_ATTR volatile uint32_t s_heldOver;
-static DRAM_ATTR volatile uint32_t s_heldCount;
-static portMUX_TYPE s_heldMux = portMUX_INITIALIZER_UNLOCKED;
+// Who holds internal DMA-capable RAM, small blocks included (mobile unit, 2026-12-17: about 6 kB went
+// in pieces under 512 B). Two parts, no lock and no work on free:
+// - here, for each internal DMA-capable allocation of 64 B or more, the task that last asked for that
+//   exact size (64 slots by size; 768 B);
+// - memtrace_held() walks the internal DMA-capable heap, counts the blocks in use by requested size (from
+//   the heap check's block header in Beta builds; the block size otherwise) and names the task per size.
+// A size that keeps growing from one line to the next is the one to look at.
+#define NAMES 64
+typedef struct { uint32_t size; char name[8]; } SizeName;
+static DRAM_ATTR SizeName s_names[NAMES];
 
 void IRAM_ATTR esp_heap_trace_alloc_hook(void* ptr, size_t size, uint32_t caps) {
     (void)caps;
-    if (!ptr || size < 256 || !esp_ptr_internal(ptr)) return;
-    int64_t now = esp_timer_get_time();
+    if (!ptr || size < 64 || !esp_ptr_internal(ptr)) return;
+    const char* nm = pcTaskGetName(NULL);
+    if (esp_ptr_dma_capable(ptr)) {
+        SizeName* e = &s_names[(size >> 2) % NAMES];  // a race between two tasks can mix a name: a guide only
+        e->size = (uint32_t)size;
+        for (int c = 0; c < 8; c++) { char ch = nm ? nm[c] : 0; e->name[c] = ch; if (!ch) break; }
+    }
+    if (size < 256) return;
     uint32_t i = __atomic_fetch_add(&s_next, 1, __ATOMIC_RELAXED) % RING;
-    s_ring[i].us = now;
+    s_ring[i].us = esp_timer_get_time();
     s_ring[i].size = (uint32_t)size;
     s_ring[i].task = xTaskGetCurrentTaskHandle();
-    if (size < HELD_MIN || now < 90000000LL || !esp_ptr_dma_capable(ptr)) return;
-    const char* nm = pcTaskGetName(NULL);
-    portENTER_CRITICAL_SAFE(&s_heldMux);
-    int slot = -1;
-    for (int k = 0; k < HELD; k++) {
-        if (s_held[k].p == ptr) { slot = k; break; }    // realloc in place: the same block again
-        if (slot < 0 && !s_held[k].p) slot = k;
-    }
-    if (slot < 0) s_heldOver++;
-    else {
-        if (s_held[slot].p != ptr) s_heldCount++;
-        s_held[slot].p = ptr;
-        s_held[slot].size = (uint32_t)size;
-        for (int c = 0; c < 8; c++) { char ch = nm ? nm[c] : 0; s_held[slot].name[c] = ch; if (!ch) break; }
-    }
-    portEXIT_CRITICAL_SAFE(&s_heldMux);
 }
 
-void IRAM_ATTR esp_heap_trace_free_hook(void* ptr) {
-    if (!ptr || !s_heldCount || !esp_ptr_internal(ptr)) return;
-    portENTER_CRITICAL_SAFE(&s_heldMux);
-    for (int k = 0; k < HELD; k++)
-        if (s_held[k].p == ptr) { s_held[k].p = NULL; s_heldCount--; break; }
-    portEXIT_CRITICAL_SAFE(&s_heldMux);
+// The walk runs with the heap locked (interrupts off on this core), so it only notes each used block's size
+// in a PSRAM list; counting by size is done afterwards. One row per size in use (PSRAM, allocated once).
+#define SIZES 192
+#define BLOCKS 4096
+typedef struct { uint32_t size, n, prevN; } SizeRow;
+static SizeRow* s_rows;
+static uint32_t* s_seen;                             // sizes of the used blocks, this walk
+static int s_nRows;
+static uint32_t s_nSeen, s_other, s_usedBlocks, s_usedBytes;
+static bool s_havePrev;
+
+static bool walkCb(walker_heap_into_t heap, walker_block_info_t b, void* user) {
+    (void)heap; (void)user;
+    if (!b.used) return true;
+    uint32_t sz = (uint32_t)b.size;
+    s_usedBlocks++;
+    s_usedBytes += sz;
+#if CONFIG_HEAP_POISONING_LIGHT || CONFIG_HEAP_POISONING_COMPREHENSIVE
+    const uint32_t* head = (const uint32_t*)b.ptr;    // poison_head_t: canary, then the size asked for
+    if (head[0] == 0xABBA1234 && head[1] < sz) sz = head[1];
+#endif
+    if (s_nSeen < BLOCKS) s_seen[s_nSeen++] = sz;
+    return true;
 }
 
-// "tiT 6 = 9.1 kB, sdio_rx 2 = 3.2 kB (64 tracked, 3 more not)" for the blocks still held; empty if none.
+static void countSizes() {
+    for (uint32_t i = 0; i < s_nSeen; i++) {
+        uint32_t sz = s_seen[i];
+        int k = 0;
+        while (k < s_nRows && s_rows[k].size != sz) k++;
+        if (k < s_nRows) s_rows[k].n++;
+        else if (s_nRows < SIZES) { s_rows[s_nRows].size = sz; s_rows[s_nRows].n = 1; s_rows[s_nRows].prevN = 0; s_nRows++; }
+        else s_other++;
+    }
+    if (s_usedBlocks > s_nSeen) s_other += s_usedBlocks - s_nSeen;
+}
+
+static const char* nameFor(uint32_t size, char* buf) {
+    const SizeName* e = &s_names[(size >> 2) % NAMES];
+    if (e->size != size) return "?";
+    memcpy(buf, e->name, 8);
+    buf[8] = 0;
+    return buf[0] ? buf : "?";
+}
+
+// "412 blocks = 140.2 kB; most: 4096 B x 6 (usbh), ...; since the last line: 296 B +12 (eh_rpc_rx), 1664 B -2 (tiT)"
 void memtrace_held(char* out, size_t cap) {
-    Held h[HELD];
-    portENTER_CRITICAL_SAFE(&s_heldMux);
-    memcpy(h, s_held, sizeof h);
-    uint32_t over = s_heldOver;
-    portEXIT_CRITICAL_SAFE(&s_heldMux);
-    struct { char name[9]; uint32_t n, sum; } agg[10];
-    int na = 0;
-    uint32_t total = 0, count = 0;
-    for (int k = 0; k < HELD; k++) {
-        if (!h[k].p) continue;
-        char nm[9];
-        memcpy(nm, h[k].name, 8);
-        nm[8] = 0;
-        int a = 0;
-        while (a < na && strcmp(agg[a].name, nm)) a++;
-        if (a == na && na < 10) { strcpy(agg[na].name, nm); agg[na].n = agg[na].sum = 0; na++; }
-        if (a < na) { agg[a].n++; agg[a].sum += h[k].size; }
-        total += h[k].size;
-        count++;
-    }
     out[0] = 0;
-    if (!count && !over) return;
-    size_t len = snprintf(out, cap, "%u blocks = %.1f kB", (unsigned)count, total / 1024.0);
-    for (int a = 0; a < na && len + 40 < cap; a++)
-        len += snprintf(out + len, cap - len, "%s%s %u = %.1f kB", a ? ", " : ": ", agg[a].name[0] ? agg[a].name : "?",
-                        (unsigned)agg[a].n, agg[a].sum / 1024.0);
-    if (over && len + 40 < cap) snprintf(out + len, cap - len, " (%u more not tracked: table full)", (unsigned)over);
+    if (!s_rows) s_rows = (SizeRow*)heap_caps_calloc(SIZES, sizeof(SizeRow), MALLOC_CAP_SPIRAM);
+    if (!s_seen) s_seen = (uint32_t*)heap_caps_malloc(BLOCKS * sizeof(uint32_t), MALLOC_CAP_SPIRAM);
+    if (!s_rows || !s_seen) return;
+    for (int k = 0; k < s_nRows; k++) { s_rows[k].prevN = s_rows[k].n; s_rows[k].n = 0; }
+    s_other = s_usedBlocks = s_usedBytes = s_nSeen = 0;
+    heap_caps_walk(MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA, walkCb, NULL);
+    countSizes();
+    size_t len = snprintf(out, cap, "%u blocks in use = %.1f kB", (unsigned)s_usedBlocks, s_usedBytes / 1024.0);
+    char nb[9];
+    // The 4 sizes taking the most.
+    int top[4] = {-1, -1, -1, -1};
+    for (int k = 0; k < s_nRows; k++) {
+        uint32_t t = s_rows[k].size * s_rows[k].n;
+        for (int j = 0; j < 4; j++) {
+            if (top[j] < 0 || t > s_rows[top[j]].size * s_rows[top[j]].n) {
+                for (int m = 3; m > j; m--) top[m] = top[m - 1];
+                top[j] = k;
+                break;
+            }
+        }
+    }
+    for (int j = 0; j < 4 && top[j] >= 0 && len + 50 < cap; j++) {
+        const SizeRow* r = &s_rows[top[j]];
+        len += snprintf(out + len, cap - len, "%s%u B x %u (%s)", j ? ", " : "; most: ", (unsigned)r->size, (unsigned)r->n,
+                        nameFor(r->size, nb));
+    }
+    // The 8 biggest changes in bytes since the last line.
+    if (s_havePrev) {
+        int ch[8];
+        int nch = 0;
+        for (int k = 0; k < s_nRows; k++) {
+            int32_t d = ((int32_t)s_rows[k].n - (int32_t)s_rows[k].prevN) * (int32_t)s_rows[k].size;
+            if (!d) continue;
+            int32_t ad = d < 0 ? -d : d;
+            int j = nch;
+            while (j > 0) {
+                const SizeRow* o = &s_rows[ch[j - 1]];
+                int32_t od = ((int32_t)o->n - (int32_t)o->prevN) * (int32_t)o->size;
+                if ((od < 0 ? -od : od) >= ad) break;
+                if (j < 8) ch[j] = ch[j - 1];
+                j--;
+            }
+            if (j < 8) { ch[j] = k; if (nch < 8) nch++; }
+        }
+        for (int j = 0; j < nch && len + 50 < cap; j++) {
+            const SizeRow* r = &s_rows[ch[j]];
+            len += snprintf(out + len, cap - len, "%s%u B %+d (%s)", j ? ", " : "; since the last line: ", (unsigned)r->size,
+                            (int)r->n - (int)r->prevN, nameFor(r->size, nb));
+        }
+        if (!nch && len + 40 < cap) len += snprintf(out + len, cap - len, "; no change since the last line");
+    }
+    if (s_other && len + 40 < cap) snprintf(out + len, cap - len, " (%u blocks of other sizes not counted)", (unsigned)s_other);
+    int w = 0;                                       // sizes no longer in use make room for new ones
+    for (int k = 0; k < s_nRows; k++) if (s_rows[k].n) s_rows[w++] = s_rows[k];
+    s_nRows = w;
+    s_havePrev = true;
 }
 
 // "tiT 6x1600=9 kB, httpd 2x4096=8 kB" for the last `ms` milliseconds; empty if nothing.

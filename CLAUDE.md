@@ -15,13 +15,13 @@ roadmap) and Claude Code on Wayne's PC (builds, flashing, crash lookups). Both p
 - New features: update docs/guide.html and the CHANGELOG with them.
 
 ## Current state (2026-12-15)
-- Stable is 1.1.57 (released). The repo is at 1.1.66-beta (console log lines on who holds internal DMA RAM): the next change goes into 1.1.66-beta or later, never
+- Stable is 1.1.57 (released). The repo is at 1.1.67-beta (console log lines on who holds internal DMA RAM): the next change goes into 1.1.67-beta or later, never
   1.1.57. Pull before starting.
 - APRS on SUB is done, including the TX text (beacon, message, ack) in 1.1.58-beta: not an open item.
 - DX hours is done in 1.1.61-beta (PC session, 2026-12-15; not released yet): windows in UTC (Wayne), the "worked
   within" limit applies to entities too (Wayne). Code: components/core/dxhours.*, App::dxWork, main/ctydat.cpp, t_dx.
 - **Firmware size:** the 7B image must fit the 3 MB factory partition (partitions_p4.csv) that USB and the web flasher
-  write; idf.py only warns ("1/3 app partitions are too small") because the OTA slots are 4 MB. 1.1.66-beta: 3,120,832 bytes, 24 kB free; 1.1.65-beta: 3,116,608 bytes,
+  write; idf.py only warns ("1/3 app partitions are too small") because the OTA slots are 4 MB. 1.1.67-beta: 3,121,536 bytes, 23.6 kB free; 1.1.65-beta: 3,116,608 bytes,
   28 kB free (1.1.61-beta: 3,106,480 bytes, 38 kB free, after compiling ui.cpp and the DX hours files with -Os).
   Check the size after each feature.
 - **Open (2026-12-16, PC session): mobile unit runs out of internal DMA RAM at the edge of home Wi-Fi.** Seen three

@@ -96,12 +96,12 @@ static void allocFailed(size_t size, uint32_t caps, const char* fn) {
     s_failSize = (uint32_t)size; s_failCaps = caps; s_failTask = xTaskGetCurrentTaskHandle();
 }
 
-// Who holds internal DMA-capable RAM now: blocks of 512 bytes or more taken after the first 90 s and not
-// given back (per task), and the TCP connections holding data (that line follows from netdiag).
+// Who holds internal DMA-capable RAM now: the blocks in use by size, with the task that last asked for
+// each size and what changed since the last line; then the TCP connections holding data (from netdiag).
 static void logHeld(const char* why) {
-    char held[300];
+    char held[600];
     memtrace_held(held, sizeof held);
-    ESP_LOGW(TAG, "memory held (%s): %s", why, held[0] ? held : "no blocks of 512 B or more taken since start-up");
+    ESP_LOGW(TAG, "memory held (%s): %s", why, held[0] ? held : "(not available)");
     netdiag_tcp_log(why);
 }
 
