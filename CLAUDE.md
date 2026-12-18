@@ -40,6 +40,14 @@ roadmap) and Claude Code on Wayne's PC (builds, flashing, crash lookups). Both p
   failed"; a browser had the page open (Wayne). It went on, no crash. 1.1.65-beta (16:27 run) at home at -69 dBm:
   20-21 kB, lowest 16 kB. sdkconfig: CONFIG_SPIRAM_TRY_ALLOCATE_WIFI_LWIP not set (lwIP buffers in internal RAM),
   TCP window / send buffer 5760, esp_hosted host mempool off.
+  2026-12-17/18 trip with 1.1.68-beta (PC session; Wayne had http://.53/multi open on the PC, .86): no crash and
+  no lasting loss: away it went up to 26 kB, everything was given back. At home and when leaving / rejoining
+  (-73 to -90 dBm) it sat at 13-16 kB (lowest 11 kB). The "tcp" lines at each low point: the connections from the
+  PC's multi page held 5-7 kB, mostly one /api/state reply of ~6 kB unacked (5 segments), 4-8 connections open at
+  once, plus 9-12 TIME_WAIT pcbs (208 B each, "208 B +16 (tcpip)"). Why: each board's page in the multi page polls
+  /api/state every 700 ms (aborts after 3 s and asks again while the board is still sending the old reply) and
+  /api/spec every 300 ms with no wait for the last answer (index.html poll / pollSpec). Not decided: slow the
+  polling down when the answers are slow / in the multi page, wait for the last /api/spec. Ask Wayne.
 - **Re-check before the next Stable: SD card bounce buffer (PC session, 2026-12-16).** When a file is read into PSRAM
   or written from it, ESP-IDF's SD driver (sdmmc_cmd.c) borrows an internal DMA buffer of up to 16 sectors (8 kB)
   for that call. On the 7B boards (about 25 kB internal DMA free) the cty.dat download and read took DMA-capable RAM
