@@ -213,5 +213,6 @@ void worklist_register(httpd_handle_t srv, App& app) {
     static const httpd_uri_t p = {"/api/wl", HTTP_POST, hPost, nullptr};
     httpd_register_uri_handler(srv, &g);
     httpd_register_uri_handler(srv, &p);
-    xTaskCreate(syncTask, "worklist", 6144, nullptr, 3, nullptr);
+    static bool started = false;                     // called for the HTTP and the HTTPS server: one sync task
+    if (!started) { started = true; xTaskCreate(syncTask, "worklist", 6144, nullptr, 3, nullptr); }
 }

@@ -239,6 +239,11 @@ table.imp th{color:var(--dim);font-weight:500}
       <input type="range" id="rcVol" min="0" max="200" value="100" title="Volume" style="width:110px"><span id="rcLsnInfo" class="hint"></span>
     </div>
     <div class="row rcrow">
+      <button id="talkBtn" type="button" style="min-width:150px;font-weight:600;touch-action:none;user-select:none;-webkit-user-select:none" title="This device's microphone to the radio (SSB, AM, FM)">&#127908; Talk</button>
+      <select id="talkMode" title="How the Talk button keys the radio"><option value="hold">Hold to talk</option><option value="tap">Tap on, tap off</option></select>
+      <span id="talkInfo" class="hint"></span>
+    </div>
+    <div class="row rcrow">
       <label>Filter</label><select id="rcWidth" title="The radio's IF filter width"></select>
       <label>Pitch</label><input id="rcPitch" size="4" inputmode="numeric" title="The radio's CW pitch, Hz (Enter to set)">
       <label>Break-in</label><button data-bk="0">Off</button><button data-bk="1">Semi</button><button data-bk="2">Full</button>
@@ -462,6 +467,7 @@ table.imp th{color:var(--dim);font-weight:500}
       <label for="s_civAddr">CI-V address (88 = IC-7100, A4 = IC-705; found automatically)</label><input id="s_civAddr">
       <label for="s_civBaud">CI-V baud</label><select id="s_civBaud"><option>4800</option><option>9600</option><option>19200</option><option>38400</option><option>57600</option><option>115200</option></select>
       <label for="s_txLevel">TX audio level % (maximum)</label><input id="s_txLevel" inputmode="numeric">
+      <label for="s_micLevel">Talk (microphone) level %</label><input id="s_micLevel" inputmode="numeric" title="The level of this device's microphone to the radio, for Talk on the SSB / CW tab. Set it with the radio's ALC meter: just into the ALC zone on voice peaks.">
       <label for="s_autoAlc">Lower the audio automatically when the radio shows ALC</label><select id="s_autoAlc"><option value="1">On (recommended)</option><option value="0">Off</option></select>
       <label for="s_rfPower">RF power % (-1 = leave)</label><input id="s_rfPower" inputmode="numeric">
       <label for="s_tuneRadio">Tune button (Yaesu)</label><select id="s_tuneRadio"><option value="0">Sends a carrier for 10 s</option><option value="1">Starts the radio's tuner or ATAS</option></select>
@@ -1573,6 +1579,58 @@ async function mailSend(f){
 }
 $("mlCur").onclick=()=>mailSend("cur");
 $("mlAll").onclick=()=>mailSend("all");
+// Talk: this device's microphone to the radio (SSB, AM, FM), as 8 kHz 16-bit samples, 0.1 s per POST /api/mic.
+// Browsers give a page the microphone only on a secure (https) page. Hold to talk, or tap on / tap off (kept in this
+// browser). The board keys the radio on the first audio and unkeys on Stop, or when no audio comes for 0.6 s.
+const TK={on:false,stream:null,ctx:null,src:null,node:null,out:[],q:[],busy:false};
+$("talkMode").value=localStorage.getItem("rdTalkMode")||"hold";
+$("talkMode").onchange=e=>localStorage.setItem("rdTalkMode",e.target.value);
+function talkUi(msg){const b=$("talkBtn");b.classList.toggle("danger",TK.on);
+  b.innerHTML=TK.on?($("talkMode").value==="tap"?"&#127908; Talking: tap to stop":"&#127908; Talking"):"&#127908; Talk";
+  if(msg!==undefined)$("talkInfo").innerHTML=msg;}
+function talkSecureLink(){return `Talk needs the secure page: <a href="https://${location.host}/">https://${location.host}/</a> (accept the browser's warning once).`;}
+if(!demo&&!window.isSecureContext)$("talkInfo").innerHTML=talkSecureLink();
+async function talkSend(a){
+  TK.q.push(a);if(TK.q.length>10)TK.q.shift();                  // more than 1 s behind: the oldest is dropped
+  if(TK.busy)return;TK.busy=true;
+  while(TK.q.length&&TK.on){const b=TK.q.shift();
+    try{const j=await(await fetch("/api/mic",{method:"POST",body:b,headers:{"Content-Type":"application/octet-stream"}})).json();
+      if(!j.ok){talkStop(j.err||"refused");break;}
+      talkUi("Transmitting");}
+    catch(e){talkUi("No answer from RigDeck");}}
+  TK.busy=false;}
+async function talkStart(){
+  if(TK.on)return;
+  if(!window.isSecureContext||!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){talkUi(talkSecureLink());return;}
+  TK.on=true;talkUi("Starting the microphone ...");
+  let st;
+  try{st=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,noiseSuppression:true,autoGainControl:true}});}
+  catch(e){TK.on=false;talkUi("No microphone: "+esc(e.message||e.name));return;}
+  if(!TK.on){st.getTracks().forEach(t=>t.stop());return;}       // let go during the permission question
+  TK.stream=st;
+  const AC=window.AudioContext||window.webkitAudioContext;TK.ctx=new AC();
+  TK.src=TK.ctx.createMediaStreamSource(st);TK.node=TK.ctx.createScriptProcessor(2048,1,1);
+  const step=TK.ctx.sampleRate/8000;let pos=0,sum=0,cnt=0;
+  TK.node.onaudioprocess=ev=>{ev.outputBuffer.getChannelData(0).fill(0);if(!TK.on)return;
+    const d=ev.inputBuffer.getChannelData(0);
+    for(let i=0;i<d.length;i++){sum+=d[i];cnt++;if(++pos>=step){pos-=step;const v=sum/cnt;TK.out.push(Math.round(Math.max(-1,Math.min(1,v))*32767));sum=0;cnt=0;}}
+    while(TK.out.length>=800){talkSend(new Int16Array(TK.out.splice(0,800)));}};
+  TK.src.connect(TK.node);TK.node.connect(TK.ctx.destination);
+  if(TK.ctx.state==="suspended")TK.ctx.resume();}
+function talkStop(msg){
+  const was=TK.on;TK.on=false;
+  try{if(TK.node)TK.node.disconnect();if(TK.src)TK.src.disconnect();if(TK.ctx)TK.ctx.close();}catch(e){}
+  if(TK.stream)TK.stream.getTracks().forEach(t=>t.stop());
+  TK.stream=TK.ctx=TK.src=TK.node=null;TK.out=[];TK.q=[];
+  if(was)fetch("/api/mic?stop=1",{method:"POST"}).catch(()=>{});
+  talkUi(msg===undefined?"":esc(msg));}
+$("talkBtn").addEventListener("pointerdown",e=>{e.preventDefault();
+  if($("talkMode").value==="tap"){TK.on?talkStop():talkStart();}else talkStart();});
+for(const ev of["pointerup","pointercancel","pointerleave"])
+  $("talkBtn").addEventListener(ev,()=>{if($("talkMode").value!=="tap"&&TK.on)talkStop();});
+$("talkBtn").addEventListener("contextmenu",e=>e.preventDefault());
+document.addEventListener("visibilitychange",()=>{if(document.hidden&&TK.on)talkStop("Stopped: the page was hidden");});
+window.addEventListener("pagehide",()=>{if(TK.on)talkStop();});
 // Share menu with the file attached: only where the browser allows it (secure pages: https, e.g. through Tailscale).
 let shFile=null;
 (function(){try{$("shCur").hidden=!(window.isSecureContext&&navigator.canShare&&navigator.canShare({files:[new File(["x"],"t.adi",{type:"text/plain"})]}));}catch(e){}})();
@@ -1778,7 +1836,8 @@ async function listenStart(){
     if(ctx.state!=="running")throw new Error("the browser did not start its audio ("+ctx.state+")");
   }catch(e){if(lsn===me){$("rcLsnInfo").textContent=e.message;listenStop(true);}return;}
   let last="";try{last=localStorage.getItem("rd_lsnPath")||"";}catch(e){}
-  const order=["ws","stream","poll"].sort((x,y)=>(y===last)-(x===last));
+  // On the https page the browser refuses the board's plain port 8002 (ws / stream): straight to the polls.
+  const order=location.protocol==="https:"?["poll"]:["ws","stream","poll"].sort((x,y)=>(y===last)-(x===last));
   const run={ws:lsnWs,stream:lsnStream,poll:lsnPoll};
   let res="fail";
   for(const p of order){

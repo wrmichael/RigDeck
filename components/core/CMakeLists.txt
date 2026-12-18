@@ -8,4 +8,4 @@ endif()
 idf_component_register(SRCS ${CORE_SRCS} INCLUDE_DIRS "." REQUIRES ft8_lib cwdec PRIV_REQUIRES lwip)
 target_compile_options(${COMPONENT_LIB} PRIVATE -Wno-error -Wno-format)
 # Not time-critical, compiled for size: the factory partition (3 MB, written by USB / the web flasher) is nearly full.
-set_source_files_properties(dxhours.cpp PROPERTIES COMPILE_OPTIONS "-Os")
+set_source_files_properties(dxhours.cpp bbs.cpp cat.cpp settings.cpp adif.cpp PROPERTIES COMPILE_OPTIONS "-Os")

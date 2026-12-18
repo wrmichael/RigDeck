@@ -13,6 +13,7 @@ CONFIG_USB_HOST_DWC_DMA_CAP_MEMORY_IN_PSRAM=y
 CONFIG_ESP_MAIN_TASK_STACK_SIZE=10240
 # LVGL allocations in PSRAM (main/lv_mem_psram.c), not in the scarce internal DMA-capable RAM.
 CONFIG_LV_USE_CUSTOM_MALLOC=y
+CONFIG_LV_USE_SNAPSHOT=y
 CONFIG_LV_USE_CLIB_STRING=y
 CONFIG_LV_USE_CLIB_SPRINTF=y
 CONFIG_LV_DEF_REFR_PERIOD=15
@@ -43,3 +44,7 @@ CONFIG_MBEDTLS_EXTERNAL_MEM_ALLOC=y
 # Heap check (beta, 1.1.53): a guard word before and after each block, checked when it is freed and by the
 # once-a-minute heap check, to find what damages memory on the mobile unit (crashes 2026-12-11, -13, -14)
 CONFIG_HEAP_POISONING_LIGHT=y
+# HTTPS server on port 443 (1.1.70-beta): the microphone and the share menu need a secure page
+CONFIG_ESP_HTTPS_SERVER_ENABLE=y
+CONFIG_MBEDTLS_X509_CREATE_C=y
+CONFIG_MBEDTLS_X509_CRT_WRITE_C=y

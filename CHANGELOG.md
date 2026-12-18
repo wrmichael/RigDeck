@@ -1,5 +1,24 @@
 # Changes
 
+## 1.1.70-beta
+- **Secure web page: `https://<board>/`** (port 443), the same page as the plain address, on every board. Browsers
+  allow the microphone and the share menu only on a secure page. Each board makes its own certificate (ECDSA
+  P-256, signed by the board itself) on the first start and keeps it, so the first visit shows the browser's
+  warning, to be accepted once per board. The plain address stays; other RigDecks and the multi-station page use
+  it. The encryption's buffers are in PSRAM; the second server's task takes about 10 kB of internal RAM.
+- **Talk: the phone's microphone to the radio** (SSB / CW tab, Radio panel; needs the secure page): SSB, AM or FM
+  over the radio's USB sound chip, 8 kHz. Hold to talk, or tap on / tap off (chosen next to the button, kept in
+  the browser). The radio transmits from the first audio and stops on release, after 0.6 s without audio (page
+  closed or hidden, link lost) or after 3 minutes; a radio not in LSB, USB, AM or FM is refused. Level: Settings,
+  "Talk (microphone) level %" (default 50). The radio must take its transmit audio from USB in that mode.
+- **Share current log** now shows on the secure page (it needs one).
+- **Screenshot of the touch screen** (7B): `http://<board>/screenshot.bmp`, 1024 x 600, drawn into PSRAM, with any
+  message box on top. For the guide and articles.
+- Listen on the secure page goes straight to the short-request path (browsers refuse the board's plain port 8002
+  from a secure page).
+- Firmware size: bbs, cat, settings, adif and the mailer are now compiled for size, which more than paid for the
+  HTTPS server: 3,040,752 bytes, 103 kB below the 3 MB partition (1.1.69: 25 kB).
+
 ## 1.1.69 (Stable)
 - Stable release: everything from 1.1.58-beta to 1.1.69-beta below: the shared worked-before list, DX hours,
   APRS SmartBeaconing and the trail of your own beacons, the Wi-Fi chip update from the internet, and web page

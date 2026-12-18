@@ -19,6 +19,8 @@ void ota_register(httpd_handle_t srv);
 #include "mapfile.h"          // wifi_chip.cpp: firmware upload for the Wi-Fi chip
 #endif
 #include "peers_net.h"
+#include "screenshot.h"
+#include "https_srv.h"
 static App* s_app;
 // gzip-compressed at build time (main/CMakeLists.txt, tools/gzip_file.py), sent as Content-Encoding: gzip
 extern const char index_html_start[] asm("_binary_index_html_gz_start");
@@ -171,15 +173,70 @@ static esp_err_t hLog(httpd_req_t* req) {
     return httpd_resp_send_chunk(req, nullptr, 0);
 }
 
-void web_start(App& app) {
-    s_app = &app;
-    httpd_config_t cfg = HTTPD_DEFAULT_CONFIG();
-    cfg.stack_size = 10240;
-    cfg.max_uri_handlers = 40;
-    cfg.recv_wait_timeout = 30;                      // a firmware upload pauses while the Wi-Fi chip erases
-    cfg.lru_purge_enable = true;
-    httpd_handle_t srv = nullptr;
-    if (httpd_start(&srv, &cfg) != ESP_OK) { ESP_LOGE(TAG, "HTTP server failed to start"); return; }
+// POST /api/mic: phone microphone (Talk on the SSB / CW tab), 8 kHz 16-bit little-endian samples, about 0.1 s a
+// request; "?stop=1" ends the transmission. The page uses the https address: browsers give a page the
+// microphone only there.
+static esp_err_t hMic(httpd_req_t* req) {
+    WebBusy wb("talk");
+    char q[24] = {};
+    if (httpd_req_get_url_query_str(req, q, sizeof q) == ESP_OK && strstr(q, "stop=1")) {
+        s_app->micStop();
+        return sendJson(req, "{\"ok\":true}");
+    }
+    std::vector<int16_t> pcm(2048);                  // 4 kB: from PSRAM (bigger than CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL)
+    size_t cap = pcm.size() * 2, got = 0, left = req->content_len;
+    char skip[64];
+    while (left > 0) {                               // anything past 4 kB is read and dropped
+        char* to = got < cap ? (char*)pcm.data() + got : skip;
+        size_t room = got < cap ? cap - got : sizeof skip;
+        int r = httpd_req_recv(req, to, left < room ? left : room);
+        if (r == HTTPD_SOCK_ERR_TIMEOUT) continue;
+        if (r <= 0) return ESP_FAIL;
+        if (got < cap) got += r;
+        left -= r;
+    }
+    std::string e = s_app->micData(pcm.data(), got / 2);
+    if (!e.empty()) return sendJson(req, "{\"ok\":false,\"err\":\"" + e + "\"}");
+    return sendJson(req, "{\"ok\":true}");
+}
+
+// GET /screenshot.bmp: the touch screen as it is now (7B), for the guide and articles. 16-bit BMP (RGB565 with
+// bit masks, rows top first), sent from the PSRAM copy a few rows at a time. 404 on the NANO (no screen).
+bool (*screenshot_take_fn)(screenshot_t* s) = nullptr;
+void (*screenshot_free_fn)(screenshot_t* s) = nullptr;
+
+static esp_err_t hScreenshot(httpd_req_t* req) {
+    WebBusy wb("screenshot");
+    screenshot_t s = {};
+    if (!screenshot_take_fn || !screenshot_take_fn(&s)) {
+        httpd_resp_set_status(req, "404 Not Found");
+        httpd_resp_set_type(req, "text/plain");
+        return httpd_resp_sendstr(req, screenshot_take_fn ? "screenshot failed (no memory?)" : "no touch screen on this board");
+    }
+    const uint32_t row = (uint32_t)s.w * 2, img = row * (uint32_t)s.h, off = 14 + 40 + 12;
+    uint8_t hd[14 + 40 + 12] = {};
+    auto put32 = [&](int at, uint32_t v) { for (int i = 0; i < 4; i++) hd[at + i] = (uint8_t)(v >> (8 * i)); };
+    hd[0] = 'B'; hd[1] = 'M';
+    put32(2, off + img); put32(10, off);
+    put32(14, 40); put32(18, (uint32_t)s.w); put32(22, (uint32_t)(-s.h));   // negative height: top row first
+    hd[26] = 1; hd[28] = 16; put32(30, 3);                                     // 1 plane, 16 bit, BI_BITFIELDS
+    put32(34, img); put32(38, 2835); put32(42, 2835);                         // 72 dpi
+    put32(54, 0xF800); put32(58, 0x07E0); put32(62, 0x001F);                  // RGB565 masks
+    httpd_resp_set_type(req, "image/bmp");
+    httpd_resp_set_hdr(req, "Cache-Control", "no-store");
+    esp_err_t e = httpd_resp_send_chunk(req, (const char*)hd, sizeof hd);
+    for (int y = 0; e == ESP_OK && y < s.h; y += 8) {                        // 8 rows = 16 kB a chunk (1024 wide)
+        int n = s.h - y < 8 ? s.h - y : 8;
+        if ((uint32_t)s.stride == row) e = httpd_resp_send_chunk(req, (const char*)s.data + (size_t)y * s.stride, (size_t)row * n);
+        else for (int k = 0; k < n && e == ESP_OK; k++) e = httpd_resp_send_chunk(req, (const char*)s.data + (size_t)(y + k) * s.stride, row);
+    }
+    screenshot_free_fn(&s);
+    if (e != ESP_OK) return ESP_FAIL;
+    return httpd_resp_send_chunk(req, nullptr, 0);
+}
+
+// Every page and request, on the HTTP server (port 80) and the HTTPS server (port 443) alike.
+static void registerAll(httpd_handle_t srv) {
     static const httpd_uri_t uris[] = {
         {"/", HTTP_GET, hIndex, nullptr},
         {"/multi", HTTP_GET, hMulti, nullptr},
@@ -190,6 +247,8 @@ void web_start(App& app) {
         {"/log.adi", HTTP_GET, hLog, nullptr},
         {"/archive.adi", HTTP_GET, hLog, (void*)1},
         {"/api/audio", HTTP_GET, hAudio, nullptr},
+        {"/screenshot.bmp", HTTP_GET, hScreenshot, nullptr},
+        {"/api/mic", HTTP_POST, hMic, nullptr},
         {"/favicon.ico", HTTP_GET, hIcon, nullptr},
         {"/icon.png", HTTP_GET, hIcon, nullptr},
         {"/apple-touch-icon.png", HTTP_GET, hIcon, nullptr},
@@ -206,5 +265,20 @@ void web_start(App& app) {
     k0dog_register(srv);
     mailer_register(srv, *s_app);
     worklist_register(srv, *s_app);
+#endif
+}
+
+void web_start(App& app) {
+    s_app = &app;
+    httpd_config_t cfg = HTTPD_DEFAULT_CONFIG();
+    cfg.stack_size = 10240;
+    cfg.max_uri_handlers = 40;
+    cfg.recv_wait_timeout = 30;                      // a firmware upload pauses while the Wi-Fi chip erases
+    cfg.lru_purge_enable = true;
+    httpd_handle_t srv = nullptr;
+    if (httpd_start(&srv, &cfg) != ESP_OK) { ESP_LOGE(TAG, "HTTP server failed to start"); return; }
+    registerAll(srv);
+#if CONFIG_ESP_HTTPS_SERVER_ENABLE
+    https_start(registerAll);
 #endif
 }

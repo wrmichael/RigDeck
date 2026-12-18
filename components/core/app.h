@@ -51,6 +51,12 @@ public:
     float txLevelNow() const;
     float alcLearned(const std::string& key) const { auto it = alcLevel_.find(key); return it == alcLevel_.end() ? 0 : it->second.level; }                       // TX audio level in use, % (automatic when cfg.autoAlc)
     void txAudio48k(int16_t* mono, size_t n);
+    // Phone microphone (Talk on the web page's SSB / CW tab; browsers allow the microphone only on the https page):
+    // 8 kHz 16-bit samples from a web request. The first block keys the radio, which then sends this audio until
+    // micStop(), or 0.6 s without new audio, or 3 minutes. Returns "" when taken, or why not.
+    std::string micData(const int16_t* pcm, size_t n);
+    void micStop() { micReq_ = false; }
+    bool micOn() const { return txOn_.load() && gen_ == GEN_VOICE; }
 
     // --- worker threads (each call blocks forever) --------------------------------------------
     void decodeLoop();
@@ -337,7 +343,16 @@ private:
     std::atomic<int> decodeMs_{0};
 
     // transmit
-    enum { GEN_FTX, GEN_TUNE, GEN_PSK, GEN_APRS };
+    enum { GEN_FTX, GEN_TUNE, GEN_PSK, GEN_APRS, GEN_VOICE };
+    // Phone microphone: 8 kHz samples from the web thread, read by the audio thread (one writer, one reader).
+    static constexpr uint32_t MIC_N = 16000;                       // 2 s, in PSRAM (allocated on first use)
+    std::vector<int16_t, PsAlloc<int16_t>> micRing_;
+    std::atomic<uint32_t> micW_{0}, micR_{0}, micFrom_{0};       // micFrom_: where this Talk's audio starts
+    std::atomic<bool> micReq_{false};
+    std::atomic<int64_t> micLastMono_{0};
+    bool micPlaying_ = false;                                       // audio thread: 0.2 s buffered before playing
+    float micPhase_ = 0;
+    float micPrev_ = 0, micCur_ = 0;
 
     // APRS: frames heard (audio thread -> control thread), stations, messages, what to send.
     aprs::AfskDemod aprsDem_, aprsDem2_;

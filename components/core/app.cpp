@@ -911,7 +911,7 @@ void App::alcTick(int64_t mono) {
 
 bool App::alcAdjusts() const {
     int m = mode_.load();
-    return cfg.autoAlc && radio.proto.load() != RP_QMX && (m == DM_FT8 || m == DM_FT4) && gen_ != GEN_APRS;
+    return cfg.autoAlc && radio.proto.load() != RP_QMX && (m == DM_FT8 || m == DM_FT4) && gen_ != GEN_APRS && gen_ != GEN_VOICE;
 }
 float App::alcFloor() const { return std::max(2.0f, cfg.txLevel * 0.12f); }
 
@@ -998,6 +998,24 @@ void App::alcSave() {
     fclose(f);
 }
 
+std::string App::micData(const int16_t* pcm, size_t n) {
+    if (!usbSerial || !usbAudio) return "Radio not connected";
+    int rm = radio.mode.load();
+    if (rm != 0 && rm != 1 && rm != 2 && rm != 5) return "Radio is not in a voice mode (LSB, USB, AM or FM)";
+    if (txOn_ && gen_ != GEN_VOICE) return "not while transmitting";
+    if (micRing_.empty()) {
+        std::lock_guard<std::mutex> lk(mtx_);
+        if (micRing_.empty()) micRing_.resize(MIC_N);
+    }
+    uint32_t w = micW_.load(), r = micR_.load();
+    if (!micReq_.load() && !txOn_) { micFrom_ = w; micR_ = w; r = w; }   // a new Talk: nothing left over from the last one
+    for (size_t i = 0; i < n && w - r < MIC_N; i++) micRing_[w++ % MIC_N] = pcm[i];   // more than 2 s behind: dropped
+    micW_ = w;
+    micLastMono_ = clk::monoMs();
+    if (!micReq_.exchange(true)) logLine("Talk: audio from the page, transmitting");
+    return "";
+}
+
 void App::stopTx(const char* why) {
     if (txOn_) alcEndTx();
     txOn_ = false;
@@ -1036,6 +1054,26 @@ void App::txAudio48k(int16_t* out, size_t n) {
             tunePhase_ += dphi;
             if (tunePhase_ > 2 * kPi) tunePhase_ -= 2 * kPi;
         }
+    } else if (gen_ == GEN_VOICE) {
+        // Phone microphone: 8 kHz -> 48 kHz by straight lines between samples (the radio's SSB filter takes off
+        // what that leaves above 3 kHz). Starts once 0.2 s is buffered and buffers again after running dry, so
+        // the gaps of a Wi-Fi link come out as short pauses instead of crackle.
+        const float g = cfg.micLevel / 100.0f;
+        uint32_t w = micW_.load(), r = micR_.load();
+        if (!micPlaying_ && w - r >= 1600) { micPlaying_ = true; genStarted_ = true; }
+        for (size_t i = 0; i < n; i++) {
+            if (!micPlaying_) { out[i] = 0; continue; }
+            micPhase_ += 1.0f / 6;
+            if (micPhase_ >= 1) {
+                micPhase_ -= 1;
+                micPrev_ = micCur_;
+                if (r != w) micCur_ = micRing_[r++ % MIC_N];
+                else { micCur_ = 0; micPlaying_ = false; }
+            }
+            float v = (micPrev_ + (micCur_ - micPrev_) * micPhase_) * g;
+            out[i] = (int16_t)(v > 32767 ? 32767 : v < -32767 ? -32767 : v);
+        }
+        micR_ = r;
     } else if (gen_ == GEN_APRS) {
         const float a = cfg.aprsLevel * 320.0f;                       // its own level: FM deviation, not SSB drive
         for (size_t i = 0; i < n; i++) out[i] = (int16_t)(a * aprsMod_.next());
@@ -1295,7 +1333,14 @@ void App::tick() {
             return;
         }
         if (gen_ == GEN_TUNE && !tuneReq_) { usbTxDrops_ = 0; stopTx(""); return; }
-        if (mono - pttOnMono_ > maxTxMs_) { stopTx(gen_ == GEN_TUNE ? "Tune ended" : "TX timeout: transmitter forced off"); return; }
+        if (gen_ == GEN_VOICE && (!micReq_ || mono - micLastMono_.load() > 600)) {
+            if (micReq_) logLine("Talk: no audio from the page for 0.6 s, transmitter off");
+            micReq_ = false;
+            usbTxDrops_ = 0;
+            stopTx("");
+            return;
+        }
+        if (mono - pttOnMono_ > maxTxMs_) { if (gen_ == GEN_VOICE) micReq_ = false; stopTx(gen_ == GEN_TUNE ? "Tune ended" : "TX timeout: transmitter forced off"); return; }
         if (genDone_ && mono - genDoneMono_.load() > 200) {          // let the USB audio buffer drain
             int gen = gen_;
             usbTxDrops_ = 0;                                           // a whole transmission with the link up
@@ -1306,8 +1351,20 @@ void App::tick() {
     }
 
     haltReq_ = false;
-    if (!usbSerial || !usbAudio) { tuneReq_ = false; return; }
+    if (!usbSerial || !usbAudio) { tuneReq_ = false; micReq_ = false; return; }
     if (tuneReq_) { maxTxMs_ = 10000; tunePhase_ = 0; startTx(GEN_TUNE); return; }
+    if (micReq_) {                                                 // Talk on the web page (phone microphone)
+        if (mono - micLastMono_.load() > 600) micReq_ = false;
+        else {
+            maxTxMs_ = 180000;
+            micR_ = micFrom_.load();
+            micPlaying_ = false;
+            micPhase_ = 0;
+            micPrev_ = micCur_ = 0;
+            startTx(GEN_VOICE);
+            return;
+        }
+    }
 
     if (mode_ != DM_APRS && cfg.aprsSub) {                         // APRS heard on the second receiver: stations, map,
         std::vector<std::vector<uint8_t>> in;                       // messages to us, KISS

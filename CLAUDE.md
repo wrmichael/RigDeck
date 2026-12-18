@@ -15,13 +15,25 @@ roadmap) and Claude Code on Wayne's PC (builds, flashing, crash lookups). Both p
 - New features: update docs/guide.html and the CHANGELOG with them.
 
 ## Current state (2026-12-18)
-- Stable is 1.1.69 (released 2026-12-18, heap check off; the Beta channel carries the same images). The next change
-  goes into 1.1.70-beta, never 1.1.69. Pull before starting.
+- Stable is 1.1.69 (released 2026-12-18, heap check off; the Beta channel carries the same images). The repo is at
+  1.1.70-beta (HTTPS, Talk, screenshot): the next change goes into 1.1.70-beta or later, never 1.1.69. Pull first.
+- 1.1.70-beta (PC session, 2026-12-18), Wayne's decisions: **HTTPS on every board** (not a setting; port 443 next
+  to port 80, self-signed per-board certificate in NVS, main/https_srv.cpp); **Talk** (phone microphone to the
+  radio over USB audio, App::micData / GEN_VOICE) keyed **hold to talk or tap on / tap off, the user's choice**
+  (page menu, localStorage). Wanted for: emailing (Share) and the microphone from the phone. Screenshot of the
+  touch screen: GET /screenshot.bmp (Wayne: for articles). Not seen on a board yet: the HTTPS server task's 10 kB
+  internal stack on the 7B boards (check DMA-capable RAM on the mobile unit), Talk on the air.
+- **Next, after HTTPS works (Wayne, 2026-12-18, not designed yet):** (1) the whole log synced between his RigDecks, as a
+  backup when a board or SD card fails (the shared worked-before list syncs only call / band / mode / date); (2)
+  "Send log to" his main log loses records (he found many missing): a way to check which contacts reached the main
+  log and resend the rest, perhaps a column per contact noting it was found there. How to query the main log
+  (Log4OM on a PC? which interface?) is open: ask Wayne before designing.
 - APRS on SUB is done, including the TX text (beacon, message, ack) in 1.1.58-beta: not an open item.
 - DX hours is done in 1.1.61-beta (PC session, 2026-12-15; not released yet): windows in UTC (Wayne), the "worked
   within" limit applies to entities too (Wayne). Code: components/core/dxhours.*, App::dxWork, main/ctydat.cpp, t_dx.
 - **Firmware size:** the 7B image must fit the 3 MB factory partition (partitions_p4.csv) that USB and the web flasher
-  write; idf.py only warns ("1/3 app partitions are too small") because the OTA slots are 4 MB. 1.1.69-beta: 3,122,080 bytes, 23.1 kB free; 1.1.65-beta: 3,116,608 bytes,
+  write; idf.py only warns ("1/3 app partitions are too small") because the OTA slots are 4 MB. 1.1.70-beta: 3,040,752 bytes, 103 kB free
+  (bbs, cat, settings, adif, mailer compiled -Os); 1.1.69-beta: 3,122,080 bytes, 23.1 kB free; 1.1.65-beta: 3,116,608 bytes,
   28 kB free (1.1.61-beta: 3,106,480 bytes, 38 kB free, after compiling ui.cpp and the DX hours files with -Os).
   Check the size after each feature.
 - **Open (2026-12-16, PC session): mobile unit runs out of internal DMA RAM at the edge of home Wi-Fi.** Seen three

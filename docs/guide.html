@@ -206,6 +206,7 @@ footer{margin-top:56px;color:var(--dim);font-size:14px}
   <li><b>Bottom row:</b> FT8, FT4, CW (FT-CW) and the band buttons.</li>
 </ul>
 <p>The <b>web page</b> has the same controls in four tabs: Operate, SSB / CW log, Log and Settings. Use it from the hotspot or your home network.</p>
+<p><b>Screenshot</b> <span class="pill">BETA 1.1.70</span> (7-inch screen board): open <code>http://&lt;board&gt;/screenshot.bmp</code> in a browser for a picture of the touch screen as it is at that moment (1024 x 600, BMP; save it from the browser). Message boxes open on the screen are included.</p>
 <figure><img src="img/web-desktop.png" width="1280" height="860" alt="RigDeck web control page in a desktop browser" loading="lazy"><figcaption>The web control page (demo data).</figcaption></figure>
 
 <h2 id="levels">Clock and levels</h2>
@@ -329,7 +330,7 @@ footer{margin-top:56px;color:var(--dim);font-size:14px}
 <h3 id="email">Emailing the log <span class="pill">BETA</span></h3>
 <p>Web page, Log tab: <b>Email current log</b> or <b>Email archive</b>. The board itself sends the log as an ADIF attachment, so this works from any phone or browser. RigDeck needs a home network with internet at that moment; if it is transmitting, it waits for the next receive slot. The page shows how it is going and the mail server's answer if it is refused; the console log has the same reason, with any e-mail address left out (from 1.1.52).</p>
 <p>Set it up once on the web page, Settings, Log (Sending the log): mail server, port, login (the sender address), password, and the addresses to send to (comma-separated). RigDeck connects with SSL/TLS from the start, port 465; a mail server that only offers port 587 (STARTTLS) does not work yet. For Gmail: server <code>smtp.gmail.com</code>, port 465, your Gmail address as the login, and an app password (Google account, Security, 2-Step Verification, App passwords), not your normal password. The password stays on the board: it is not shown on the page and not in the settings export.</p>
-<p><b>Share current log</b> opens the phone's own share menu (Mail, Messages, Drive ...) with the file attached. Browsers only allow this on secure (<code>https</code>) pages, so the button is hidden on RigDeck's usual <code>http</code> address. Download and Email work everywhere.</p>
+<p><b>Share current log</b> opens the phone's own share menu (Mail, Messages, Drive ...) with the file attached. Browsers only allow this on secure pages: it shows on the <a href="#https">secure page</a>, <code>https://&lt;board&gt;/</code>, and is hidden on the plain <code>http</code> address. Download and Email work everywhere.</p>
 <h3>Editing contacts</h3>
 <ul>
   <li>Web page, Log tab: find a call, press <b>Edit</b>, change or add any ADIF field, <b>Save changes</b> or <b>Delete contact</b>.</li>
@@ -357,6 +358,7 @@ footer{margin-top:56px;color:var(--dim);font-size:14px}
       <li><b>Tuning</b>: step buttons (10 Hz to 1 kHz), type a frequency in MHz and press Enter, or turn the mouse wheel over the frequency (10 Hz; Shift 100 Hz; Ctrl 1 kHz).</li>
       <li><b>Filter</b> width, CW <b>pitch</b>, <b>break-in</b> (off / semi / full), <b>preamp</b>, <b>ATT</b>, <b>NB</b>, <b>NR</b>, <b>AGC</b> and <b>RIT</b>, showing the radio's own settings. Filter width, pitch and RIT work with Icom-style (CI-V) radios so far (IC-705, IC-7100, Xiegu); the other buttons work where the radio has them (Icom, Yaesu).</li>
       <li><b>Send as I type</b> (next to Send CW): each word goes to the radio's keyer when you type the space after it.</li>
+      <li><b>Talk</b> <span class="pill">BETA 1.1.70</span>: the microphone of the phone or computer showing the page goes to the radio over its USB sound chip, for SSB, AM or FM (the radio in LSB, USB, AM or FM; other modes are refused). Browsers give a page the microphone only on the <a href="#https">secure page</a>, <code>https://&lt;board&gt;/</code>; on the plain address the button says so, with a link. The radio must take its transmit audio from USB in that mode (a setting in the radio's menu); on many radios that is set for DATA modes only. <b>Hold to talk</b> (default): the radio transmits while the button is held. <b>Tap on, tap off</b> (the menu next to the button, kept in that browser): tap to transmit, tap again to stop. Either way RigDeck stops transmitting when no audio has come for 0.6 s (the page closed or hidden, the link lost) and after 3 minutes. The audio is phone quality (8 kHz) and reaches the radio at least 0.3 s late (0.1 s blocks, 0.2 s kept in hand on the board against Wi-Fi gaps). Level: Settings, <b>Talk (microphone) level %</b> (default 50); set it with the radio's ALC meter. The console log notes each Talk.</li>
     </ul></li>
   <li>Six <b>CW macro</b> buttons send through the radio's keyer (radio in CW). Edit them in Settings as <code>Label|text</code>; <code>{CALL}</code>, <code>{RST}</code>, <code>{MYCALL}</code>, <code>{GRID}</code> and <code>{REF}</code> are filled in.</li>
   <li><b>Long press</b> a macro to repeat it, e.g. a CQ: it is sent again 3 seconds after it ends, 99 times in all; the Stop button shows how far (<b>Stop 5/99</b>). Stop CW, pressing any other macro (even one that cannot be sent yet, e.g. no callsign entered), sending text, a mode change, the radio leaving CW, a frequency change, or keying the radio yourself with the paddle or key after a message has ended stops it. RigDeck sees the paddle from the radio's transmit state, which it reads every second or two, so press Stop CW or another macro when you want it to stop at once. Seconds between and times in all are in Settings, CW.</li>
@@ -454,6 +456,13 @@ footer{margin-top:56px;color:var(--dim);font-size:14px}
   <li>Phones often leave a hotspot with no internet. On Android choose <b>Stay connected</b> and turn off switching to mobile data for the RigDeck network; on iPhone turn off <b>Wi-Fi Assist</b>.</li>
   <li>When RigDeck is on your home network it gets the hotspot name (or RigDeck-XXXXXX) as its network name, which helps you find it in your router's list.</li>
   <li>Frequent dropouts: update the board's Wi-Fi chip: Settings, Device, Wi-Fi chip, <b>Install latest from the internet</b> (the browser downloads the file from the RigDeck site), or choose the file from the flasher page. The Wi-Fi chip line should read 3.1.0 afterwards.</li>
+</ul>
+
+<h3 id="https">The secure page (https) <span class="pill">BETA 1.1.70</span></h3>
+<p>Every RigDeck also serves its web page as <code>https://&lt;board&gt;/</code> (port 443), the same page as <code>http://&lt;board&gt;/</code>. Browsers allow some things only on a secure page: <b>Talk</b> (the microphone, SSB / CW tab) and <b>Share current log</b> (Log tab). The plain address stays for everything else, and other RigDecks and the multi-station page keep using it.</p>
+<ul>
+  <li>Each board makes its own certificate the first time it starts with this firmware and keeps it. It is signed by the board itself, not by an authority your browser knows, so the <b>first visit shows a warning</b> ("Your connection is not private" or similar). Accept it once for that board: Advanced / Show details, then proceed to the address. The connection is encrypted; the warning only says the browser cannot check who made the certificate.</li>
+  <li>On the secure page <b>Listen</b> uses the slower path (short requests, about 0.5 s behind): browsers do not let a secure page use the board's plain port 8002.</li>
 </ul>
 
 <h3 id="k0dog">K0DOG, the QSL-card dog</h3>

@@ -6,6 +6,8 @@
 #include "app.h"
 #include "clock.h"
 #include <cstdio>
+#include <cmath>
+#include <algorithm>
 #include <cstring>
 #include <random>
 #include <sys/socket.h>
@@ -369,6 +371,45 @@ static void scenario(const char* title, const char* mode, int64_t slotLen, bool 
     CHECK(A.app.stateJson(0, 0, false).find("\"wd\":true") != std::string::npos);
 }
 
+// Talk (phone microphone): the first audio keys the radio, playing starts once 0.2 s is buffered, Stop and 0.6 s
+// without audio unkey, and a radio not in a voice mode is refused.
+static void talk() {
+    printf("Talk: phone microphone to the radio\n");
+    static Station S;
+    S.init("test/out/talk", "AC9HP", "EM69", 0, 7);
+    for (int i = 0; i < 300; i++) { simMs += 20; S.app.tick(); }
+    CHECK(S.app.radio.mode.load() == 1);                         // the fake radio answers USB
+    int16_t pcm[800];
+    for (int i = 0; i < 800; i++) pcm[i] = (int16_t)(10000 * sin(2 * M_PI * 1000 * i / 8000.0));
+    auto peak = [&]() { int p = 0; for (int i = 0; i < 960; i++) p = std::max(p, abs((int)S.txBuf[i])); return p; };
+    CHECK(S.app.micData(pcm, 800) == "");
+    simMs += 20; S.app.tick();
+    CHECK(S.app.micOn());
+    for (int i = 0; i < 5; i++) { simMs += 20; S.app.tick(); }
+    CHECK(S.ptt);
+    S.app.txAudio48k(S.txBuf, 960);
+    CHECK(peak() == 0);                                          // 0.1 s buffered: not playing yet
+    CHECK(S.app.micData(pcm, 800) == "");
+    S.app.txAudio48k(S.txBuf, 960);
+    CHECK(peak() > 4000 && peak() <= 5100);                     // 10000 at the default level of 50 %
+    S.app.micStop();
+    simMs += 20; S.app.tick();
+    CHECK(!S.app.micOn());
+    for (int i = 0; i < 5; i++) { simMs += 20; S.app.tick(); }
+    CHECK(!S.ptt);
+    CHECK(S.app.micData(pcm, 800) == "");                       // again, then the page goes quiet
+    simMs += 20; S.app.tick();
+    CHECK(S.app.micOn());
+    S.app.txAudio48k(S.txBuf, 960);
+    CHECK(peak() == 0);                                          // nothing left over from the first Talk
+    simMs += 700; S.app.tick();
+    CHECK(!S.app.micOn());
+    S.app.radio.mode = 3;                                        // CW: refused
+    CHECK(S.app.micData(pcm, 800) != "");
+    simMs += 20; S.app.tick();
+    CHECK(!S.app.micOn());
+}
+
 int main() {
     clk::init(mono);
     mkdir("test/out", 0755);
@@ -377,6 +418,7 @@ int main() {
     scenario("FT4", "FT4", 7500, false, "ft4");
     scenario("FT-CW: the same contact in 40 wpm Morse", "CW", 15000, false, "cw");
     scenario("FT-CW with a slow decoder (whole message sent late)", "CW", 15000, true, "cwslow");
+    talk();
     printf(fails ? "t_qso: %d of %d FAILED\n" : "t_qso: all %d checks passed\n", fails ? fails : checks, checks);
     return fails ? 1 : 0;
 }
