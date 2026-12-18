@@ -1,5 +1,13 @@
 # Changes
 
+## 1.1.69 (Stable)
+- Stable release: everything from 1.1.58-beta to 1.1.69-beta below: the shared worked-before list, DX hours,
+  APRS SmartBeaconing and the trail of your own beacons, the Wi-Fi chip update from the internet, and web page
+  polling paced by the link. On 2026-12-18 five home units ran it overnight with no restart, and the mobile unit
+  left and rejoined the home network with no lasting loss of internal RAM.
+- As in 1.1.57, Stable builds leave the heap check off. The "memory held" line of the console log then lists
+  blocks by their size in memory instead of the size asked for.
+
 ## 1.1.69-beta
 - **Web page: polling paced by the link.** The page now asks for the next update only after the last one has
   arrived, for the waterfall too (it used to ask every 0.3 s whatever happened), and waits longer when answers

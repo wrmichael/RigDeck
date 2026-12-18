@@ -14,9 +14,9 @@ roadmap) and Claude Code on Wayne's PC (builds, flashing, crash lookups). Both p
   directions that were not taken, and nothing guessed written as fact: guesses go to Wayne as questions.
 - New features: update docs/guide.html and the CHANGELOG with them.
 
-## Current state (2026-12-15)
-- Stable is 1.1.57 (released). The repo is at 1.1.69-beta (web page polling paced by the link): the next change goes into 1.1.69-beta or later, never
-  1.1.57. Pull before starting.
+## Current state (2026-12-18)
+- Stable is 1.1.69 (released 2026-12-18, heap check off; the Beta channel carries the same images). The next change
+  goes into 1.1.70-beta, never 1.1.69. Pull before starting.
 - APRS on SUB is done, including the TX text (beacon, message, ack) in 1.1.58-beta: not an open item.
 - DX hours is done in 1.1.61-beta (PC session, 2026-12-15; not released yet): windows in UTC (Wayne), the "worked
   within" limit applies to entities too (Wayne). Code: components/core/dxhours.*, App::dxWork, main/ctydat.cpp, t_dx.
@@ -48,7 +48,11 @@ roadmap) and Claude Code on Wayne's PC (builds, flashing, crash lookups). Both p
   /api/state every 700 ms (aborts after 3 s and asks again while the board is still sending the old reply) and
   /api/spec every 300 ms with no wait for the last answer (index.html poll / pollSpec). Not decided: slow the
   polling down when the answers are slow / in the multi page, wait for the last /api/spec. Ask Wayne.
-- **Re-check before the next Stable: SD card bounce buffer (PC session, 2026-12-16).** When a file is read into PSRAM
+  Done in 1.1.69-beta (Wayne: "what ever you think is best"): the page paces both polls by the answers. 2026-12-18
+  trip on 1.1.69-beta: left at -85 dBm and rejoined at -65 dBm with 0 connections holding data, 19-33 kB free, no
+  low point after start-up (16 kB). Not yet seen on 1.1.69: a long stay at the edge (driveway, -81 dBm).
+- **SD card bounce buffer (PC session, 2026-12-16; re-checked for Stable 1.1.69 on 2026-12-18: no SD card errors in
+  the home units' overnight logs, the mobile unit's trip log or the watcher's log since 2026-12-16).** When a file is read into PSRAM
   or written from it, ESP-IDF's SD driver (sdmmc_cmd.c) borrows an internal DMA buffer of up to 16 sectors (8 kB)
   for that call. On the 7B boards (about 25 kB internal DMA free) the cty.dat download and read took DMA-capable RAM
   to 21 kB (.53, 1.1.61-beta). No allocation failure or crash was found in it (24 console logs of .94/.53/.95,
