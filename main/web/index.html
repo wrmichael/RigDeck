@@ -913,21 +913,27 @@ let lastPing=0;
   if(e.target.closest&&e.target.closest("#tl")) return;
   const n=Date.now(); if(n-lastPing>15000){lastPing=n;cmd("ping");}
 },{passive:true}));
+// Polling paced by the link. On a weak link (the device at the edge of Wi-Fi) the replies wait in the device's
+// small internal RAM until this browser acknowledges them; asking again before the last one is through piled
+// them up (mobile unit, 2026-12-17: 6 kB unacked, 4-8 connections open, from 11 kB free). So: one request at a
+// time, a slow answer makes the next request wait (2x its time, up to 5 s), a failed one 2, 4 ... 8 s.
+let pollWait=0;
 async function poll(){
   if(busy) return; busy=true;
   try{
     if(demo){S=demoState();}
     else{
       const t0=performance.now();
-      const ac=new AbortController(), to=setTimeout(()=>ac.abort(),3000);
+      const ac=new AbortController(), to=setTimeout(()=>ac.abort(),5000);
       const r=await fetch(`/api/state?since=${since}&psk=${pskSince}&cwd=${cwdSince}&cfg=${cfgLoaded&&render.call!==undefined?0:1}&act=${document.visibilityState==="visible"?1:0}`,{signal:ac.signal});
       clearTimeout(to);
       S=await r.json();
       lastRtt=performance.now()-t0;
+      pollWait=lastRtt>1000?Math.min(5000,Math.round(lastRtt*2)):0;
     }
     pollFails=0;
     render();
-  }catch(e){if(++pollFails>=3)linkLost();$("dUsb").className=$("dCiv").className=$("dAud").className="dot";$("clock").textContent="device not responding";}
+  }catch(e){pollWait=Math.min(8000,2000*(pollFails+1));if(++pollFails>=3)linkLost();$("dUsb").className=$("dCiv").className=$("dAud").className="dot";$("clock").textContent="device not responding";}
   busy=false;
 }
 // The device has no clock of its own on a hotspot: hand it this browser's UTC, corrected for latency.
@@ -955,12 +961,18 @@ function drawSpec(hex){
   if(S){const f=S.mode==="PSK31"?S.psk.f:S.tx.freq, x=f/3000*wf.width, w=S.mode==="PSK31"?31:(S.mode==="FT4"?83:50);
     ctx.fillStyle="#ff5b5b";ctx.fillRect(x,0,Math.max(1,w/3000*wf.width),3);}
 }
+let specBusy=false, specWait=0;                        // the waterfall: one request at a time, paced like poll()
 async function pollSpec(){
+  if(specBusy) return; specBusy=true;
+  const t0=performance.now(), ac=new AbortController(), to=setTimeout(()=>ac.abort(),5000);
   try{
     if(demo){let h="";for(let i=0;i<256;i++){let v=70+Math.random()*14;if(i>12&&i<240&&((i*7)%41<3))v+=40*Math.random();h+=("0"+(v|0).toString(16)).slice(-2);}drawSpec(h);return;}
-    const j=await (await fetch("/api/spec")).json();
+    const j=await (await fetch("/api/spec",{signal:ac.signal})).json();
     if(j.seq!==specSeq){specSeq=j.seq;drawSpec(j.d);}
-  }catch(e){}
+    const rtt=performance.now()-t0;
+    specWait=rtt>600?Math.min(5000,Math.round(rtt*3)):0;
+  }catch(e){specWait=Math.min(5000,specWait+1000);}
+  finally{clearTimeout(to);specBusy=false;}
 }
 wf.addEventListener("click",e=>{
   const r=wf.getBoundingClientRect(), hz=Math.round((e.clientX-r.left)/r.width*3000/10)*10;
@@ -2042,7 +2054,9 @@ function demoState(){
     psk:{seq:0,f:1000,afc:1000,q:20,text:""},cwdec:{seq:0,clr:0,f:700,afc:700,wpm:0,q:0,key:false,text:""},log:{n:0,all:0,behind:false,ok:0,fail:0,last:[]},msg:"",net:"Preview mode: open this page from the device to control the radio",cfg:{rigName:"Shack",call:"W9XYZ",grid:"EN37",dnw:"EA3BB",prioOn:"1",prio:"pota,sota,dx,ses,-weak,strong",dxKm:"2500",txLevel:"50",macro1:"CQ|CQ CQ DE {MYCALL} {MYCALL} K",macro2:"His call|{CALL}",macro3:"Report|{CALL} UR {RST} {RST} BK",macro4:"TU 73|TU 73 DE {MYCALL} E E",macro5:"My call|{MYCALL}",macro6:"AGN?|AGN?",msetOn:"1",mset1:"General~CQ|CQ CQ DE {MYCALL} {MYCALL} K~His call|{CALL}~Report|{CALL} UR {RST} {RST} BK~TU 73|TU 73 DE {MYCALL} E E~My call|{MYCALL}~AGN?|AGN?",mset2:"POTA~CQ POTA|CQ POTA CQ POTA DE {MYCALL} {MYCALL} K~His call|{CALL}~Report|{CALL} GM UR {RST} {RST} BK~TU 73|RR TU 73 DE {MYCALL} {REF} E E~QRZ|QRZ POTA DE {MYCALL} K~AGN?|AGN?"}};
 }
 demoState.id=0;
-poll(); setInterval(poll,700); setInterval(pollSpec,300); setTimeout(syncTime,1500); setInterval(syncTime,20000);
+async function pollLoop(){try{await poll();}finally{setTimeout(pollLoop,700+pollWait);}}
+async function specLoop(){try{await pollSpec();}finally{setTimeout(specLoop,300+Math.max(specWait,pollWait));}}
+pollLoop(); specLoop(); setTimeout(syncTime,1500); setInterval(syncTime,20000);
 </script>
 </body>
 </html>

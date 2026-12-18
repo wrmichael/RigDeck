@@ -1,5 +1,13 @@
 # Changes
 
+## 1.1.69-beta
+- **Web page: polling paced by the link.** The page now asks for the next update only after the last one has
+  arrived, for the waterfall too (it used to ask every 0.3 s whatever happened), and waits longer when answers
+  are slow (twice the answer's time, up to 5 s) or fail (2, 4 ... 8 s). On a good link nothing changes. On a weak
+  one the replies no longer pile up in the device's internal RAM: on 2026-12-17/18 the mobile unit, near the edge
+  of the home network with the multi-station page open on a PC, held about 6 kB of replies waiting to be
+  acknowledged and had 4 to 8 connections open from that PC, down to 11 kB free.
+
 ## 1.1.68-beta
 - Fixes 1.1.67-beta, which crashed at start-up: the new memory tracer asked for the running task's name before
   the first task had started. The boards went back to 1.1.66-beta on their own (the previous firmware is kept
