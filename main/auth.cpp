@@ -17,6 +17,9 @@
 #include <atomic>
 #include <vector>
 #include "esp_log.h"
+#include "esp_heap_caps.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/semphr.h"
 #include "esp_http_server.h"
 #include "nvs.h"
 #include "psa/crypto.h"
@@ -259,12 +262,15 @@ static esp_err_t hAuth(httpd_req_t* req) {
 void auth_init(App& app) { s_app = &app; }
 
 // ---- the gate in front of every handler not on the open list --------------------------------------------------
-struct Gate { esp_err_t (*h)(httpd_req_t*); void* ctx; };
+// The same wrapper runs every handler of the secure page (https) in a task of its own with a stack in internal
+// RAM, only for that one request: the HTTPS server task's own stack is in PSRAM (https_srv.cpp, 10 kB less internal RAM while
+// it runs), and a handler that writes the flash chip (a login saved in NVS, a firmware update, the log in /fs
+// when there is no SD card) must not run on a PSRAM stack (the flash code turns the cache off: assert).
+struct Gate { esp_err_t (*h)(httpd_req_t*); void* ctx; bool check; bool borrow; };
 static std::vector<Gate*> s_gates;                       // one per handler, kept (the HTTPS server registers again)
 
-static esp_err_t gate(httpd_req_t* req) {
-    Gate* g = (Gate*)req->user_ctx;
-    if (auth_required()) {
+static esp_err_t gated(httpd_req_t* req, Gate* g) {
+    if (g->check && auth_required()) {
         bool q = false;
         std::string t = reqToken(req, &q);
         if (!auth_token_ok(t.c_str())) return deny(req);
@@ -280,6 +286,39 @@ static esp_err_t gate(httpd_req_t* req) {
     return g->h(req);
 }
 
+// One request at a time on the HTTPS server task, which waits until the request's own task has answered it.
+// (esp_execute_shared_stack_function was tried first: on this build it came back with a wrong stack pointer.)
+static constexpr uint32_t BORROW = 8192;             // the port 80 server's whole task has 10 kB
+struct Job { httpd_req_t* req; Gate* g; esp_err_t ret; SemaphoreHandle_t done; };
+static uint32_t s_bMax = 0;                          // most of the request stack used so far (logged)
+
+static void reqTask(void* arg) {
+    Job* j = (Job*)arg;
+    j->ret = gated(j->req, j->g);
+    uint32_t used = BORROW - uxTaskGetStackHighWaterMark(nullptr);
+    if (used > s_bMax) {
+        s_bMax = used;
+        ESP_LOGI(TAG, "secure page: %s used %u B of the %u B request stack", j->req->uri, (unsigned)used, (unsigned)BORROW);
+    }
+    xSemaphoreGive(j->done);
+    vTaskDelete(nullptr);
+}
+
+static esp_err_t gate(httpd_req_t* req) {
+    Gate* g = (Gate*)req->user_ctx;
+    if (!g->borrow) return gated(req, g);
+    static SemaphoreHandle_t done = xSemaphoreCreateBinary();
+    Job j{req, g, ESP_FAIL, done};
+    // xTaskCreate: stack and task block in internal RAM, given back when the task ends.
+    if (!done || xTaskCreate(reqTask, "httpsreq", BORROW, &j, uxTaskPriorityGet(nullptr), nullptr) != pdPASS) {
+        ESP_LOGW(TAG, "secure page: no internal RAM for %s right now", req->uri);
+        httpd_resp_set_status(req, "503 Service Unavailable");
+        return sendJson(req, "{\"ok\":false,\"err\":\"RigDeck is short of memory right now: try again in a moment\"}");
+    }
+    xSemaphoreTake(done, portMAX_DELAY);
+    return j.ret;
+}
+
 static bool isOpen(const char* uri) {
     static const char* const list[] = {"/", "/multi", "/favicon.ico", "/icon.png", "/apple-touch-icon.png",
                                        "/apple-touch-icon-precomposed.png", "/api/health", "/api/peers", "/api/wl",
@@ -290,10 +329,13 @@ static bool isOpen(const char* uri) {
 
 extern "C" esp_err_t __real_httpd_register_uri_handler(httpd_handle_t handle, const httpd_uri_t* uri);
 extern "C" esp_err_t __wrap_httpd_register_uri_handler(httpd_handle_t handle, const httpd_uri_t* uri) {
-    if (!uri || isOpen(uri->uri)) return __real_httpd_register_uri_handler(handle, uri);
+    if (!uri) return __real_httpd_register_uri_handler(handle, uri);
+    bool check = !isOpen(uri->uri), borrow = https_is(handle);
+    if (!check && !borrow) return __real_httpd_register_uri_handler(handle, uri);
     Gate* g = nullptr;
-    for (Gate* x : s_gates) if (x->h == uri->handler && x->ctx == uri->user_ctx) { g = x; break; }
-    if (!g) { g = new Gate{uri->handler, uri->user_ctx}; s_gates.push_back(g); }
+    for (Gate* x : s_gates)
+        if (x->h == uri->handler && x->ctx == uri->user_ctx && x->check == check && x->borrow == borrow) { g = x; break; }
+    if (!g) { g = new Gate{uri->handler, uri->user_ctx, check, borrow}; s_gates.push_back(g); }
     httpd_uri_t w = *uri;
     w.handler = gate;
     w.user_ctx = g;
@@ -302,5 +344,5 @@ extern "C" esp_err_t __wrap_httpd_register_uri_handler(httpd_handle_t handle, co
 
 void auth_register(httpd_handle_t srv) {
     static const httpd_uri_t u = {"/api/auth", HTTP_POST, hAuth, nullptr};
-    __real_httpd_register_uri_handler(srv, &u);
+    httpd_register_uri_handler(srv, &u);                 // through the wrapper: on the secure page it borrows a stack
 }

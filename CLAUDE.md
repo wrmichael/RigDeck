@@ -16,7 +16,12 @@ roadmap) and Claude Code on Wayne's PC (builds, flashing, crash lookups). Both p
 
 ## Current state (2026-12-18)
 - Stable is 1.1.69 (released 2026-12-18, heap check off; the Beta channel carries the same images). The repo is at
-  1.1.72-beta (secure login): the next change goes into 1.1.72-beta or later, never 1.1.69. Pull first.
+  1.1.73-beta (secure page RAM): the next change goes into 1.1.73-beta or later, never 1.1.69. Pull first.
+- 1.1.73-beta (Wayne, 2026-12-19: "yes" to the three changes): HTTPS task stack in PSRAM (task_caps); every
+  handler on the HTTPS server runs in a task of its own per request, 8 kB internal stack (auth.cpp gate),
+  because flash writes assert on a PSRAM stack (esp_execute_shared_stack_function was tried: it crashed .95,
+  PC 0xa5a5a5a4 on the way back); start refused below 12 kB
+  DMA-capable; worklist sync waits while it runs. Logs "secure page: <uri> used N B of the 8192 B request stack".
 - 1.1.72-beta secure login (Wayne, 2026-12-19): off by default; on = everything needs a login (Wayne), 30 days
   per browser (Wayne), each multi-page tile logs in itself (Wayne). main/auth.cpp: gate via
   -Wl,--wrap=httpd_register_uri_handler, open list there; token in the page's localStorage (X-RD-Auth, k=, rdk

@@ -6,6 +6,7 @@
 // The master's web server answers one request at a time: a copy that stops answering mid-request (out of range)
 // must not hold it, so these requests get short socket time-outs (2026-12-16: a unit driving away stalled the
 // master for every other unit).
+#include "https_srv.h"
 #include "mapfile.h"
 #include "platform.h"
 #include "lwip/sockets.h"
@@ -168,6 +169,10 @@ static void syncTask(void*) {
     for (;;) {
         App::WlSync s;
         bool more = false;
+        if (https_running()) {                         // the secure page is open (Share, a login): its browsers
+            vTaskDelay(pdMS_TO_TICKS(2000));           // need the internal RAM; the sync waits until it stops
+            continue;
+        }
         if (s_app->wlSyncPlan(s) && s_app->staStatus().state == "connected") {
             int rssi = net_sta_rssi();
             if (rssi != 0 && (rssi < kWeakDbm || (weakNoted && rssi <= kGoodDbm))) {

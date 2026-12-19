@@ -216,7 +216,9 @@ static esp_err_t hHttps(httpd_req_t* req) {
         if (https_is(req->handle)) https_stop_soon();
         return sendJson(req, "{\"ok\":true}");
     }
-    if (!https_start("asked by the page")) return sendJson(req, "{\"ok\":false,\"err\":\"the secure page could not be started\"}");
+    std::string why;
+    if (!https_start("asked by the page", &why))
+        return sendJson(req, "{\"ok\":false,\"err\":\"" + (why.empty() ? std::string("the secure page could not be started") : why) + "\"}");
     char ip[48] = "";
     struct sockaddr_storage sa;
     socklen_t sl = sizeof sa;

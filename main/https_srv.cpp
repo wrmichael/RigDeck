@@ -18,6 +18,7 @@
 #include <ctime>
 #include <mutex>
 #include "esp_log.h"
+#include "esp_heap_caps.h"
 #include "esp_https_server.h"
 #include "esp_netif.h"
 #include "esp_mac.h"
@@ -203,10 +204,18 @@ static bool certFits(const std::string& ips) {
     return true;
 }
 
-static bool startLocked(const char* why) {
+static bool startLocked(const char* why, std::string* err = nullptr) {
     s_stopReq = false;
     s_startMono = s_seenMono = nowMono();
     if (s_srv) return true;
+    // Not when internal DMA-capable RAM is already low (7B boards at the edge of the network, or busy): the
+    // browsers' connections to it need some, and running out stops the web page.
+    size_t dma = heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA);
+    if (dma < 12 * 1024) {
+        ESP_LOGW(TAG, "secure page not started (%s): internal DMA-capable RAM %u kB free, below 12 kB", why, (unsigned)(dma / 1024));
+        if (err) *err = "RigDeck is short of memory right now: try again in a minute";
+        return false;
+    }
     std::string ips = addresses();
     if (s_crt.empty()) loadCert();
     if (!certFits(ips)) {
@@ -217,6 +226,8 @@ static bool startLocked(const char* why) {
     }
     httpd_ssl_config_t cfg = HTTPD_SSL_CONFIG_DEFAULT();
     cfg.httpd.stack_size = 10240;
+    cfg.httpd.task_caps = MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT;   // its stack in PSRAM: each request borrows an
+                                                     // internal one (auth.cpp gate: flash writes need that)
     cfg.httpd.max_uri_handlers = 40;
     cfg.httpd.max_open_sockets = 4;                  // a page at once: state, waterfall, Listen, Talk
     cfg.httpd.recv_wait_timeout = 30;                // as port 80: a firmware upload pauses while flash is erased
@@ -240,10 +251,12 @@ static void stopLocked(const char* why) {
 
 void https_init(void (*registerAll)(httpd_handle_t)) { s_register = registerAll; }
 
-bool https_start(const char* why) {
+bool https_start(const char* why, std::string* err) {
     std::lock_guard<std::mutex> lk(s_mtx);
-    return startLocked(why);
+    return startLocked(why, err);
 }
+
+bool https_running() { return s_srv != nullptr; }
 
 void https_stop_soon() { s_stopReq = true; }
 

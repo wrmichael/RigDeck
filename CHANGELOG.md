@@ -1,5 +1,15 @@
 # Changes
 
+## 1.1.73-beta
+- **The secure page (Share, the login, Talk) uses less internal RAM** (Wayne, after the 7B board .95 went down to
+  9 kB internal DMA-capable RAM during a login from two browsers):
+  - the HTTPS server's 10 kB task stack is now in PSRAM; each request on the secure page is answered by a task
+    of its own with a stack in internal RAM, only while it is answered (needed for requests that write the flash chip). Short of RAM for it:
+    the request gets "short of memory, try again in a moment" instead of failing further in.
+  - the secure page is not started when internal DMA-capable RAM is already below 12 kB: the page says "RigDeck
+    is short of memory right now: try again in a minute".
+  - the shared worked-before list sync with the other RigDecks waits while the secure page runs.
+
 ## 1.1.72-beta
 - **Secure login** (Settings, Device; **off by default**, Wayne): with it on, the web page and everything on it
   need a login; without one the page shows only "Log in (secure page)". The password is set and typed only on
