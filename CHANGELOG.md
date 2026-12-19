@@ -1,5 +1,11 @@
 # Changes
 
+## 1.1.80-beta
+- More of the firmware is compiled for size: the control logic (app.cpp), packet, peers, worked-before, web,
+  network, update and card files. The 7B image went from 30 kB to 337 kB below the 3 MB limit. The per-sample
+  signal processing (FT8, PSK31, CW, the APRS demodulator), the USB audio, the speaker and the map drawing are
+  still compiled for speed.
+
 ## 1.1.79-beta
 - **APRS mailbox** (Wayne): Inbox and Outbox, up to 200 messages, kept on the microSD card over a restart
   (RigDeck/mailbox.txt). Delete one or the whole box: it leaves the box only, every packet stays in the APRS

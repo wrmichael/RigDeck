@@ -18,7 +18,10 @@ idf_component_register(
     EMBED_FILES "web/icon.png")
 target_compile_options(${COMPONENT_LIB} PRIVATE -Wno-error -Wno-format -Wno-missing-field-initializers)
 # Not time-critical, compiled for size: the factory partition (3 MB, written by USB / the web flasher) is nearly full.
-set_source_files_properties(ctydat.cpp ui.cpp mailer.cpp https_srv.cpp auth.cpp PROPERTIES COMPILE_OPTIONS "-Os")
+# Compiled for size (3 MB factory partition); not usb_radio, speaker, rxstream, display (audio and drawing paths)
+set_source_files_properties(ctydat.cpp ui.cpp mailer.cpp https_srv.cpp auth.cpp web.cpp net.cpp worklist.cpp ota.cpp
+    app_main.cpp sdlog.cpp wifi_chip.cpp k0dog.cpp peers_net.cpp updcheck.cpp mapfile.cpp kiss_net.cpp netdiag.cpp
+    gps_module.cpp PROPERTIES COMPILE_OPTIONS "-Os")
 # Crash report kept across the restart (crashinfo.c)
 target_link_libraries(${COMPONENT_LIB} INTERFACE "-Wl,--wrap=httpd_register_uri_handler" "-Wl,--wrap=esp_random" "-Wl,--wrap=esp_fill_random" "-Wl,--wrap=esp_panic_handler" "-Wl,--wrap=_esp_error_check_failed" "-Wl,--wrap=esp_restart"
     "-Wl,-u,__wrap_esp_panic_handler" "-Wl,-u,__wrap_esp_random" "-Wl,-u,__wrap_esp_fill_random" "-Wl,-u,__wrap__esp_error_check_failed" "-Wl,-u,__wrap_esp_restart")
