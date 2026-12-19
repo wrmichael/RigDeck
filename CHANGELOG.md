@@ -1,5 +1,17 @@
 # Changes
 
+## 1.1.72-beta
+- **Secure login** (Settings, Device; **off by default**, Wayne): with it on, the web page and everything on it
+  need a login; without one the page shows only "Log in (secure page)". The password is set and typed only on
+  the board's secure page (https), which the board starts for it and stops right after; the page then goes back
+  to the plain address. The board keeps only a salted hash of the password. A login lasts 30 days in that
+  browser (kept by the page, sent with every request, so it also works in the multi-station page's tiles: each
+  logs in once, through a small window of its own). "Log out everywhere" and a new password end every login;
+  five wrong passwords in a row stop tries for 30 s. Open without a login: what other RigDecks use (/api/health,
+  /api/peers, the shared worked-before list) and the page itself. The receive audio stream (port 8002) needs the
+  login too. Forgotten password: switch it off on the touch screen (Settings, Device); NANO: install again with
+  erase.
+
 ## 1.1.71-beta
 - **The secure page (https) runs only while it is needed** (Wayne): for Share current log, and while Talk is on.
   1.1.70-beta ran it always, and its task's 10 kB of internal RAM took the mobile unit (7B, Beta) down to 9-20 kB

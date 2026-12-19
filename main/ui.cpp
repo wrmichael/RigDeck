@@ -1256,7 +1256,7 @@ const SField kSet[] = {
 };
 constexpr int kSetN = sizeof kSet / sizeof kSet[0];
 lv_obj_t *scrSettings, *sTabs, *sKb, *sStatus, *sWifi, *sWidget[kSetN], *sMacroLbl[kSetN];
-lv_obj_t *sBright, *sBrightL, *sContrast, *sContrastL, *sStor, *sConsole, *sBetaN;
+lv_obj_t *sBright, *sBrightL, *sContrast, *sContrastL, *sStor, *sConsole, *sBetaN, *sLogin, *sLoginL;
 std::map<std::string, std::string> sLoaded;
 const int SET_HEAD = 64, SET_KB = 270;
 
@@ -1410,6 +1410,17 @@ void onConsoleLog(lv_event_t*) {
     bool on = lv_obj_has_state(sConsole, LV_STATE_CHECKED);
     cmd("set", {{"consoleLog", on ? "1" : "0"}});
 }
+// Secure login (web page): only turned off here, for a forgotten password; it is turned on (with the password)
+// on the web page's secure page.
+void onLogin(lv_event_t*) {
+    if (lv_obj_has_state(sLogin, LV_STATE_CHECKED)) {
+        lv_obj_remove_state(sLogin, LV_STATE_CHECKED);
+        setText(sLoginL, "Secure login: turn it on from the web page (Settings, Device)");
+        return;
+    }
+    cmd("set", {{"loginOn", "0"}});
+    setText(sLoginL, "Secure login (web page): off");
+}
 void onBetaNotice(lv_event_t*) {
     bool on = lv_obj_has_state(sBetaN, LV_STATE_CHECKED);
     cmd("set", {{"betaNotice", on ? "1" : "0"}});
@@ -1432,6 +1443,8 @@ void onOpenSettings(lv_event_t*) {
     lv_slider_set_value(sContrast, g_app->cfg.contrast, LV_ANIM_OFF);
     if (g_app->consoleLogOn()) lv_obj_add_state(sConsole, LV_STATE_CHECKED); else lv_obj_remove_state(sConsole, LV_STATE_CHECKED);
     if (g_app->betaNoticeOn()) lv_obj_add_state(sBetaN, LV_STATE_CHECKED); else lv_obj_remove_state(sBetaN, LV_STATE_CHECKED);
+    if (g_app->cfg.loginOn) lv_obj_add_state(sLogin, LV_STATE_CHECKED); else lv_obj_remove_state(sLogin, LV_STATE_CHECKED);
+    setText(sLoginL, g_app->cfg.loginOn ? "Secure login (web page): on; switch off for a forgotten password" : "Secure login (web page)");
     setText(sContrastL, std::to_string(g_app->cfg.contrast) + " %");
     settingsKbHide();
     lv_screen_load(scrSettings);
@@ -1609,6 +1622,13 @@ void buildSettingsScreen() {
         lv_obj_set_style_bg_color(sBetaN, C(AMB), (lv_style_selector_t)LV_PART_INDICATOR | LV_STATE_CHECKED);
         lv_obj_add_event_cb(sBetaN, onBetaNotice, LV_EVENT_VALUE_CHANGED, nullptr);
         label(pg, 86, 482, f20, TXT, "Beta release notice (new Betas too, not only Stable)");
+        sLogin = lv_switch_create(pg);
+        lv_obj_set_pos(sLogin, 0, 524);
+        lv_obj_set_size(sLogin, 70, 36);
+        lv_obj_set_style_bg_color(sLogin, C(LINE), LV_PART_MAIN);
+        lv_obj_set_style_bg_color(sLogin, C(AMB), (lv_style_selector_t)LV_PART_INDICATOR | LV_STATE_CHECKED);
+        lv_obj_add_event_cb(sLogin, onLogin, LV_EVENT_VALUE_CHANGED, nullptr);
+        sLoginL = label(pg, 86, 530, f20, TXT, "Secure login (web page)");
     }
 
     sKb = lv_keyboard_create(scrSettings);

@@ -16,7 +16,12 @@ roadmap) and Claude Code on Wayne's PC (builds, flashing, crash lookups). Both p
 
 ## Current state (2026-12-18)
 - Stable is 1.1.69 (released 2026-12-18, heap check off; the Beta channel carries the same images). The repo is at
-  1.1.71-beta (HTTPS on demand): the next change goes into 1.1.71-beta or later, never 1.1.69. Pull first.
+  1.1.72-beta (secure login): the next change goes into 1.1.72-beta or later, never 1.1.69. Pull first.
+- 1.1.72-beta secure login (Wayne, 2026-12-19): off by default; on = everything needs a login (Wayne), 30 days
+  per browser (Wayne), each multi-page tile logs in itself (Wayne). main/auth.cpp: gate via
+  -Wl,--wrap=httpd_register_uri_handler, open list there; token in the page's localStorage (X-RD-Auth, k=, rdk
+  cookie). **With it on, the PC watcher and curl checks get 401**: Wayne leaves it off on boards being watched,
+  or ask him for a login.
 - 1.1.71-beta (Wayne, 2026-12-19, replacing "HTTPS on every board" after the mobile unit went to 4 kB DMA RAM with
   it): **the HTTPS server runs only while needed**: Share starts it and the secure page stops it when done (or
   60 s idle); **Talk is a setting, off by default** (Wayne: "I will likely never use the mic feature"), and keeps

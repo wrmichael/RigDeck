@@ -130,10 +130,25 @@ table.aprs tbody tr{cursor:pointer}table.aprs tbody tr:hover{background:var(--pa
 table.imp{border-collapse:collapse;font-size:13px}table.imp th,table.imp td{border-bottom:1px solid var(--line);padding:4px 8px;text-align:left;vertical-align:top;max-width:260px;overflow-wrap:anywhere}
 table.imp th{color:var(--dim);font-weight:500}
 .hint{color:var(--dim);font-size:12px}
+#loginBox[hidden]{display:none!important}
 .hide{display:none!important}
 </style>
 </head>
 <body>
+<div id="loginBox" hidden style="position:fixed;inset:0;z-index:50;background:rgba(10,12,16,.96);display:flex;align-items:center;justify-content:center">
+  <div class="pan" style="max-width:380px;width:90%">
+    <h3 style="margin-top:0">RigDeck: secure login</h3>
+    <p class="hint" id="lgWhy">This RigDeck needs a login. The password is typed on its secure page (https).</p>
+    <button id="lgGo" type="button" style="width:100%;font-weight:600">Log in (secure page)</button>
+    <form id="lgForm" hidden autocomplete="on">
+      <input type="text" name="username" value="rigdeck" autocomplete="username" hidden>
+      <input id="lgPw" type="password" placeholder="Password" autocomplete="current-password" style="width:100%;box-sizing:border-box;margin:6px 0">
+      <input id="lgPw2" type="password" placeholder="The same password again" autocomplete="new-password" hidden style="width:100%;box-sizing:border-box;margin:0 0 6px">
+      <button id="lgOk" type="submit" style="width:100%;font-weight:600">Log in</button>
+    </form>
+    <p class="hint" id="lgMsg"></p>
+  </div>
+</div>
 <div id="updBox" hidden style="position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:50;background:#bfe6ff;color:#0d1317;border:3px solid #5ab4f0;border-radius:12px;padding:12px 16px;box-shadow:0 8px 28px #000a;max-width:min(560px,calc(100% - 24px));display:flex;gap:12px;align-items:center;flex-wrap:wrap">
   <span id="updTxt" style="flex:1;min-width:200px;font-size:16px;line-height:1.4"></span>
   <span style="display:flex;gap:8px"><button id="updGo" style="background:#1f5f8b;color:#fff;border:0;border-radius:8px;padding:8px 14px;font-weight:700;cursor:pointer">Install</button><button id="updLater" style="background:transparent;color:#0d1317;border:1px solid #1f5f8b;border-radius:8px;padding:8px 14px;cursor:pointer">Later</button></span>
@@ -633,6 +648,10 @@ table.imp th{color:var(--dim);font-weight:500}
     <div class="row"><button id="wcNet">Install latest from the internet</button></div>
     <div class="row"><input type="file" id="wcFile" accept=".bin"><button id="wcGo">Update Wi-Fi chip</button><span id="wcMsg" class="hint"></span></div>
     <p class="hint">Updates the firmware of the board's Wi-Fi chip with <b>rigdeck-wifi-chip.bin</b>. <b>Install latest from the internet</b> has this browser download it from the RigDeck site and send it to the board, so the browser must be online. Or download the file from the <a href="https://wrmichael.github.io/RigDeck/firmware/rigdeck-wifi-chip.bin" target="_blank" rel="noopener">RigDeck site</a> (or build it with build_wifi_chip.bat) and choose it. If this page opens only over the RigDeck hotspot (192.168.4.1), the browser may have no internet there: download the file first. Keep the board powered and allow about a minute. The chip keeps its old firmware unless the new one arrives complete, and RigDeck restarts when it is done.</p>
+    <h3>Secure login</h3>
+    <p class="hint" id="lgState"></p>
+    <div class="row"><button id="lgSet" type="button">Turn on / new password</button><button id="lgOutAll" type="button">Log out everywhere</button><button id="lgOff" type="button" class="danger">Turn off</button></div>
+    <p class="hint">Off by default. On: this page and everything on it need a login (other RigDecks, their shared worked-before list and the multi-station page's list still work without). The password is set and typed only on the board's secure page (https), started for it and stopped right after. A login lasts 30 days in that browser; <b>Log out everywhere</b> ends every one of them. Forgot the password: switch Secure login off on the touch screen (Settings, Device), or install RigDeck again with "erase".</p>
     <h3>Device</h3>
     <div id="dvAbout" class="form" style="margin-bottom:8px"></div>
     <div class="form">
@@ -680,6 +699,53 @@ table.imp th{color:var(--dim);font-weight:500}
 <script>
 "use strict";
 const $=id=>document.getElementById(id), demo=location.protocol==="file:";
+// Secure login (Settings, Secure login): this browser's login token, kept in this page's own storage and sent with
+// every request to the board (header X-RD-Auth; k=... in links and the audio stream), so it works inside the
+// multi-station page's tiles too. The password is typed only on the secure page. Address hash from the board's
+// own pages: #login, #popup (a tile's login window), #setpw, #share, each with ;k=<token> when there is one.
+const SECURE=location.protocol==="https:";
+const HP=(()=>{const h=location.hash.slice(1).split(";"),o={act:h[0]||""};for(const x of h.slice(1)){const i=x.indexOf("=");if(i>0)o[x.slice(0,i)]=x.slice(i+1);}return o;})();
+const AUTH={k:""};try{AUTH.k=localStorage.getItem("rdAuth")||"";}catch(e){}
+function authSave(k){AUTH.k=k||"";try{k?localStorage.setItem("rdAuth",k):localStorage.removeItem("rdAuth");}catch(e){}}
+if(/^[0-9a-f]{32}$/.test(HP.k||""))authSave(HP.k);
+if(HP.k!==undefined)history.replaceState(null,"",location.pathname+location.search+(HP.act?"#"+HP.act:""));
+const fetch0=window.fetch.bind(window);
+const sameOrigin=u=>typeof u==="string"&&(!/^[a-z]+:/i.test(u)||u.startsWith(location.origin+"/"));
+window.fetch=function(u,o){
+  const same=sameOrigin(u);
+  if(same&&AUTH.k){o=Object.assign({},o||{});const h=new Headers(o.headers||{});h.set("X-RD-Auth",AUTH.k);o.headers=h;}
+  return fetch0(u,o).then(r=>{if(same&&r.status===401)loginNeeded();return r;});
+};
+const withK=u=>AUTH.k?u+(u.includes("?")?"&":"?")+"k="+AUTH.k:u;
+const hashK=()=>AUTH.k?";k="+AUTH.k:"";
+document.addEventListener("click",e=>{const a=e.target.closest&&e.target.closest("a[href]");if(!a||!AUTH.k)return;
+  let url;try{url=new URL(a.href,location.href);}catch(_){return;}
+  if(url.origin!==location.origin||url.pathname===location.pathname&&url.hash||url.searchParams.has("k"))return;
+  url.searchParams.set("k",AUTH.k);a.href=url.toString();},true);
+let loginShown=false;
+function loginNeeded(setpw){
+  if(loginShown&&!setpw)return;loginShown=true;$("loginBox").hidden=false;
+  const form=SECURE;$("lgForm").hidden=!form;$("lgGo").hidden=form;$("lgPw2").hidden=!setpw;
+  $("lgPw").autocomplete=setpw?"new-password":"current-password";
+  $("lgOk").textContent=setpw?"Set the password and turn the login on":"Log in";
+  $("lgWhy").textContent=setpw?"A password for this RigDeck (at least 6 characters). Every browser then logs in once (30 days).":
+    form?"This RigDeck needs a login.":"This RigDeck needs a login. The password is typed on its secure page (https).";
+  if(form)setTimeout(()=>$("lgPw").focus(),50);}
+async function secureOpen(act){        // start the board's secure page and go there (a tile: in a window of its own)
+  $("lgMsg").textContent="Starting the secure page ...";
+  const j=await(await fetch0("/api/https?start=1",{method:"POST"})).json();
+  if(!j.ok)throw new Error(j.err||"refused");
+  const tile=window.top!==window,url=`https://${j.addr||location.hostname}/#${tile&&act==="login"?"popup":act}${hashK()}`;
+  if(tile){window.open(url,"_blank");$("lgMsg").textContent="Finish in the window that opened (accept the browser's warning once).";}
+  else location.href=url;}
+window.addEventListener("message",e=>{let h="";try{h=new URL(e.origin).hostname;}catch(_){return;}
+  if(!e.origin.startsWith("https://")||h!==location.hostname)return;
+  const k=e.data&&e.data.rdauth;if(!/^[0-9a-f]{32}$/.test(k||""))return;authSave(k);location.reload();});
+function authDone(){                     // on the secure page: back to where the login was asked for
+  const stop=()=>fetch0("/api/https?stop=1",{method:"POST"}).catch(()=>{});
+  if(HP.act==="popup"&&window.opener){try{window.opener.postMessage({rdauth:AUTH.k},"http://"+location.hostname);}catch(e){}stop().finally(()=>window.close());return;}
+  if(HP.act==="login"||HP.act==="setpw"){stop().finally(()=>{location.href=`http://${location.hostname}/#${hashK()}`;});return;}
+  loginShown=false;$("loginBox").hidden=true;}
 if(new URLSearchParams(location.search).has("compact"))document.body.classList.add("compact");   // All stations tiles
 const BANDS={FT8:{"160":1.84,"80":3.573,"60":5.357,"40":7.074,"30":10.136,"20":14.074,"17":18.1,"15":21.074,"12":24.915,"10":28.074,"6":50.313,"2":144.174},
  FT4:{"80":3.575,"40":7.0475,"30":10.14,"20":14.08,"17":18.104,"15":21.14,"12":24.919,"10":28.18,"6":50.318,"2":144.17},
@@ -1581,6 +1647,28 @@ async function mailSend(f){
 }
 $("mlCur").onclick=()=>mailSend("cur");
 $("mlAll").onclick=()=>mailSend("all");
+// Secure login: the box, and the buttons in Settings.
+$("lgGo").onclick=()=>secureOpen("login").catch(e=>{$("lgMsg").textContent="Could not start the secure page: "+(e.message||e);});
+$("lgForm").onsubmit=async e=>{e.preventDefault();
+  const set=HP.act==="setpw";
+  if(set&&$("lgPw").value!==$("lgPw2").value){$("lgMsg").textContent="The two passwords are not the same.";return;}
+  $("lgMsg").textContent=set?"Setting the password ...":"Checking ...";
+  try{const j=await(await fetch("/api/auth",{method:"POST",body:new URLSearchParams({act:set?"set":"login",pw:$("lgPw").value})})).json();
+    if(!j.ok){$("lgMsg").textContent=j.err||"refused";return;}
+    authSave(j.k);$("lgMsg").textContent="Done.";authDone();}
+  catch(e){$("lgMsg").textContent="No answer from RigDeck";}};
+async function authState(){try{const j=await(await fetch("/api/auth",{method:"POST",body:new URLSearchParams({act:"check"})})).json();
+  $("lgState").textContent=j.on?"Secure login is on.":"Secure login is off: anyone on this network can use this page.";
+  $("lgOutAll").hidden=$("lgOff").hidden=!j.on;$("lgSet").textContent=j.on?"New password":"Turn on (set a password)";return j;}catch(e){return null;}}
+$("lgSet").onclick=()=>{if(SECURE){HP.act="setpw";loginNeeded(true);}else secureOpen("setpw").catch(e=>alert("Could not start the secure page: "+(e.message||e)));};
+$("lgOutAll").onclick=async()=>{if(!confirm("Log out every browser, this one too?"))return;
+  await fetch("/api/auth",{method:"POST",body:new URLSearchParams({act:"logoutall"})});authSave("");location.reload();};
+$("lgOff").onclick=async()=>{if(!confirm("Turn the secure login off? Anyone on the network can then use this page."))return;
+  await fetch("/api/auth",{method:"POST",body:new URLSearchParams({act:"off"})});authState();};
+if(!demo){authState().then(j=>{
+  if(!SECURE)return;
+  if(HP.act==="setpw"){if(!j||!j.on||j.in)loginNeeded(true);else loginNeeded();return;}
+  if(HP.act==="login"||HP.act==="popup"){if(j&&j.in&&AUTH.k)authDone();else loginNeeded();}});}
 // Talk: this device's microphone to the radio (SSB, AM, FM), as 8 kHz 16-bit samples, 0.1 s per POST /api/mic.
 // Browsers give a page the microphone only on a secure (https) page. Hold to talk, or tap on / tap off (kept in this
 // browser). The board keys the radio on the first audio and unkeys on Stop, or when no audio comes for 0.6 s.
@@ -1590,7 +1678,7 @@ $("talkMode").onchange=e=>localStorage.setItem("rdTalkMode",e.target.value);
 function talkUi(msg){const b=$("talkBtn");b.classList.toggle("danger",TK.on);
   b.innerHTML=TK.on?($("talkMode").value==="tap"?"&#127908; Talking: tap to stop":"&#127908; Talking"):"&#127908; Talk";
   if(msg!==undefined)$("talkInfo").innerHTML=msg;}
-function talkSecureLink(){return `Talk needs the secure page: <a href="https://${location.host}/">https://${location.host}/</a> (accept the browser's warning once).`;}
+function talkSecureLink(){return `Talk needs the secure page: <a href="https://${location.host}/#${hashK()}">https://${location.host}/</a> (accept the browser's warning once).`;}
 if(!demo&&!window.isSecureContext)$("talkInfo").innerHTML=talkSecureLink();
 async function talkSend(a){
   TK.q.push(a);if(TK.q.length>10)TK.q.shift();                  // more than 1 s behind: the oldest is dropped
@@ -1637,12 +1725,12 @@ window.addEventListener("pagehide",()=>{if(TK.on)talkStop();});
 // board start its secure page (it runs only while needed) and opens it at #share; there one tap shares, and the page
 // then tells the board it is done and goes back to the plain address.
 let shFile=null;
-const shSecure=window.isSecureContext&&location.protocol==="https:",shVisit=shSecure&&location.hash==="#share";
+const shSecure=window.isSecureContext&&SECURE,shVisit=shSecure&&HP.act==="share";
 async function shLoad(){const t=await (await fetch("/log.adi",{cache:"no-store"})).text();
   const d=new Date(),p=n=>String(n).padStart(2,"0");
   shFile=new File([t],dlName(d.getUTCFullYear()+p(d.getUTCMonth()+1)+p(d.getUTCDate())+"-"+p(d.getUTCHours())+p(d.getUTCMinutes()),"current","adi"),{type:"text/plain"});}
 function shDone(){if(!shVisit)return;
-  fetch("/api/https?stop=1",{method:"POST"}).catch(()=>{}).finally(()=>{location.href=`http://${location.hostname}/`;});}
+  fetch("/api/https?stop=1",{method:"POST"}).catch(()=>{}).finally(()=>{location.href=`http://${location.hostname}/#${hashK()}`;});}
 (function(){try{
   const can=!!(navigator.canShare&&navigator.canShare({files:[new File(["x"],"t.adi",{type:"text/plain"})]}));
   $("shCur").hidden=demo||(shSecure&&!can);
@@ -1655,7 +1743,7 @@ $("shCur").onclick=async()=>{
     $("mlMsg").textContent="Starting the secure page ...";
     try{const j=await(await fetch("/api/https?start=1",{method:"POST"})).json();
       if(!j.ok)throw new Error(j.err||"refused");
-      location.href=`https://${j.addr||location.hostname}/#share`;}
+      location.href=`https://${j.addr||location.hostname}/#share${hashK()}`;}
     catch(e){$("mlMsg").textContent="Could not start the secure page: "+(e.message||e);}
     return;}
   try{
@@ -1810,7 +1898,7 @@ function lsnWs(me){return new Promise(res=>{
   let ws,done=false;const fin=v=>{if(done)return;done=true;clearTimeout(wd);me.ac.signal.removeEventListener("abort",stop);try{ws.close();}catch(e){}res(v);};
   const stop=()=>fin("end");me.ac.signal.addEventListener("abort",stop);
   const wd=setTimeout(()=>{if(!me.bytes)fin("fail");},3000);
-  try{ws=new WebSocket(`ws://${location.hostname}:8002/audio`);}catch(e){fin("fail");return;}
+  try{ws=new WebSocket(withK(`ws://${location.hostname}:8002/audio`));}catch(e){fin("fail");return;}
   ws.binaryType="arraybuffer";
   ws.onopen=()=>{if(lsn===me&&!me.bytes)$("rcLsnInfo").textContent="connected, waiting for audio…";};
   ws.onmessage=e=>{if(lsn!==me)return fin("end");clearTimeout(wd);lsnPcm(me,new Uint8Array(e.data));};
@@ -1820,7 +1908,7 @@ async function lsnStream(me){
   const sac=new AbortController(),stop=()=>sac.abort();me.ac.signal.addEventListener("abort",stop);
   let fail=false;const wd=setTimeout(()=>{if(!me.bytes){fail=true;sac.abort();}},3000);
   try{
-    const r=await fetch(`http://${location.hostname}:8002/audio`,{signal:sac.signal,cache:"no-store"});
+    const r=await fetch(withK(`http://${location.hostname}:8002/audio`),{signal:sac.signal,cache:"no-store"});
     if(!r.ok||!r.body){fail=true;return "fail";}
     if(lsn===me&&!me.bytes)$("rcLsnInfo").textContent="connected, waiting for audio…";
     const rd=r.body.getReader();

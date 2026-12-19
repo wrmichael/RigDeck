@@ -47,6 +47,7 @@ struct Settings {
     int txFreq = 1500;                   // audio offset of our signal, Hz
     int txLevel = 50;                    // digital drive level, percent of full scale
     int micLevel = 50;                   // phone microphone (Talk) level to the radio, percent
+    int loginOn = 0;                     // secure login on the web page (the password is in NVS, main/auth.cpp)
     int talkOn = 0;                      // Talk (phone microphone) offered: keeps the HTTPS server running
     int opMode = OP_MANUAL;
     int cqParity = 0;                    // 0 = transmit in even slots (:00/:30), 1 = odd

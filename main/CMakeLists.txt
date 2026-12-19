@@ -1,4 +1,4 @@
-set(srcs "app_main.cpp" "usb_radio.cpp" "net.cpp" "web.cpp" "peers_net.cpp" "kiss_net.cpp" "rxstream.cpp" "speaker.cpp" "gps_module.cpp" "ota.cpp" "memtrace.c" "netdiag.cpp" "https_srv.cpp" "crashinfo.c" "logo_font.c" "lv_mem_psram.c")
+set(srcs "app_main.cpp" "usb_radio.cpp" "net.cpp" "web.cpp" "peers_net.cpp" "kiss_net.cpp" "rxstream.cpp" "speaker.cpp" "gps_module.cpp" "ota.cpp" "memtrace.c" "netdiag.cpp" "https_srv.cpp" "auth.cpp" "crashinfo.c" "logo_font.c" "lv_mem_psram.c")
 if(IDF_TARGET STREQUAL "esp32p4")
     # Wi-Fi chip (ESP32-C6 co-processor) version and firmware update over ESP-Hosted
     # (a dependency in idf_component.yml, so its headers are already available here).
@@ -18,9 +18,9 @@ idf_component_register(
     EMBED_FILES "web/icon.png")
 target_compile_options(${COMPONENT_LIB} PRIVATE -Wno-error -Wno-format -Wno-missing-field-initializers)
 # Not time-critical, compiled for size: the factory partition (3 MB, written by USB / the web flasher) is nearly full.
-set_source_files_properties(ctydat.cpp ui.cpp mailer.cpp https_srv.cpp PROPERTIES COMPILE_OPTIONS "-Os")
+set_source_files_properties(ctydat.cpp ui.cpp mailer.cpp https_srv.cpp auth.cpp PROPERTIES COMPILE_OPTIONS "-Os")
 # Crash report kept across the restart (crashinfo.c)
-target_link_libraries(${COMPONENT_LIB} INTERFACE "-Wl,--wrap=esp_panic_handler" "-Wl,--wrap=_esp_error_check_failed" "-Wl,--wrap=esp_restart"
+target_link_libraries(${COMPONENT_LIB} INTERFACE "-Wl,--wrap=httpd_register_uri_handler" "-Wl,--wrap=esp_panic_handler" "-Wl,--wrap=_esp_error_check_failed" "-Wl,--wrap=esp_restart"
     "-Wl,-u,__wrap_esp_panic_handler" "-Wl,-u,__wrap__esp_error_check_failed" "-Wl,-u,__wrap_esp_restart")
 
 # The web pages are kept in flash gzip-compressed (index.html 137 kB -> about 49 kB) and sent with

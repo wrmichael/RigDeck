@@ -467,6 +467,16 @@ footer{margin-top:56px;color:var(--dim);font-size:14px}
   <li>On the secure page <b>Listen</b> uses the slower path (short requests, about 0.5 s behind): browsers do not let a secure page use the board's plain port 8002.</li>
 </ul>
 
+<h3 id="login">Secure login <span class="pill">BETA 1.1.72</span></h3>
+<p>Off by default: anyone on the hotspot or your home network can use the web page. Turn it on in Settings, Device, Secure login, <b>Turn on (set a password)</b>: the board starts its <a href="#https">secure page</a>, you type the password there (twice, at least 6 characters), and the page goes back to the plain address, logged in. From then on:</p>
+<ul>
+  <li>Opening the page shows only <b>Log in (secure page)</b>. It takes you to the secure page (accept the browser's warning once), where you type the password; the page then goes back to the plain address and the board stops the secure page. The password itself never travels unencrypted.</li>
+  <li>A login lasts <b>30 days</b> in that browser, across restarts of the board. <b>Log out everywhere</b> ends every login, including your own; <b>New password</b> does the same. Five wrong passwords in a row: no more tries for 30 s.</li>
+  <li><b>Multi-station page:</b> each board's tile shows its own login button; it opens the secure page in a window of its own, which closes after the login and hands it to the tile (30 days, in that browser).</li>
+  <li>Still open without a login: what other RigDecks use (finding each other, the shared worked-before list) and the multi-station page's list of stations.</li>
+  <li><b>Forgot the password:</b> on the 7-inch screen board switch Secure login off on the touch screen (Settings, Device). On the NANO, install RigDeck again from the flasher with "erase" (this clears the settings too).</li>
+</ul>
+
 <h3 id="k0dog">K0DOG, the QSL-card dog</h3>
 <p><img src="img/k0dog.png" alt="K0DOG: the operator at the radio, a Shih Tzu, the QSL card stamped PSE QSL" style="max-width:100%"></p>
 <p>A game in the CW trainer: press <b>K0DOG</b> (top right of the CW trainer tab; it opens in a new tab). The game is not part of the firmware: RigDeck downloads it from this site to its microSD card the first time it is on your home network (a couple of minutes after start-up) and keeps it up to date; the button appears once it is there. Without a microSD card there is no K0DOG button. Your human is on the air; you are the station dog filling out the QSL cards.</p>

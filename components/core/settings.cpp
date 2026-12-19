@@ -177,6 +177,7 @@ bool Settings::set(const std::string& k, const std::string& v) {
     if (k == "txLevel") return toInt(v, 1, 100, txLevel);
     if (k == "micLevel") return toInt(v, 1, 100, micLevel);
     if (k == "talkOn") return toInt(v, 0, 1, talkOn);
+    if (k == "loginOn") return toInt(v, 0, 1, loginOn);
     if (k == "opMode") return toInt(v, 0, 2, opMode);
     if (k == "cqParity") return toInt(v, 0, 1, cqParity);
     if (k == "useRR73") return toInt(v, 0, 1, useRR73);
@@ -308,7 +309,7 @@ std::string Settings::serialize(bool secrets) const {
     for (int i = 0; i < 6; i++) { snprintf(b, sizeof b, "macro%d", i + 1); S(b, macro[i]); }
     for (int i = 0; i < kMsets; i++) { snprintf(b, sizeof b, "mset%d", i + 1); S(b, mset[i]); }   // after the macros
     I("msetOn", msetOn);
-    I("civAddr", civAddr); I("civBaud", civBaud); I("txFreq", txFreq); I("autoAlc", autoAlc); I("txLevel", txLevel); I("micLevel", micLevel); I("talkOn", talkOn);
+    I("civAddr", civAddr); I("civBaud", civBaud); I("txFreq", txFreq); I("autoAlc", autoAlc); I("txLevel", txLevel); I("micLevel", micLevel); I("talkOn", talkOn); I("loginOn", loginOn);
     I("opMode", opMode); I("cqParity", cqParity); I("useRR73", useRR73); I("maxRetries", maxRetries);
     I("watchdogMin", watchdogMin); I("rfPower", rfPower); I("logProto", logProto); I("logPort", logPort);
     I("cwWpm", cwWpm); I("cwDecFreq", cwDecFreq); I("usbFullSpeed", usbFullSpeed); I("tuneRadio", tuneRadio); I("gpsClock", gpsClock); I("gpsBaud", gpsBaud); I("gpsDelayMs", gpsDelayMs);

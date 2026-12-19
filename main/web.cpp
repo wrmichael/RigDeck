@@ -21,6 +21,7 @@ void ota_register(httpd_handle_t srv);
 #include "peers_net.h"
 #include "screenshot.h"
 #include "https_srv.h"
+#include "auth.h"
 #include "lwip/sockets.h"
 static App* s_app;
 // gzip-compressed at build time (main/CMakeLists.txt, tools/gzip_file.py), sent as Content-Encoding: gzip
@@ -293,6 +294,7 @@ static void registerAll(httpd_handle_t srv) {
         {"/apple-touch-icon-precomposed.png", HTTP_GET, hIcon, nullptr},
     };
     for (auto& u : uris) httpd_register_uri_handler(srv, &u);
+    auth_register(srv);
     peers_register(srv);
 #if CONFIG_IDF_TARGET_ESP32P4
     wifichip_register(srv);
@@ -308,6 +310,7 @@ static void registerAll(httpd_handle_t srv) {
 
 void web_start(App& app) {
     s_app = &app;
+    auth_init(app);
     httpd_config_t cfg = HTTPD_DEFAULT_CONFIG();
     cfg.stack_size = 10240;
     cfg.max_uri_handlers = 40;

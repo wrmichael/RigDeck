@@ -4,8 +4,10 @@
 // WebSocket is there because some security programs that scan web traffic hold an endless download back; the page
 // tries it first. The page plays it with about 0.3 s of buffer. One listener at a time: a new one takes over.
 // Its own port so the web server (one request at a time) never waits on it.
+#include "auth.h"
 #include "rxstream.h"
 #include <atomic>
+#include <cctype>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -147,6 +149,18 @@ static void serve(int c, int lis) {
         snprintf(h, sizeof h, "HTTP/1.1 404 Not Found\r\n%sConnection: close\r\nContent-Length: 0\r\n\r\n", cors);
         sendAll(c, h, strlen(h));
         return;
+    }
+    if (auth_required()) {                            // secure login on: the page adds ?k=<its login token>
+        const char* k = strstr(req, "k=");
+        char tok[40] = {};
+        const char* eol = strstr(req, " HTTP/");
+        if (k && (!eol || k < eol)) { size_t i = 0; k += 2; while (i < 32 && isxdigit((unsigned char)k[i])) { tok[i] = k[i]; i++; } }
+        if (!auth_token_ok(tok)) {
+            char d[200];
+            snprintf(d, sizeof d, "HTTP/1.1 401 Unauthorized\r\n%sConnection: close\r\nContent-Length: 0\r\n\r\n", cors);
+            sendAll(c, d, strlen(d));
+            return;
+        }
     }
     char h[320], key[64], up[32];
     bool ws = header(req, "Upgrade", up, sizeof up) && strcasecmp(up, "websocket") == 0 &&
