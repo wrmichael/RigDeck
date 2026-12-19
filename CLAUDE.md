@@ -28,7 +28,14 @@ roadmap) and Claude Code on Wayne's PC (builds, flashing, crash lookups). Both p
   reset). Every start on 2026-12-19 was "power on": the gravel-road reset was the board losing power (the radio's
   loose plug, during TX). Mobile unit's internal DMA RAM still drops 12-14 kB in one step while away from home
   Wi-Fi (Wi-Fi/USB background, not RigDeck's own allocations).
-- **Next, decided by Wayne 2026-12-19 (not built yet):** (1) Map tracking setting (APRS): Off / This unit only /
+- 1.1.78-beta / 1.1.79-beta (PC session, 2026-12-19): the 1.1.77 stall detector caught a touch screen freeze on
+  the mobile unit (18:45 UTC, macro set button tapped on the SSB/CW screen after a CW macro): LVGL draw thread
+  "swdraw" running in lv_draw_label_iterate_characters. Cause not found; stallwd.cpp now wraps that function
+  (-Wl,--wrap, main/CMakeLists.txt) and the stall report names the text being drawn. Wayne could not repeat it
+  at home (9 set changes, 9 CQs). Changing the macro set stops CW (Wayne). 1.1.79-beta: items (1) and (2) below
+  are built (settings aprsTrack, aprsTrackKeep; App::trackTick, aprsTracked_, RigDeck/tracked.txt; not yet
+  seen on the air or in the simulator). Items (3) and (4) are next.
+- **Next, decided by Wayne 2026-12-19:** (1) Map tracking setting (APRS): Off / This unit only /
   This unit and APRS stations, without APRS mode having to be on (own trail from GPS; stations from APRS heard).
   (2) "Track call" on a station (map or list): keeps its trail while it moves, until stopped or a restart; an APRS
   setting makes tracked stations survive a restart. (3) APRS messages as a mailbox: Inbox / Outbox, delete from the
