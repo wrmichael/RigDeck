@@ -16,9 +16,14 @@ roadmap) and Claude Code on Wayne's PC (builds, flashing, crash lookups). Both p
 
 ## Current state (2026-12-18)
 - Stable is 1.1.69 (released 2026-12-18, heap check off; the Beta channel carries the same images). The repo is at
-  1.1.70-beta (HTTPS, Talk, screenshot): the next change goes into 1.1.70-beta or later, never 1.1.69. Pull first.
-- 1.1.70-beta (PC session, 2026-12-18), Wayne's decisions: **HTTPS on every board** (not a setting; port 443 next
-  to port 80, self-signed per-board certificate in NVS, main/https_srv.cpp); **Talk** (phone microphone to the
+  1.1.71-beta (HTTPS on demand): the next change goes into 1.1.71-beta or later, never 1.1.69. Pull first.
+- 1.1.71-beta (Wayne, 2026-12-19, replacing "HTTPS on every board" after the mobile unit went to 4 kB DMA RAM with
+  it): **the HTTPS server runs only while needed**: Share starts it and the secure page stops it when done (or
+  60 s idle); **Talk is a setting, off by default** (Wayne: "I will likely never use the mic feature"), and keeps
+  it running while on. Certificate per Apple's rules (Safari refused 1.1.70's): 800 days, serverAuth, SAN with
+  the addresses and host name; renewed on an address change.
+- 1.1.70-beta (PC session, 2026-12-18), Wayne's decisions: HTTPS on every board (port 443 next
+  to port 80, self-signed per-board certificate in NVS, main/https_srv.cpp; replaced in 1.1.71); **Talk** (phone microphone to the
   radio over USB audio, App::micData / GEN_VOICE) keyed **hold to talk or tap on / tap off, the user's choice**
   (page menu, localStorage). Wanted for: emailing (Share) and the microphone from the phone. Screenshot of the
   touch screen: GET /screenshot.bmp (Wayne: for articles). Not seen on a board yet: the HTTPS server task's 10 kB

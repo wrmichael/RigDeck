@@ -1,5 +1,23 @@
 # Changes
 
+## 1.1.71-beta
+- **The secure page (https) runs only while it is needed** (Wayne): for Share current log, and while Talk is on.
+  1.1.70-beta ran it always, and its task's 10 kB of internal RAM took the mobile unit (7B, Beta) down to 9-20 kB
+  free, lowest 4 kB (2026-12-19). Now:
+  - **Share** (Log tab) shows on the plain page too: it has the board start its secure page and opens it at the
+    address in use; one tap there opens the share menu, then the page goes back to the plain address and the
+    board stops the secure page (by itself 60 s after a secure page was last open, at most 5 minutes after the
+    start when none came).
+  - **Talk** has its own setting, Settings, Radio, "Talk (phone microphone)", **off by default**: while it is on
+    the secure page keeps running and the Talk button shows; off, neither. The board refuses Talk audio while it
+    is off.
+- **Certificate accepted by Safari:** 1.1.70-beta's could not be opened on an iPhone at all ("The certificate for
+  this server is invalid"). The new one follows Apple's rules: valid for 800 days (it was until 2049), marked
+  for server use, and naming the board's addresses (hotspot, home network) and its network name. A new one is
+  made when an address changes or it is within 30 days of its end; each shows the usual warning, to be accepted
+  once ("Show Details", "visit this website").
+- Firmware 3,048,240 bytes (95 kB below the 3 MB partition).
+
 ## 1.1.70-beta
 - **Secure web page: `https://<board>/`** (port 443), the same page as the plain address, on every board. Browsers
   allow the microphone and the share menu only on a secure page. Each board makes its own certificate (ECDSA

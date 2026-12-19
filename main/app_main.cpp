@@ -7,6 +7,7 @@
 #include "crashinfo.h"
 #include "peers_net.h"
 #include "netdiag.h"
+#include "https_srv.h"
 #include "kiss_net.h"
 #include "ui.h"
 #include "clock.h"
@@ -143,6 +144,9 @@ static void controlTask(void*) {
         s_app.tick();
         lowPointTrace(monoMs());
         netdiag_poll();
+#if CONFIG_ESP_HTTPS_SERVER_ENABLE
+        https_poll(s_app.cfg.talkOn != 0);           // the HTTPS server: while Talk is on, or Share needs it
+#endif
 #if CONFIG_IDF_TARGET_ESP32P4
         sdlog_enable(s_app.consoleLogOn());
 #endif

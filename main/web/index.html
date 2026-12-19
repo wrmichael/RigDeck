@@ -238,7 +238,7 @@ table.imp th{color:var(--dim);font-weight:500}
       <button id="rcListen" title="Hear the radio's receive audio in this browser (about half a second behind)">&#9654; Listen</button>
       <input type="range" id="rcVol" min="0" max="200" value="100" title="Volume" style="width:110px"><span id="rcLsnInfo" class="hint"></span>
     </div>
-    <div class="row rcrow">
+    <div class="row rcrow" id="talkRow" hidden>
       <button id="talkBtn" type="button" style="min-width:150px;font-weight:600;touch-action:none;user-select:none;-webkit-user-select:none" title="This device's microphone to the radio (SSB, AM, FM)">&#127908; Talk</button>
       <select id="talkMode" title="How the Talk button keys the radio"><option value="hold">Hold to talk</option><option value="tap">Tap on, tap off</option></select>
       <span id="talkInfo" class="hint"></span>
@@ -467,6 +467,7 @@ table.imp th{color:var(--dim);font-weight:500}
       <label for="s_civAddr">CI-V address (88 = IC-7100, A4 = IC-705; found automatically)</label><input id="s_civAddr">
       <label for="s_civBaud">CI-V baud</label><select id="s_civBaud"><option>4800</option><option>9600</option><option>19200</option><option>38400</option><option>57600</option><option>115200</option></select>
       <label for="s_txLevel">TX audio level % (maximum)</label><input id="s_txLevel" inputmode="numeric">
+      <label for="s_talkOn">Talk (phone microphone)</label><select id="s_talkOn" title="The Talk button on the SSB / CW tab: this device's microphone to the radio. While on, the board keeps its secure page (https) running, which takes some of its memory."><option value="0">Off</option><option value="1">On</option></select>
       <label for="s_micLevel">Talk (microphone) level %</label><input id="s_micLevel" inputmode="numeric" title="The level of this device's microphone to the radio, for Talk on the SSB / CW tab. Set it with the radio's ALC meter: just into the ALC zone on voice peaks.">
       <label for="s_autoAlc">Lower the audio automatically when the radio shows ALC</label><select id="s_autoAlc"><option value="1">On (recommended)</option><option value="0">Off</option></select>
       <label for="s_rfPower">RF power % (-1 = leave)</label><input id="s_rfPower" inputmode="numeric">
@@ -866,6 +867,7 @@ function render(){
   if(tx.rf) banner("Transmit disabled: the USB link to the radio dropped during two transmissions in a row. RF getting into the USB cable? Try ferrites on the USB cable, a shorter cable or less power. Press Enable TX to go on.");
   if(S.cfg&&!cfgLoaded){
     cfgLoaded=true;
+    {const on=+S.cfg.talkOn===1;$("talkRow").hidden=!on;if(!on&&TK.on)talkStop("Talk is off (Settings)");}
     for(const k in S.cfg){const e=$("s_"+k);if(e) e.value=k==="civAddr"?"0x"+(+S.cfg[k]).toString(16).toUpperCase():(k==="aprsFreq"||k==="pktFreq")?(+S.cfg[k]/1e6).toFixed(3):S.cfg[k];}
     for(const [id,key] of [["dvBright","bright"],["dvContrast","contrast"]]) if(S.cfg[key]!==undefined){$(id).value=S.cfg[key];$(id+"V").textContent=S.cfg[key]+" %";}
     if(S.conlog!==undefined) $("dvConsole").checked=!!S.conlog; else if(S.cfg.consoleLog!==undefined) $("dvConsole").checked=+S.cfg.consoleLog>0;
@@ -1631,21 +1633,39 @@ for(const ev of["pointerup","pointercancel","pointerleave"])
 $("talkBtn").addEventListener("contextmenu",e=>e.preventDefault());
 document.addEventListener("visibilitychange",()=>{if(document.hidden&&TK.on)talkStop("Stopped: the page was hidden");});
 window.addEventListener("pagehide",()=>{if(TK.on)talkStop();});
-// Share menu with the file attached: only where the browser allows it (secure pages: https, e.g. through Tailscale).
+// Share menu with the file attached: browsers allow it only on a secure page. On the plain page the button has the
+// board start its secure page (it runs only while needed) and opens it at #share; there one tap shares, and the page
+// then tells the board it is done and goes back to the plain address.
 let shFile=null;
-(function(){try{$("shCur").hidden=!(window.isSecureContext&&navigator.canShare&&navigator.canShare({files:[new File(["x"],"t.adi",{type:"text/plain"})]}));}catch(e){}})();
+const shSecure=window.isSecureContext&&location.protocol==="https:",shVisit=shSecure&&location.hash==="#share";
+async function shLoad(){const t=await (await fetch("/log.adi",{cache:"no-store"})).text();
+  const d=new Date(),p=n=>String(n).padStart(2,"0");
+  shFile=new File([t],dlName(d.getUTCFullYear()+p(d.getUTCMonth()+1)+p(d.getUTCDate())+"-"+p(d.getUTCHours())+p(d.getUTCMinutes()),"current","adi"),{type:"text/plain"});}
+function shDone(){if(!shVisit)return;
+  fetch("/api/https?stop=1",{method:"POST"}).catch(()=>{}).finally(()=>{location.href=`http://${location.hostname}/`;});}
+(function(){try{
+  const can=!!(navigator.canShare&&navigator.canShare({files:[new File(["x"],"t.adi",{type:"text/plain"})]}));
+  $("shCur").hidden=demo||(shSecure&&!can);
+  if(shVisit){const b=document.querySelector('button[data-tab="log"]');if(b)b.click();
+    $("mlMsg").textContent=can?"Getting the log ...":"This browser has no share menu.";
+    if(can)shLoad().then(()=>{$("mlMsg").textContent="Tap Share current log.";$("shCur").classList.add("on");}).catch(e=>{$("mlMsg").textContent="Could not read the log: "+(e.message||e);});}
+}catch(e){}})();
 $("shCur").onclick=async()=>{
+  if(!shSecure){
+    $("mlMsg").textContent="Starting the secure page ...";
+    try{const j=await(await fetch("/api/https?start=1",{method:"POST"})).json();
+      if(!j.ok)throw new Error(j.err||"refused");
+      location.href=`https://${j.addr||location.hostname}/#share`;}
+    catch(e){$("mlMsg").textContent="Could not start the secure page: "+(e.message||e);}
+    return;}
   try{
-    if(!shFile){
-      const t=await (await fetch("/log.adi",{cache:"no-store"})).text();
-      const d=new Date(),p=n=>String(n).padStart(2,"0");
-      shFile=new File([t],dlName(d.getUTCFullYear()+p(d.getUTCMonth()+1)+p(d.getUTCDate())+"-"+p(d.getUTCHours())+p(d.getUTCMinutes()),"current","adi"),{type:"text/plain"});
-    }
+    if(!shFile)await shLoad();
     await navigator.share({files:[shFile],title:shFile.name});
     shFile=null;$("shCur").textContent="Share current log";$("mlMsg").textContent="";
+    shDone();
   }catch(e){
     if(e&&e.name==="NotAllowedError"&&shFile){$("shCur").textContent="Tap again to share";}   // the fetch took too long for the browser
-    else{shFile=null;$("shCur").textContent="Share current log";if(e&&e.name!=="AbortError")$("mlMsg").textContent="Could not share: "+(e.message||e);}
+    else{shFile=null;$("shCur").textContent="Share current log";if(e&&e.name!=="AbortError")$("mlMsg").textContent="Could not share: "+(e.message||e);else shDone();}
   }
 };
 $("dgRecent").onclick=async()=>{

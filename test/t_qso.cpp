@@ -377,6 +377,9 @@ static void talk() {
     printf("Talk: phone microphone to the radio\n");
     static Station S;
     S.init("test/out/talk", "AC9HP", "EM69", 0, 7);
+    int16_t one[8] = {};
+    CHECK(S.app.micData(one, 8) != "");                         // Talk off (the default): refused
+    CHECK(S.app.command("set", {{"talkOn", "1"}}).find("\"ok\":true") != std::string::npos);
     for (int i = 0; i < 300; i++) { simMs += 20; S.app.tick(); }
     CHECK(S.app.radio.mode.load() == 1);                         // the fake radio answers USB
     int16_t pcm[800];

@@ -999,6 +999,7 @@ void App::alcSave() {
 }
 
 std::string App::micData(const int16_t* pcm, size_t n) {
+    if (!cfg.talkOn) return "Talk is off (Settings, Radio: Talk)";
     if (!usbSerial || !usbAudio) return "Radio not connected";
     int rm = radio.mode.load();
     if (rm != 0 && rm != 1 && rm != 2 && rm != 5) return "Radio is not in a voice mode (LSB, USB, AM or FM)";

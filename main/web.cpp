@@ -21,6 +21,7 @@ void ota_register(httpd_handle_t srv);
 #include "peers_net.h"
 #include "screenshot.h"
 #include "https_srv.h"
+#include "lwip/sockets.h"
 static App* s_app;
 // gzip-compressed at build time (main/CMakeLists.txt, tools/gzip_file.py), sent as Content-Encoding: gzip
 extern const char index_html_start[] asm("_binary_index_html_gz_start");
@@ -109,6 +110,9 @@ static esp_err_t hHealth(httpd_req_t* req) {
 
 static esp_err_t hState(httpd_req_t* req) {
     WebBusy wb("state");
+#if CONFIG_ESP_HTTPS_SERVER_ENABLE
+    https_seen(req->handle);                         // a secure page is open: keep the HTTPS server
+#endif
     std::map<std::string, std::string> a;
     parseForm(query(req), a);
     // An open, visible control page is the remote control point: the operator is present (TX watchdog).
@@ -200,6 +204,37 @@ static esp_err_t hMic(httpd_req_t* req) {
     return sendJson(req, "{\"ok\":true}");
 }
 
+#if CONFIG_ESP_HTTPS_SERVER_ENABLE
+// POST /api/https?start=1: start the HTTPS server (Share from the plain page) and answer with the secure address
+// of the page asking, the address it used (home network or hotspot). ?stop=1 from the secure page: done with it.
+static esp_err_t hHttps(httpd_req_t* req) {
+    WebBusy wb("https");
+    char q[24] = {};
+    httpd_req_get_url_query_str(req, q, sizeof q);
+    if (strstr(q, "stop=1")) {
+        if (https_is(req->handle)) https_stop_soon();
+        return sendJson(req, "{\"ok\":true}");
+    }
+    if (!https_start("asked by the page")) return sendJson(req, "{\"ok\":false,\"err\":\"the secure page could not be started\"}");
+    char ip[48] = "";
+    struct sockaddr_storage sa;
+    socklen_t sl = sizeof sa;
+    int fd = httpd_req_to_sockfd(req);
+    if (getsockname(fd, (struct sockaddr*)&sa, &sl) == 0) {
+        if (sa.ss_family == AF_INET) inet_ntop(AF_INET, &((struct sockaddr_in*)&sa)->sin_addr, ip, sizeof ip);
+#if LWIP_IPV6
+        else if (sa.ss_family == AF_INET6) {
+            const struct sockaddr_in6* a6 = (const struct sockaddr_in6*)&sa;
+            const uint8_t* b = (const uint8_t*)&a6->sin6_addr;
+            static const uint8_t v4map[12] = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xFF, 0xFF};
+            if (!memcmp(b, v4map, 12)) snprintf(ip, sizeof ip, "%u.%u.%u.%u", b[12], b[13], b[14], b[15]);
+        }
+#endif
+    }
+    return sendJson(req, std::string("{\"ok\":true,\"addr\":\"") + ip + "\"}");
+}
+#endif
+
 // GET /screenshot.bmp: the touch screen as it is now (7B), for the guide and articles. 16-bit BMP (RGB565 with
 // bit masks, rows top first), sent from the PSRAM copy a few rows at a time. 404 on the NANO (no screen).
 bool (*screenshot_take_fn)(screenshot_t* s) = nullptr;
@@ -249,6 +284,9 @@ static void registerAll(httpd_handle_t srv) {
         {"/api/audio", HTTP_GET, hAudio, nullptr},
         {"/screenshot.bmp", HTTP_GET, hScreenshot, nullptr},
         {"/api/mic", HTTP_POST, hMic, nullptr},
+#if CONFIG_ESP_HTTPS_SERVER_ENABLE
+        {"/api/https", HTTP_POST, hHttps, nullptr},
+#endif
         {"/favicon.ico", HTTP_GET, hIcon, nullptr},
         {"/icon.png", HTTP_GET, hIcon, nullptr},
         {"/apple-touch-icon.png", HTTP_GET, hIcon, nullptr},
@@ -279,6 +317,6 @@ void web_start(App& app) {
     if (httpd_start(&srv, &cfg) != ESP_OK) { ESP_LOGE(TAG, "HTTP server failed to start"); return; }
     registerAll(srv);
 #if CONFIG_ESP_HTTPS_SERVER_ENABLE
-    https_start(registerAll);
+    https_init(registerAll);                         // started only when needed (Share, Talk on): https_srv.cpp
 #endif
 }
