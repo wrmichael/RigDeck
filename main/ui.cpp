@@ -342,6 +342,7 @@ Confirm g_confirm = {nullptr, nullptr, {}};
 lv_obj_t* scrLogEdit = nullptr;
 void confirm(const char* title, const std::string& text, const char* action, const char* command,
              const std::map<std::string, std::string>& args = {});
+void onShareLog(lv_event_t*);
 void onConfirmNo(lv_event_t*) {
     if (g_confirm.box) lv_msgbox_close(g_confirm.box);
     g_confirm.box = nullptr;
@@ -552,6 +553,7 @@ void buildLogScreen() {
     lLogCounts = label(head, 320, 22, f20, AMB);
     button(head, W - 250, 8, 240, 48, LV_SYMBOL_REFRESH "  Undo delete", onUndoDelete);
     button(head, W - 380, 8, 120, 48, LV_SYMBOL_GPS "  Map", onOpenLogMap);
+    button(head, W - 500, 8, 112, 48, LV_SYMBOL_UPLOAD " Share", onShareLog);
 
     const int TH = H - 64 - 76;
     logTable = lv_table_create(scrLog);
@@ -1873,6 +1875,11 @@ void onAprsTrack(lv_event_t*) {                                     // Track cal
     cmd("aprstrack", {{"c", aSel}, {"on", tr ? "0" : "1"}});
     aShownSeq = 0xffffffff;                                         // the map and the detail again
 }
+lv_obj_t *aMsgTable = nullptr, *aMsgDel = nullptr, *aBoxBtn[2] = {}, *aBoxLbl[2] = {};
+int aBox = 0;                                                       // 0 inbox, 1 outbox
+uint32_t aMsgSel = 0;                                               // the chosen message (its number), 0 none
+std::vector<uint32_t> aMsgRows;
+void aFillMailbox();
 void aShowDetail() {
     std::string t;
     for (const auto& s : aView.st)
@@ -1917,19 +1924,147 @@ void aFillLists() {
         lv_table_set_cell_value(aStaTable, i + 1, 3, ageText(s.utc).c_str());
         lv_table_set_cell_value(aStaTable, i + 1, 4, sstr(std::string_view(s.comment).substr(0, 40)).c_str());
     }
-    std::string m;
+    aFillMailbox();
+}
+
+// The APRS mailbox (1.1.79-beta): Inbox / Outbox, newest first; tap a message to choose it (and answer it: the
+// To field), Delete takes it out of the box, Delete all empties the box, Email sends the box (Settings, Log, Email).
+void aFillMailbox() {
+    const App::AprsView& v = aView;
+    int nIn = 0, nOut = 0;
+    for (const auto& m : v.msgs) (m.out ? nOut : nIn)++;
+    char b[40];
+    snprintf(b, sizeof b, "Inbox (%d)", nIn);
+    setText(aBoxLbl[0], b);
+    snprintf(b, sizeof b, "Outbox (%d)", nOut);
+    setText(aBoxLbl[1], b);
+    for (int i = 0; i < 2; i++) lv_obj_set_style_bg_color(aBoxBtn[i], C(i == aBox ? 0x1f6b45 : 0x24323c), 0);
+    aMsgRows.clear();
+    bool selThere = false;
+    for (auto it = v.msgs.rbegin(); it != v.msgs.rend(); ++it) if (it->out == (aBox == 1)) { aMsgRows.push_back(it->n); if (it->n == aMsgSel) selThere = true; }
+    if (!selThere) aMsgSel = 0;
+    lv_table_set_row_count(aMsgTable, (uint32_t)std::max<size_t>(1, aMsgRows.size()));
+    if (aMsgRows.empty()) {
+        lv_table_set_cell_value(aMsgTable, 0, 0, "");
+        lv_table_set_cell_value(aMsgTable, 0, 1, aBox ? "No messages sent." : "No messages received.");
+    }
+    size_t r = 0;
     for (auto it = v.msgs.rbegin(); it != v.msgs.rend(); ++it) {
+        if (it->out != (aBox == 1)) continue;
         time_t t = (time_t)(it->utc / 1000);
         struct tm tm;
         gmtime_r(&t, &tm);
-        char b[24];
-        snprintf(b, sizeof b, "%02d:%02dZ ", tm.tm_hour, tm.tm_min);
-        m += b;
-        if (it->out) m += "to " + it->to + ": " + it->text + (it->acked ? "  [ack]" : "  [sent " + std::to_string(it->tries) + "/3]");
-        else m += it->from + ": " + it->text;
-        m += "\n";
+        char d[24];
+        snprintf(d, sizeof d, "%02d/%02d %02d:%02dZ", tm.tm_mon + 1, tm.tm_mday, tm.tm_hour, tm.tm_min);
+        std::string m = (it->n == aMsgSel ? LV_SYMBOL_RIGHT " " : "") + (it->out ? "to " + it->to : it->from) + ": " + it->text;
+        if (it->out) m += it->acked ? "  [received]" : it->tries >= 3 ? "  [no answer]" : "  [sent " + std::to_string(it->tries) + "/3]";
+        lv_table_set_cell_value(aMsgTable, (uint32_t)r, 0, d);
+        lv_table_set_cell_value(aMsgTable, (uint32_t)r, 1, m.c_str());
+        r++;
     }
-    setText(aMsgList, m.empty() ? "No messages yet." : m);
+    if (aMsgSel) lv_obj_remove_state(aMsgDel, LV_STATE_DISABLED); else lv_obj_add_state(aMsgDel, LV_STATE_DISABLED);
+}
+void onAprsBox(lv_event_t* e) {
+    aBox = (int)(intptr_t)lv_event_get_user_data(e);
+    aMsgSel = 0;
+    aFillMailbox();
+}
+void onAprsMsgTap(lv_event_t* e) {
+    uint32_t r, c;
+    lv_table_get_selected_cell((lv_obj_t*)lv_event_get_target(e), &r, &c);
+    if (r == LV_TABLE_CELL_NONE || r >= aMsgRows.size()) return;
+    aMsgSel = aMsgRows[r];
+    for (const auto& m : aView.msgs)
+        if (m.n == aMsgSel) lv_textarea_set_text(aTo, (m.out ? m.to : m.from).c_str());   // ready to answer
+    aFillMailbox();
+}
+// Share (1.1.79-beta, Wayne): the touch screen cannot open a phone's share menu, so it starts the secure page and
+// shows its address as a QR code; the phone opens it (#share;w=...), and one tap there opens the share menu.
+struct ShareUi { lv_obj_t* box = nullptr; lv_obj_t* qr = nullptr; lv_obj_t* txt = nullptr; lv_timer_t* t = nullptr; std::string what; int ticks = 0; };
+ShareUi g_share;
+void shareClose(lv_event_t*) {
+    if (g_share.t) lv_timer_delete(g_share.t);
+    if (g_share.box) lv_obj_delete(g_share.box);
+    g_share = ShareUi();
+}
+void shareTick(lv_timer_t*) {
+    std::string err;
+    int st = ui_https_state_fn ? ui_https_state_fn(&err) : -1;
+    if (st == 0 && ++g_share.ticks < 40) return;
+    lv_timer_delete(g_share.t);
+    g_share.t = nullptr;
+    if (st != 1) { setText(g_share.txt, "The secure page did not start" + (err.empty() ? std::string(".") : ": " + err)); return; }
+    App::StaStatus ss = g_app->staStatus();
+    bool home = ss.state == "connected" && !ss.ip.empty();
+    std::string ip = home ? ss.ip : "192.168.4.1";
+    std::string url = "https://" + ip + "/#share;w=" + g_share.what;
+#if LV_USE_QRCODE
+    lv_qrcode_update(g_share.qr, url.data(), (uint32_t)url.size());
+    lv_obj_remove_flag(g_share.qr, LV_OBJ_FLAG_HIDDEN);
+#endif
+    setText(g_share.txt, std::string("Scan it with the phone's camera") + (home ? " (on " + ss.ssid + ")" : " (on RigDeck's hotspot)") +
+                         ", or open\n" + url.substr(0, url.find('#')) + "\nThe first time, accept the browser's warning about the certificate. "
+                         "Then tap Share there. The secure page stops by itself when done.");
+}
+void shareOpen(const char* what, const char* title) {
+    if (g_share.box) return;
+    if (!ui_https_start_fn) { note("Share from the web page"); return; }
+    ui_https_start_fn();
+    g_share.what = what;
+    lv_obj_t* b = lv_obj_create(lv_layer_top());
+    g_share.box = b;
+    lv_obj_set_size(b, 620, 440);
+    lv_obj_center(b);
+    lv_obj_set_style_bg_color(b, C(PAN), 0);
+    lv_obj_set_style_border_color(b, C(LINE), 0);
+    lv_obj_set_style_border_width(b, 2, 0);
+    lv_obj_set_style_radius(b, 12, 0);
+    lv_obj_remove_flag(b, LV_OBJ_FLAG_SCROLLABLE);
+    label(b, 8, 4, &lv_font_montserrat_20, AMB, (std::string(LV_SYMBOL_UPLOAD "  Share the ") + title).c_str());
+#if LV_USE_QRCODE
+    g_share.qr = lv_qrcode_create(b);
+    lv_qrcode_set_size(g_share.qr, 240);
+    lv_qrcode_set_dark_color(g_share.qr, lv_color_black());
+    lv_qrcode_set_light_color(g_share.qr, lv_color_white());
+    lv_obj_set_style_border_color(g_share.qr, lv_color_white(), 0);
+    lv_obj_set_style_border_width(g_share.qr, 8, 0);
+    lv_obj_set_pos(g_share.qr, 8, 48);
+    lv_obj_add_flag(g_share.qr, LV_OBJ_FLAG_HIDDEN);
+#endif
+    g_share.txt = label(b, 276, 48, &lv_font_montserrat_16, TXT, "Starting the secure page ...");
+    lv_obj_set_width(g_share.txt, 300);
+    lv_label_set_long_mode(g_share.txt, LV_LABEL_LONG_MODE_WRAP);
+    button(b, 420, 350, 160, 52, "Close", shareClose);
+    g_share.t = lv_timer_create(shareTick, 500, nullptr);
+}
+void onShareLog(lv_event_t*) { shareOpen("log", "current log"); }
+void onShareBox(lv_event_t*);
+void onShareBox(lv_event_t*) { shareOpen(aBox ? "aprsout" : "aprsin", aBox ? "APRS outbox" : "APRS inbox"); }
+void onAprsMsgDel(lv_event_t*) {
+    if (!aMsgSel) return;
+    if (cmd("aprsdel", {{"n", num((int)aMsgSel)}})) { aMsgSel = 0; aShownSeq = 0xffffffff; }
+}
+void onAprsMsgDelAll(lv_event_t*) {
+    int k = 0;
+    for (const auto& m : aView.msgs) if (m.out == (aBox == 1)) k++;
+    if (!k) { note(aBox ? "The outbox is empty" : "The inbox is empty"); return; }
+    confirm(aBox ? "Delete the outbox" : "Delete the inbox",
+            "Take all " + std::to_string(k) + " messages out of the " + (aBox ? "outbox" : "inbox") +
+            "?\nThey stay in the APRS log files on the card.", "Delete all", "aprsdel", {{"box", aBox ? "out" : "in"}});
+}
+lv_timer_t* aMailTimer = nullptr;
+int aMailTicks = 0;
+void onAprsMsgMail(lv_event_t*) {
+    if (!ui_mail_fn) { note("Email it from the web page"); return; }
+    ui_mail_fn(aBox ? "aprsout" : "aprsin");
+    aMailTicks = 0;
+    if (!aMailTimer)
+        aMailTimer = lv_timer_create([](lv_timer_t* t) {             // how the email goes, on the status line
+            bool busy = false;
+            std::string s = ui_mail_status_fn ? ui_mail_status_fn(&busy) : "";
+            if (!s.empty()) note(s);
+            if ((!busy && aMailTicks > 0) || ++aMailTicks > 120) { lv_timer_delete(t); aMailTimer = nullptr; }
+        }, 1000, nullptr);
 }
 
 void aRefresh() {
@@ -2161,14 +2296,40 @@ void buildAprsScreen() {
     aTo = field(10, 160, "To (call-SSID)", 9);
     aText = field(178, 362, "Message (67 characters)", 67);
     button(aPane[2], 548, 6, 102, 52, "Send", onAprsSend, nullptr, 0x1f6b45);
-    aMsgBox = lv_obj_create(aPane[2]);
-    lv_obj_remove_style_all(aMsgBox);
-    lv_obj_set_pos(aMsgBox, 10, 68);
-    lv_obj_set_size(aMsgBox, A_MAP_W - 20, A_MAP_H - 76);
-    lv_obj_set_scroll_dir(aMsgBox, LV_DIR_VER);
-    aMsgList = label(aMsgBox, 0, 0, f20, TXT, "");
-    lv_obj_set_width(aMsgList, A_MAP_W - 30);
-    lv_label_set_long_mode(aMsgList, LV_LABEL_LONG_MODE_WRAP);
+    // the mailbox
+    for (int i = 0; i < 2; i++) {
+        aBoxBtn[i] = button(aPane[2], 10 + i * 118, 66, 112, 46, i ? "Outbox" : "Inbox", onAprsBox, &aBoxLbl[i]);
+        lv_obj_remove_event_cb(aBoxBtn[i], onAprsBox);
+        lv_obj_add_event_cb(aBoxBtn[i], onAprsBox, LV_EVENT_CLICKED, (void*)(intptr_t)i);
+        lv_obj_set_style_text_font(aBoxLbl[i], f16, 0);
+    }
+    lv_obj_t* dl;
+    aMsgDel = button(aPane[2], 248, 66, 92, 46, "Delete", onAprsMsgDel, &dl, 0x6b2a24);
+    lv_obj_set_style_text_font(dl, f16, 0);
+    button(aPane[2], 346, 66, 104, 46, "Delete all", onAprsMsgDelAll, &dl, 0x4a2420);
+    lv_obj_set_style_text_font(dl, f16, 0);
+    button(aPane[2], 456, 66, 96, 46, LV_SYMBOL_ENVELOPE " Email", onAprsMsgMail, &dl);
+    lv_obj_set_style_text_font(dl, f16, 0);
+    button(aPane[2], 558, 66, 92, 46, LV_SYMBOL_UPLOAD " Share", onShareBox, &dl);
+    lv_obj_set_style_text_font(dl, f16, 0);
+    aMsgTable = lv_table_create(aPane[2]);
+    lv_obj_set_pos(aMsgTable, 10, 120);
+    lv_obj_set_size(aMsgTable, A_MAP_W - 20, A_MAP_H - 128);
+    lv_table_set_column_count(aMsgTable, 2);
+    lv_table_set_column_width(aMsgTable, 0, 118);
+    lv_table_set_column_width(aMsgTable, 1, A_MAP_W - 20 - 118 - 12);
+    lv_obj_set_style_bg_color(aMsgTable, C(0x0b1014), 0);
+    lv_obj_set_style_border_width(aMsgTable, 0, 0);
+    lv_obj_set_style_text_font(aMsgTable, f16, LV_PART_ITEMS);
+    lv_obj_set_style_text_color(aMsgTable, C(TXT), LV_PART_ITEMS);
+    lv_obj_set_style_bg_color(aMsgTable, C(0x0b1014), LV_PART_ITEMS);
+    lv_obj_set_style_bg_opa(aMsgTable, LV_OPA_COVER, LV_PART_ITEMS);
+    lv_obj_set_style_border_width(aMsgTable, 1, LV_PART_ITEMS);
+    lv_obj_set_style_border_side(aMsgTable, LV_BORDER_SIDE_BOTTOM, LV_PART_ITEMS);
+    lv_obj_set_style_border_color(aMsgTable, C(LINE), LV_PART_ITEMS);
+    lv_obj_set_style_pad_ver(aMsgTable, 6, LV_PART_ITEMS);
+    lv_obj_set_style_pad_hor(aMsgTable, 6, LV_PART_ITEMS);
+    lv_obj_add_event_cb(aMsgTable, onAprsMsgTap, LV_EVENT_VALUE_CHANGED, nullptr);
 
     // details
     lv_obj_t* side = box(scrAprs, A_MAP_W + 8, 68, W - A_MAP_W - 16, H - 76, PAN);
@@ -2561,6 +2722,10 @@ void buildLut() {                                    // black, blue, cyan, yello
 }  // namespace
 
 bool (*ui_map_fetch_fn)() = nullptr;
+void (*ui_mail_fn)(const std::string& f) = nullptr;
+void (*ui_https_start_fn)() = nullptr;
+int (*ui_https_state_fn)(std::string* err) = nullptr;
+std::string (*ui_mail_status_fn)(bool* busy) = nullptr;
 std::string (*ui_map_status_fn)() = nullptr;
 
 void ui_set_map(uint8_t* data, size_t len) {

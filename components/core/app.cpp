@@ -99,6 +99,7 @@ void App::begin(const std::string& dataDir, const std::string& logDir) {
     cwDecFreq_ = cfg.cwDecFreq;
     alcLoad();
     trackedLoad();
+    mailboxLoad();
     radio.addr = (uint8_t)cfg.civAddr;
     seq.now = [] { return clk::utcMs(); };
     seq.workedBefore = [this](const std::string& call) {        // called with mtx_ held
@@ -1624,6 +1625,7 @@ void App::aprsHandle(const aprs::Frame& f) {                      // mtx_ held
     if (aprs::parseMessage(f.info, m) && m.to == me) {
         if (m.isAck || m.isRej) {
             for (auto& o : aprsMsgs_) if (o.out && o.to == f.src && o.id == m.id) { o.acked = !m.isRej; o.tries = 99; }
+            mailboxSave();
             logLine("APRS " + std::string(m.isRej ? "reject" : "ack") + " from " + f.src + " for message " + m.id);
             return;
         }
@@ -1632,8 +1634,7 @@ void App::aprsHandle(const aprs::Frame& f) {                      // mtx_ held
         if (!dup) {
             AprsMsg in;
             in.utc = now; in.from = f.src; in.to = me; in.text = m.text; in.id = m.id;
-            aprsMsgs_.push_back(in);
-            while (aprsMsgs_.size() > 40) aprsMsgs_.pop_front();
+            aprsMsgAdd(in);
             status("APRS message from " + f.src + ": " + m.text);
             logLine("APRS message from " + f.src + ": " + m.text.substr(0, 80) + (m.id.empty() ? "" : " (id " + m.id + ")"));
         }
@@ -1656,7 +1657,81 @@ void App::aprsMsgRetries(int64_t mono) {                          // mtx_ held
             m.tries++;
             logLine("APRS message to " + m.to + " queued, try " + std::to_string(m.tries) + " of 3");
             m.nextMono = -1;                                               // set again when this copy is sent
+            mailboxSave();                                                 // (the box shows how many tries)
         }
+}
+
+void App::aprsMsgAdd(AprsMsg m) {
+    m.n = ++aprsMsgN_;
+    aprsMsgs_.push_back(m);
+    while (aprsMsgs_.size() > kMailbox) aprsMsgs_.pop_front();     // the oldest leaves the box (it stays in the day file)
+    mailboxSave();
+}
+
+static std::string oneLine(const std::string& s) {
+    std::string o = s;
+    for (char& c : o) if (c == '\t' || c == '\n' || c == '\r') c = ' ';
+    return o;
+}
+void App::mailboxSave() {
+    if (!logOnSd_) return;                                         // no card: the box lasts until a restart (Wayne)
+    std::string o;
+    char b[64];
+    for (const auto& m : aprsMsgs_) {
+        snprintf(b, sizeof b, "%lld\t%d\t%d\t%d\t", (long long)m.utc, m.out ? 1 : 0, m.acked ? 1 : 0, m.tries);
+        o += b + oneLine(m.from) + "\t" + oneLine(m.to) + "\t" + oneLine(m.id) + "\t" + oneLine(m.text) + "\n";
+    }
+    std::string path = mailboxPath(), tmp = path + ".new";
+    remove(tmp.c_str());
+    if (o.empty()) { remove(path.c_str()); return; }
+    if (!appendFile(tmp, o)) return;
+    remove(path.c_str());
+    rename(tmp.c_str(), path.c_str());
+}
+void App::mailboxLoad() {
+    aprsMsgs_.clear();
+    if (!logOnSd_) return;
+    FILE* f = fopen(mailboxPath().c_str(), "r");
+    if (!f) return;
+    char line[512];
+    while (fgets(line, sizeof line, f)) {
+        std::vector<std::string> p;
+        std::string cur;
+        for (char* c = line; *c && *c != '\n' && *c != '\r'; c++) { if (*c == '\t') { p.push_back(cur); cur.clear(); } else cur += *c; }
+        p.push_back(cur);
+        if (p.size() != 8) continue;
+        AprsMsg m;
+        m.utc = atoll(p[0].c_str()); m.out = p[1] == "1"; m.acked = p[2] == "1"; m.tries = atoi(p[3].c_str());
+        m.from = p[4]; m.to = p[5]; m.id = p[6]; m.text = p[7];
+        m.nextMono = -2;                                           // not sent again after a restart
+        m.n = ++aprsMsgN_;
+        if (m.out) { int id = atoi(m.id.c_str()); if (id > aprsMsgId_ % 1000) aprsMsgId_ = id; }   // new ids go on from there
+        aprsMsgs_.push_back(m);
+    }
+    fclose(f);
+    while (aprsMsgs_.size() > kMailbox) aprsMsgs_.pop_front();
+    if (!aprsMsgs_.empty()) logLine("APRS mailbox: " + std::to_string(aprsMsgs_.size()) + " message(s) from the card");
+}
+
+std::string App::aprsMailText(const std::string& box) {
+    std::lock_guard<std::mutex> lk(mtx_);
+    std::string o;
+    int n = 0;
+    for (const auto& m : aprsMsgs_) {
+        if ((box == "in" && m.out) || (box == "out" && !m.out)) continue;
+        time_t t = (time_t)(m.utc / 1000);
+        struct tm tm;
+        gmtime_r(&t, &tm);
+        char d[32];
+        strftime(d, sizeof d, "%Y-%m-%d %H:%M UTC", &tm);
+        o += std::string(d) + "  " + (m.out ? "to " + m.to : "from " + m.from) + ": " + m.text;
+        if (m.out) o += m.acked ? "  (received)" : m.tries >= 3 ? "  (no answer)" : "  (sent " + std::to_string(m.tries) + "x)";
+        o += "\r\n";
+        n++;
+    }
+    if (!n) return "";
+    std::string what = box == "in" ? "APRS inbox" : box == "out" ? "APRS outbox" : "APRS messages";
+    return what + " of " + aprsMyCall() + ", " + std::to_string(n) + " message(s), oldest first:\r\n\r\n" + o;
 }
 
 // Up to 3 queued APRS frames. With send false only built (to know how long they take on the air); with send true
@@ -2212,7 +2287,7 @@ App::AprsView App::aprsView(bool withLists) {
         v.st.push_back(x);
     }
     std::sort(v.st.begin(), v.st.end(), [](const AprsStaView& a, const AprsStaView& b) { return a.utc > b.utc; });
-    for (const auto& m : aprsMsgs_) v.msgs.push_back({m.utc, m.from, m.to, m.text, m.out, m.acked, m.tries > 3 ? 3 : m.tries});
+    for (const auto& m : aprsMsgs_) v.msgs.push_back({m.utc, m.from, m.to, m.text, m.out, m.acked, m.tries > 3 ? 3 : m.tries, m.n});
     return v;
 }
 
@@ -2245,12 +2320,22 @@ std::string App::aprsJson() {                                     // mtx_ held
         }
         o += "}";
     }
-    o += "],\"msgs\":[";
-    for (size_t i = 0; i < aprsMsgs_.size(); i++) {
-        const auto& m = aprsMsgs_[i];
-        if (i) o += ",";
-        o += "{\"t\":" + jnum(m.utc) + ",\"f\":" + jstr(m.from) + ",\"to\":" + jstr(m.to) + ",\"x\":" + jstr(m.text) + ",\"out\":" + jbool(m.out) +
-             std::string(",\"ack\":") + jbool(m.acked) + ",\"tries\":" + jnum(m.tries > 3 ? 3 : m.tries) + "}";
+    // the mailbox: the newest 25 of each box (this goes out with every /api/state), and how many each holds
+    int nIn = 0, nOut = 0;
+    for (const auto& m : aprsMsgs_) (m.out ? nOut : nIn)++;
+    o += "],\"mbIn\":" + jnum(nIn) + ",\"mbOut\":" + jnum(nOut) + ",\"msgs\":[";
+    {
+        int kIn = 0, kOut = 0;
+        bool first = true;
+        for (size_t i = 0; i < aprsMsgs_.size(); i++) {
+            const auto& m = aprsMsgs_[i];
+            int& k = m.out ? kOut : kIn;
+            if ((m.out ? nOut : nIn) - k++ > 25) continue;
+            if (!first) o += ",";
+            first = false;
+            o += "{\"n\":" + jnum((int64_t)m.n) + ",\"t\":" + jnum(m.utc) + ",\"f\":" + jstr(m.from) + ",\"to\":" + jstr(m.to) + ",\"x\":" + jstr(m.text) + ",\"out\":" + jbool(m.out) +
+                 std::string(",\"ack\":") + jbool(m.acked) + ",\"tries\":" + jnum(m.tries > 3 ? 3 : m.tries) + "}";
+        }
     }
     o += "],\"raw\":[";
     for (size_t i = 0; i < aprsRaw_.size(); i++) {
@@ -2572,6 +2657,7 @@ static std::string settingsDiff(const Settings& cur, const std::map<std::string,
 }
 
 std::string App::command(const std::string& c, const std::map<std::string, std::string>& a) {
+    if (c == "aprsmailtext") return "{\"ok\":true,\"text\":" + jstr(aprsMailText(arg(a, "box"))) + "}";   // (Share; takes mtx_)
     if (c == "bootask" && arg(a, "item") == "log") {                   // power-up question: start a new log?
         { std::lock_guard<std::mutex> lk(mtx_); askLog_ = false; }
         if (arg(a, "v") == "yes") return command("clearlog", {{"confirm", "yes"}});
@@ -2929,8 +3015,7 @@ std::string App::command(const std::string& c, const std::map<std::string, std::
         m.utc = clk::utcMs(); m.from = aprsMyCall(); m.to = to; m.text = text; m.out = true;
         m.id = std::to_string(++aprsMsgId_ % 1000);
         m.tries = 0; m.nextMono = 0;                                       // the first copy goes at once
-        aprsMsgs_.push_back(m);
-        while (aprsMsgs_.size() > 40) aprsMsgs_.pop_front();
+        aprsMsgAdd(m);
         aprsSeq_++;
         return ok();
     }
@@ -3007,7 +3092,21 @@ std::string App::command(const std::string& c, const std::map<std::string, std::
     if (c == "pktdisc") { pkt_.disconnect(clk::monoMs()); pktTick(clk::monoMs()); return ok(); }
     if (c == "aprsclear") {                                         // (tracked stations stay)
         for (auto it = aprsSta_.begin(); it != aprsSta_.end();) it = aprsTracked_.count(std::string_view(it->first)) ? std::next(it) : aprsSta_.erase(it);
-        aprsRaw_.clear(); aprsMsgs_.clear(); return ok();
+        aprsRaw_.clear(); return ok();                              // (the mailbox has its own Delete)
+    }
+    if (c == "aprsdel") {                                           // mailbox: n=<number>, or box=in|out (all of it)
+        std::string box = arg(a, "box");
+        uint32_t n = (uint32_t)atol(arg(a, "n").c_str());
+        if (!n && box != "in" && box != "out") return err("Which message?");
+        size_t before = aprsMsgs_.size();
+        for (auto it = aprsMsgs_.begin(); it != aprsMsgs_.end();)
+            if (n ? it->n == n : (box == "out") == it->out) it = aprsMsgs_.erase(it); else ++it;
+        size_t gone = before - aprsMsgs_.size();
+        if (!gone) return err("Already deleted");
+        mailboxSave();
+        aprsSeq_++;
+        logLine("APRS mailbox: " + std::to_string(gone) + " message(s) deleted" + (n ? "" : box == "in" ? " (the whole inbox)" : " (the whole outbox)"));
+        return ok();
     }
     if (c == "aprstrack") {                                         // Track call: c=CALL-SSID, on=1 / 0
         std::string call = upperTrim(arg(a, "c"));

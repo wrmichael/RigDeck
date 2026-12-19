@@ -279,6 +279,42 @@ int main() {
             App::AprsView v = t.aprsView(true);
             for (const auto& s : v.st) CHECK(!s.tracked);
         }
+        // the mailbox: kept on the card over a restart, delete one, delete a box, email text
+        remove("test/out/aprs5log/mailbox.txt");
+        {
+            App t;
+            t.begin("test/out/aprs6", "test/out/aprs5log");
+            t.command("set", {{"aprsSub", "2"}});
+            t.usbSerial = true; t.usbAudio = true;
+            Frame a; a.src = "N9DBJ-9"; a.dst = "APRS"; a.path = {"WIDE1-1"};
+            a.info = encodeMessage("AC9HP", "Meet at the park", "12");
+            AfskMod m;
+            m.start({encodeFrame(a)}, 48000, 300);
+            std::vector<int16_t> pcm;
+            while (!m.done()) pcm.push_back((int16_t)(8000 * m.next()));
+            for (int i = 0; i < 4800; i++) pcm.push_back(0);
+            for (size_t p = 0; p < pcm.size(); p += 480) t.rxAudioRight48k(pcm.data() + p, std::min<size_t>(480, pcm.size() - p));
+            t.tick();
+            App::AprsView v = t.aprsView(true);
+            CHECK(v.msgs.size() == 1 && !v.msgs[0].out && v.msgs[0].text == "Meet at the park");
+        }
+        {
+            App t;
+            t.begin("test/out/aprs6", "test/out/aprs5log");
+            App::AprsView v = t.aprsView(true);
+            CHECK(v.msgs.size() == 1 && v.msgs[0].from == "N9DBJ-9");
+            std::string mail = t.aprsMailText("in");
+            CHECK(mail.find("from N9DBJ-9: Meet at the park") != std::string::npos && mail.find("APRS inbox of AC9HP") == 0);
+            CHECK(t.aprsMailText("out").empty());
+            CHECK(t.command("aprsdel", {{"n", std::to_string(v.msgs[0].n)}}).find("\"ok\":true") != std::string::npos);
+            CHECK(t.aprsView(true).msgs.empty());
+            CHECK(t.command("aprsdel", {{"box", "in"}}).find("\"ok\":false") != std::string::npos);   // already empty
+        }
+        {
+            App t;
+            t.begin("test/out/aprs6", "test/out/aprs5log");
+            CHECK(t.aprsView(true).msgs.empty());
+        }
         clk::init(nullptr);
     }
 

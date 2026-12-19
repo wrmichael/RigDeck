@@ -23,6 +23,12 @@ void ota_register(httpd_handle_t srv);
 #include "https_srv.h"
 #include "auth.h"
 #include "lwip/sockets.h"
+#include "sdkconfig.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+#if CONFIG_IC7100_DISPLAY
+#include "ui.h"
+#endif
 static App* s_app;
 // gzip-compressed at build time (main/CMakeLists.txt, tools/gzip_file.py), sent as Content-Encoding: gzip
 extern const char index_html_start[] asm("_binary_index_html_gz_start");
@@ -323,5 +329,28 @@ void web_start(App& app) {
     registerAll(srv);
 #if CONFIG_ESP_HTTPS_SERVER_ENABLE
     https_init(registerAll);                         // started only when needed (Share, Talk on): https_srv.cpp
+#if CONFIG_IC7100_DISPLAY
+    // Share on the touch screen: started in a task of its own with an internal stack (the LVGL task's stack is in
+    // PSRAM, and making a certificate writes flash, which asserts on a PSRAM stack)
+    static std::atomic<int> s_shState{1};
+    static std::string s_shErr;
+    ui_https_start_fn = [] {
+        if (s_shState.load() == 0) return;
+        s_shState = 0;
+        if (xTaskCreate([](void*) {
+                std::string why;
+                bool ok = https_start("Share on the touch screen", &why);
+                s_shErr = why;
+                s_shState = ok ? 1 : -1;
+                vTaskDelete(nullptr);
+            }, "share", 6144, nullptr, 3, nullptr) != pdPASS) { s_shErr = "not enough memory"; s_shState = -1; }
+    };
+    ui_https_state_fn = [](std::string* err) {
+        int s = s_shState.load();
+        if (s == 1 && !https_running()) s = -1;
+        if (err && s < 0) *err = s_shErr;
+        return s;
+    };
+#endif
 #endif
 }

@@ -119,7 +119,9 @@ tr.dnw td{opacity:.4}
 table.aprs{border-collapse:collapse;font-size:13px;width:100%;min-width:560px}table.aprs th,table.aprs td{text-align:left;padding:3px 6px;border-bottom:1px solid var(--line);white-space:nowrap}
 table.aprs td.cm{white-space:normal;min-width:140px;color:var(--dim)}table.aprs th{color:var(--dim);font-weight:500;position:sticky;top:0;background:var(--pan)}table.aprs .n{text-align:right;font-variant-numeric:tabular-nums}
 table.aprs button.trk{padding:1px 8px;font-size:12px}table.aprs button.trk.on{color:var(--amb,#e8a838);border-color:currentColor}table.aprs tbody tr{cursor:pointer}table.aprs tbody tr:hover{background:var(--pan2)}
-.aprsmsgs{max-height:180px;overflow-y:auto;font:13px var(--mono)}.aprsmsgs div{padding:2px 0}.aprsmsgs .out{color:var(--amb)}.aprsmsgs .in{color:var(--cq)}
+.aprsmsgs{max-height:240px;overflow-y:auto;font:13px var(--mono)}.aprsmsgs div{padding:2px 0;display:flex;gap:8px;align-items:baseline}.aprsmsgs div span{flex:1}.aprsmsgs button.mbx{padding:0 7px;font-size:12px;line-height:18px}.mbtab.on{background:#1f6b45;border-color:#2f8a5a}svg.shic{width:15px;height:15px;vertical-align:-2px}
+#shBox{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;z-index:50}#shBox[hidden]{display:none}
+#shBox>div{background:var(--pan);border:1px solid var(--line);border-radius:10px;padding:20px;max-width:340px;text-align:center}#shBox button.big{font-size:18px;padding:12px 26px;margin:12px 6px 4px}.aprsmsgs .out{color:var(--amb)}.aprsmsgs .in{color:var(--cq)}
 .aprsraw{max-height:200px;overflow:auto;font:12px var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;margin:4px 0 0}
 .cwtset label{display:inline-flex;align-items:center;gap:6px;margin-right:8px}
 .ctbig{font:600 22px var(--mono)}.ctbig.ok{color:var(--rx)}.ctbig.bad{color:var(--tx)}
@@ -216,6 +218,7 @@ table.imp th{color:var(--dim);font-weight:500}
         <div class="row"><button id="aprsBeacon">Send position now</button><button id="aprsClear">Clear lists</button><span id="aprsNext" class="hint"></span></div>
         <div class="tblwrap"><table class="aprs"><thead><tr><th>Station</th><th>Type</th><th class="n">km</th><th class="n">Dir</th><th>Heard</th><th>Comment</th><th>Via</th><th></th></tr></thead><tbody id="aprsSt"></tbody></table></div>
         <h3 style="margin-top:10px">Messages</h3>
+        <div class="row" style="margin-bottom:4px"><button id="mbIn" class="mbtab on">Inbox</button><button id="mbOut" class="mbtab">Outbox</button><button id="mbDelAll">Delete all</button><button id="mbMail">&#9993; Email</button><button id="mbShare" hidden title="Opens this device's share menu (Mail, Messages ...) with the messages of this box"><svg class="shic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5M5 12v8h14v-8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg> Share</button><span id="mbMsg" class="hint"></span></div>
         <div id="aprsMsgs" class="aprsmsgs"></div>
         <div class="row" style="margin-top:6px"><input id="aprsTo" size="10" placeholder="To (W9ABC-7)" style="text-transform:uppercase" autocomplete="off"><input id="aprsTxt" style="flex:1;min-width:160px" maxlength="67" placeholder="Message (67 characters)" autocomplete="off"><button id="aprsSend">Send</button></div>
         <details style="margin-top:8px"><summary class="hint">Packets heard and sent</summary><pre id="aprsRaw" class="aprsraw"></pre></details>
@@ -317,9 +320,10 @@ table.imp th{color:var(--dim);font-weight:500}
     <div class="row">
       <button id="mlCur" title="The board emails the current log as an ADIF attachment (Settings, Log, Email)">&#9993; Email current log</button>
       <button id="mlAll" title="The board emails the archive as an ADIF attachment">&#9993; Email archive</button>
-      <button id="shCur" hidden title="Opens this device's share menu (Mail, Messages, Drive ...) with the current log attached">Share current log</button>
+      <button id="shCur" hidden title="Opens this device's share menu (Mail, Messages, Drive ...) with the current log attached"><svg class="shic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5M5 12v8h14v-8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg> Share current log</button>
       <span id="mlMsg" class="hint"></span>
     </div>
+    <div id="shBox" hidden><div><div id="shWhat"></div><button id="shGo" class="big"><svg class="shic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5M5 12v8h14v-8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg> Share</button><button id="shNo" class="big">Cancel</button><div id="shMsg" class="hint"></div></div></div>
     <div class="row">
       <select id="lgFile"><option value="cur">Current log</option><option value="all">Archive (everything)</option></select>
       <input id="lgQ" size="10" placeholder="Find call">
@@ -1461,7 +1465,12 @@ function aprsRender(a){
   {const sb=a.sub?` · SUB ${a.sub.f?(a.sub.f/1e6).toFixed(3)+" MHz":"?"}${a.sub.m===5?" FM":a.sub.m>=0?" (not FM)":""}${a.sub.tx?"":" · receive only"}`:"";
    $("aprsNext").textContent=(a.next>=0?`next beacon in ${Math.floor(a.next/60)}:${String(a.next%60).padStart(2,"0")}`:(a.sub?(a.sub.tx?"no beacons (interval 0)":"beacons off"):"beacons off: Enable TX to send them"))+(a.queued?` · ${a.queued} waiting`:"")+sb;}
   $("aprsSt").innerHTML=a.st.map(x=>`<tr data-c="${esc(x.c)}"><td><b>${esc(x.c)}</b>${x.n>1?` <span class="hint">×${x.n}</span>`:""}</td><td>${esc(APRS_SYM[x.sym]||x.sym.trim())}</td><td class="n">${x.km!==undefined?(x.km<10?x.km.toFixed(1):Math.round(x.km)):""}</td><td class="n">${x.brg!==undefined?DIRS[Math.round(x.brg/45)%8]+" "+x.brg+"°":""}</td><td>${ago(x.t)}</td><td class="cm">${esc(x.cm)}</td><td class="hint">${esc(x.p)}</td><td><button class="trk${x.tr?" on":""}" data-t="${esc(x.c)}" title="${x.tr?"Stop tracking: its trail is no longer kept":"Track call: keep its trail on the touch screen map while it moves"}">${x.tr?"Tracked ✓":"Track"}</button></td></tr>`).join("")||`<tr><td colspan="8" class="hint">Nothing heard yet on ${(a.freq/1e6).toFixed(3)} MHz.</td></tr>`;
-  $("aprsMsgs").innerHTML=a.msgs.map(m=>`<div class="${m.out?"out":"in"}">${hhmmss(m.t).slice(0,5)} ${m.out?"→ "+esc(m.to):"← "+esc(m.f)}: ${esc(m.x)}${m.out?(m.ack?" ✓ received":m.tries>=3?" (no answer)":` (sent ${m.tries}×)`):""}</div>`).join("")||`<div class="hint">No messages.</div>`;
+  {const out=mbBox==="out",ms=a.msgs.filter(m=>!!m.out===out).reverse(),nIn=a.mbIn!==undefined?a.mbIn:a.msgs.filter(m=>!m.out).length,nOut=a.mbOut!==undefined?a.mbOut:a.msgs.filter(m=>m.out).length,tot=out?nOut:nIn;
+   $("mbIn").textContent=`Inbox (${nIn})`;$("mbOut").textContent=`Outbox (${nOut})`;
+   const day=t=>{const d=new Date(t);return String(d.getUTCMonth()+1).padStart(2,"0")+"/"+String(d.getUTCDate()).padStart(2,"0")};
+   const h=ms.map(m=>`<div class="${m.out?"out":"in"}">${day(m.t)} ${hhmmss(m.t).slice(0,5)}<span>${m.out?"→ "+esc(m.to):"← "+esc(m.f)}: ${esc(m.x)}${m.out?(m.ack?" ✓ received":m.tries>=3?" (no answer)":` (sent ${m.tries}×)`):""}</span>${m.n?`<button class="mbx" data-n="${m.n}" title="Delete: out of the box (it stays in the APRS log files)">✕</button>`:""}</div>`).join("");
+   const k=JSON.stringify([mbBox,ms.map(m=>[m.n,m.ack,m.tries])]);
+   if(k!==aprsRender.mbKey){aprsRender.mbKey=k;$("aprsMsgs").innerHTML=(h||`<div class="hint">${out?"No messages sent.":"No messages received."}</div>`)+(tot>ms.length?`<div class="hint">and ${tot-ms.length} older (Email sends them all)</div>`:"");}}
   const rp=$("aprsRaw"),atEnd=rp.scrollTop+rp.clientHeight>=rp.scrollHeight-20;rp.textContent=a.raw.map(x=>hhmmss(x[0]).slice(0,8)+" "+x[1]).join("\n");if(atEnd)rp.scrollTop=rp.scrollHeight;
 }
 $("aprsSt").addEventListener("click",e=>{const b=e.target.closest("button[data-t]");if(b){e.stopPropagation();cmd("aprstrack",{c:b.dataset.t,on:b.classList.contains("on")?"0":"1"});return;}const tr=e.target.closest("tr[data-c]");if(tr){$("aprsTo").value=tr.dataset.c;$("aprsTxt").focus();}});
@@ -1522,6 +1531,16 @@ $("mapDel").onclick=async()=>{
   mapInfo();
 };
 $("aprsClear").onclick=()=>cmd("aprsclear");
+// The APRS mailbox: Inbox / Outbox; deleting takes a message out of the box (the APRS day files keep every packet).
+var mbBox="in";
+function mbShow(b){mbBox=b;$("mbIn").classList.toggle("on",b==="in");$("mbOut").classList.toggle("on",b==="out");aprsRender.mbKey="";if(S.aprs)aprsRender(S.aprs);}
+$("mbIn").onclick=()=>mbShow("in");$("mbOut").onclick=()=>mbShow("out");
+$("aprsMsgs").addEventListener("click",async e=>{const b=e.target.closest("button[data-n]");if(!b)return;b.disabled=true;await cmd("aprsdel",{n:b.dataset.n});});
+$("mbDelAll").onclick=async()=>{const n=mbBox==="in"?S.aprs&&S.aprs.mbIn:S.aprs&&S.aprs.mbOut;if(!n){$("mbMsg").textContent="The box is empty.";return;}
+  if(!confirm(`Delete all ${n} messages in the ${mbBox==="in"?"inbox":"outbox"}? They stay in the APRS log files on the card.`))return;await cmd("aprsdel",{box:mbBox});};
+$("mbMail").onclick=async()=>{if(demo){$("mbMsg").textContent="(demo)";return;}
+  let j=await mailPost("send",mbBox==="in"?"aprsin":"aprsout");$("mbMsg").textContent=j.msg||"";
+  while(j.busy){await new Promise(r=>setTimeout(r,1500));j=await mailPost("stat");$("mbMsg").textContent=j.msg||"";}};
 const aprsSend=async()=>{const j=await cmd("aprsmsg",{to:$("aprsTo").value.trim(),text:$("aprsTxt").value});if(j.ok)$("aprsTxt").value="";};
 $("aprsSend").onclick=aprsSend;$("aprsTxt").onkeydown=e=>{if(e.key==="Enter")aprsSend();};
 // Download names: RIGNAME-CALLSIGN-YYYYMMDD-HHMM-what.ext (the RigDeck name is left out when it is not set).
@@ -1760,36 +1779,45 @@ window.addEventListener("pagehide",()=>{if(TK.on)talkStop();});
 // Share menu with the file attached: browsers allow it only on a secure page. On the plain page the button has the
 // board start its secure page (it runs only while needed) and opens it at #share; there one tap shares, and the page
 // then tells the board it is done and goes back to the plain address.
-let shFile=null;
-const shSecure=window.isSecureContext&&SECURE,shVisit=shSecure&&HP.act==="share";
-async function shLoad(){const t=await (await fetch("/log.adi",{cache:"no-store"})).text();
+// What is shared (#share;w=...): log (the current log, an ADIF file), aprsin / aprsout (an APRS mailbox box, as
+// text). On the secure page a box with one Share button opens the share menu (browsers need a tap for it).
+let shFile=null,shText=null;
+const shSecure=window.isSecureContext&&SECURE,shVisit=shSecure&&HP.act==="share",shW=HP.w||"log";
+const shName=w=>w==="aprsin"?"APRS inbox":w==="aprsout"?"APRS outbox":"current log";
+async function shLoad(){
+  if(shW!=="log"){const j=await cmd("aprsmailtext",{box:shW==="aprsin"?"in":"out"});if(!j||!j.ok)throw new Error("no answer");
+    if(!j.text)throw new Error("no messages in the box");shText=j.text;return;}
+  const t=await (await fetch("/log.adi",{cache:"no-store"})).text();
   const d=new Date(),p=n=>String(n).padStart(2,"0");
   shFile=new File([t],dlName(d.getUTCFullYear()+p(d.getUTCMonth()+1)+p(d.getUTCDate())+"-"+p(d.getUTCHours())+p(d.getUTCMinutes()),"current","adi"),{type:"text/plain"});}
 function shDone(){if(!shVisit)return;
   fetch("/api/https?stop=1",{method:"POST"}).catch(()=>{}).finally(()=>{location.href=`http://${location.hostname}/#${hashK()}`;});}
+async function shStart(w){                // the plain page: the board starts its secure page, which shares
+  const m=w==="log"?$("mlMsg"):$("mbMsg");m.textContent="Starting the secure page ...";
+  try{const j=await(await fetch("/api/https?start=1",{method:"POST"})).json();
+    if(!j.ok)throw new Error(j.err||"refused");
+    location.href=`https://${j.addr||location.hostname}/#share;w=${w}${hashK()}`;}
+  catch(e){m.textContent="Could not start the secure page: "+(e.message||e);}}
 (function(){try{
   const can=!!(navigator.canShare&&navigator.canShare({files:[new File(["x"],"t.adi",{type:"text/plain"})]}));
-  $("shCur").hidden=demo||(shSecure&&!can);
-  if(shVisit){const b=document.querySelector('button[data-tab="log"]');if(b)b.click();
-    $("mlMsg").textContent=can?"Getting the log ...":"This browser has no share menu.";
-    if(can)shLoad().then(()=>{$("mlMsg").textContent="Tap Share current log.";$("shCur").classList.add("on");}).catch(e=>{$("mlMsg").textContent="Could not read the log: "+(e.message||e);});}
+  $("shCur").hidden=demo||(shSecure&&!can);$("mbShare").hidden=demo||(shSecure&&!navigator.share);
+  if(shVisit){$("shBox").hidden=false;$("shWhat").textContent="Share the "+shName(shW);
+    const ok=shW==="log"?can:!!navigator.share;
+    $("shMsg").textContent=ok?"Getting it ...":"This browser has no share menu.";$("shGo").disabled=true;
+    if(ok)shLoad().then(()=>{$("shMsg").textContent="";$("shGo").disabled=false;}).catch(e=>{$("shMsg").textContent="Could not read it: "+(e.message||e);});}
 }catch(e){}})();
-$("shCur").onclick=async()=>{
-  if(!shSecure){
-    $("mlMsg").textContent="Starting the secure page ...";
-    try{const j=await(await fetch("/api/https?start=1",{method:"POST"})).json();
-      if(!j.ok)throw new Error(j.err||"refused");
-      location.href=`https://${j.addr||location.hostname}/#share${hashK()}`;}
-    catch(e){$("mlMsg").textContent="Could not start the secure page: "+(e.message||e);}
-    return;}
+$("shCur").onclick=()=>shStart("log");
+$("mbShare").onclick=()=>shStart(mbBox==="out"?"aprsout":"aprsin");
+$("shNo").onclick=()=>{$("shBox").hidden=true;shDone();};
+$("shGo").onclick=async()=>{
   try{
-    if(!shFile)await shLoad();
-    await navigator.share({files:[shFile],title:shFile.name});
-    shFile=null;$("shCur").textContent="Share current log";$("mlMsg").textContent="";
-    shDone();
+    if(shW==="log"){if(!shFile)await shLoad();await navigator.share({files:[shFile],title:shFile.name});}
+    else{if(!shText)await shLoad();await navigator.share({title:"RigDeck "+shName(shW),text:shText});}
+    $("shBox").hidden=true;shDone();
   }catch(e){
-    if(e&&e.name==="NotAllowedError"&&shFile){$("shCur").textContent="Tap again to share";}   // the fetch took too long for the browser
-    else{shFile=null;$("shCur").textContent="Share current log";if(e&&e.name!=="AbortError")$("mlMsg").textContent="Could not share: "+(e.message||e);else shDone();}
+    if(e&&e.name==="NotAllowedError")$("shMsg").textContent="Tap Share again.";   // the fetch took too long for the browser
+    else if(e&&e.name==="AbortError"){$("shBox").hidden=true;shDone();}
+    else $("shMsg").textContent="Could not share: "+(e.message||e);
   }
 };
 // Screenshot: the board sends the touch screen as a 16-bit BMP (/screenshot.bmp, 7-inch boards only); the page

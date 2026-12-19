@@ -3,6 +3,10 @@
 // mailPort, mailUser (login and sender), mailPass, mailTo. One POST handler: /api/mail with a=send&f=cur|all starts a
 // send, a=stat says how it is going. The addresses are not written to the console log.
 #include "mapfile.h"
+#include "sdkconfig.h"
+#if CONFIG_IC7100_DISPLAY
+#include "ui.h"
+#endif
 #include <atomic>
 #include <cstring>
 #include <ctime>
@@ -28,6 +32,7 @@ static std::string s_msg;
 struct Job {
     std::string host, user, pass, to, call, rig, path, what;
     int port = 465;
+    std::string text;                                 // the APRS mailbox: sent as the message itself, no attachment
 };
 
 static void msg(const std::string& m) {
@@ -129,8 +134,9 @@ static std::vector<std::string> addresses(const std::string& s) {
 }
 
 static std::string send(const Job& j) {
-    struct stat st;
-    if (stat(j.path.c_str(), &st) != 0) return "the " + j.what + " is empty: nothing to send";
+    struct stat st = {};
+    if (!j.text.empty()) st.st_size = (off_t)j.text.size();
+    else if (stat(j.path.c_str(), &st) != 0) return "the " + j.what + " is empty: nothing to send";
     if (st.st_size > 15 * 1024 * 1024) return "the file is too big to email (" + std::to_string(st.st_size / 1048576) + " MB): download it instead";
     auto to = addresses(j.to);
     if (to.empty()) return "no address to send to (Settings, Log, Email)";
@@ -160,6 +166,26 @@ static std::string send(const Job& j) {
     std::string subject = "RigDeck " + (call.empty() ? std::string("log") : j.call) + ": " + j.what + " " + stamp + " UTC";
     std::string toHdr;
     for (auto& a : to) toHdr += (toHdr.empty() ? "" : ", ") + a;
+    if (!j.text.empty()) {                            // the APRS mailbox: plain text
+        subject = "RigDeck " + (call.empty() ? std::string("APRS") : j.call) + ": " + j.what + " " + stamp + " UTC";
+        std::string h = "From: RigDeck <" + j.user + ">\r\nTo: " + toHdr + "\r\nSubject: " + subject + "\r\nDate: " + date +
+                        "\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=utf-8\r\n\r\n";
+        std::string body;                             // SMTP: a line starting with "." gets one more
+        size_t i = 0;
+        while (i < j.text.size()) {
+            size_t e = j.text.find('\n', i);
+            std::string ln = j.text.substr(i, e == std::string::npos ? std::string::npos : e + 1 - i);
+            if (!ln.empty() && ln[0] == '.') body += '.';
+            body += ln;
+            i = e == std::string::npos ? j.text.size() : e + 1;
+        }
+        body += "\r\n-- \r\nRigDeck " + std::string(esp_app_get_description()->version) + (rig.empty() ? "" : ", " + j.rig) + "\r\n";
+        msg("Email: sending the " + j.what + " ...");
+        if (!m.write(h + body + ".\r\n")) return m.err;
+        if (!m.reply('2', "the message")) return m.err;
+        m.cmd("QUIT", '2', "quit");
+        return "";
+    }
     const char* bnd = "RigDeck-part-boundary-7d3f";
     std::string h = "From: RigDeck <" + j.user + ">\r\nTo: " + toHdr + "\r\nSubject: " + subject + "\r\nDate: " + date +
                     "\r\nMIME-Version: 1.0\r\nContent-Type: multipart/mixed; boundary=\"" + bnd + "\"\r\n\r\n" +
@@ -227,6 +253,39 @@ static void task(void*) {
     vTaskDelete(nullptr);
 }
 
+// f: cur / all (the log, ADIF attached), aprsin / aprsout / aprs (the APRS mailbox as text). The web page and the
+// touch screen; mailer_status says how it is going.
+void mailer_start(const std::string& f) {
+    if (!s_app) return;
+    const Settings& c = s_app->cfg;
+    bool aprs = f.compare(0, 4, "aprs") == 0;
+    std::string box = f == "aprsin" ? "in" : f == "aprsout" ? "out" : "";
+    std::string text = aprs ? s_app->aprsMailText(box) : "";
+    if (c.mailUser.empty() || c.mailPass.empty() || c.mailTo.empty() || c.mailHost.empty())
+        msg("Email: fill in the email settings first (Settings, Log: mail server, login, password, send to)");
+    else if (s_app->staStatus().state != "connected")
+        msg("Email: RigDeck needs a home network with internet for this (Settings, Wi-Fi)");
+    else if (aprs && text.empty()) msg("Email: no messages in the box");
+    else if (s_busy.exchange(true)) msg("Email: one is being sent already");
+    else {
+        s_job = new Job{c.mailHost, c.mailUser, c.mailPass, c.mailTo, c.call, c.rigName, aprs ? "" : s_app->logFile(f == "all"),
+                        aprs ? (box == "in" ? "APRS inbox" : box == "out" ? "APRS outbox" : "APRS messages") : f == "all" ? "log archive" : "current log",
+                        c.mailPort, text};
+        msg("Email: starting ...");
+        if (xTaskCreate(task, "mail", 10240, nullptr, 3, nullptr) != pdPASS) {
+            delete s_job;
+            s_job = nullptr;
+            s_busy = false;
+            msg("Email: not enough memory to start");
+        }
+    }
+}
+std::string mailer_status(bool* busy) {
+    if (busy) *busy = s_busy;
+    std::lock_guard<std::mutex> lk(s_mtx);
+    return s_msg;
+}
+
 static std::string qarg(const std::string& q, const char* k) {
     char v[16] = "";
     httpd_query_key_value(q.c_str(), k, v, sizeof v);
@@ -245,26 +304,7 @@ static esp_err_t hMail(httpd_req_t* req) {
         for (unsigned char c : s) { if (c == '"' || c == '\\') o += '\\'; if (c >= 32) o += (char)c; }
         return o + "\"";
     };
-    if (a == "send") {
-        const Settings& c = s_app->cfg;
-        std::string f = qarg(q, "f");
-        if (c.mailUser.empty() || c.mailPass.empty() || c.mailTo.empty() || c.mailHost.empty())
-            msg("Email: fill in the email settings first (Settings, Log: mail server, login, password, send to)");
-        else if (s_app->staStatus().state != "connected")
-            msg("Email: RigDeck needs a home network with internet for this (Settings, Wi-Fi)");
-        else if (s_busy.exchange(true)) msg("Email: one is being sent already");
-        else {
-            s_job = new Job{c.mailHost, c.mailUser, c.mailPass, c.mailTo, c.call, c.rigName, s_app->logFile(f == "all"),
-                            f == "all" ? "log archive" : "current log", c.mailPort};
-            msg("Email: starting ...");
-            if (xTaskCreate(task, "mail", 10240, nullptr, 3, nullptr) != pdPASS) {
-                delete s_job;
-                s_job = nullptr;
-                s_busy = false;
-                msg("Email: not enough memory to start");
-            }
-        }
-    }
+    if (a == "send") mailer_start(qarg(q, "f"));
     std::string m;
     { std::lock_guard<std::mutex> lk(s_mtx); m = s_msg; }
     r = std::string("{\"busy\":") + (s_busy ? "true" : "false") + ",\"msg\":" + jstr(m) + "}";
@@ -272,6 +312,10 @@ static esp_err_t hMail(httpd_req_t* req) {
 }
 
 void mailer_register(httpd_handle_t srv, App& app) {
+#if CONFIG_IC7100_DISPLAY
+    ui_mail_fn = mailer_start;
+    ui_mail_status_fn = mailer_status;
+#endif
     s_app = &app;
     static const httpd_uri_t u = {"/api/mail", HTTP_POST, hMail, nullptr};
     httpd_register_uri_handler(srv, &u);

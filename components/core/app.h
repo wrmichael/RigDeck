@@ -216,7 +216,9 @@ public:
     // One of our own position beacons: where it was sent from, and the digipeater that repeated it back to us
     // ("" = not heard repeated). For the map's trail: where a digipeater picked us up and where none did.
     struct AprsTrailPt { int64_t utc = 0; double lat = 0, lon = 0; char why = 'T'; char digi[10] = {0}; };
-    struct AprsMsgView { int64_t utc = 0; std::string from, to, text; bool out = false, acked = false; int tries = 0; };
+    struct AprsMsgView { int64_t utc = 0; std::string from, to, text; bool out = false, acked = false; int tries = 0; uint32_t n = 0; };
+    // The mailbox as text for an email: box "in", "out" or "" (both), oldest first. Empty: nothing in it.
+    std::string aprsMailText(const std::string& box);
     struct AprsView {
         std::string me, src; bool havePos = false; double lat = 0, lon = 0;
         bool dcd = false, txEn = false; int queued = 0, nextS = -1; uint32_t freq = 0, seq = 0;
@@ -384,8 +386,18 @@ private:
     void trackedSave();                                           // the whole file again (after a stop / keep on)
     void trackedAppend(const std::string& call, int64_t utc, double lat, double lon);
     std::map<PStr, AprsSta, SvLess, PsAlloc<std::pair<const PStr, AprsSta>>> aprsSta_;
-    struct AprsMsg { int64_t utc = 0; std::string from, to, text, id; bool out = false, acked = false; int tries = 0; int64_t nextMono = 0; };
+    struct AprsMsg { int64_t utc = 0; std::string from, to, text, id; bool out = false, acked = false; int tries = 0; int64_t nextMono = 0;
+                     uint32_t n = 0; };                           // n: its number in the mailbox (delete by it)
+    // The APRS mailbox (1.1.79-beta, Wayne): Inbox (heard for us) and Outbox (sent), up to kMailbox together,
+    // kept on the card in RigDeck/mailbox.txt (no card: until a restart); deleting takes a message out of the
+    // box only: every packet stays in the APRS day files (logs/aprs_YYYYMMDD.txt). mtx_ held.
+    static constexpr size_t kMailbox = 200;
     std::deque<AprsMsg> aprsMsgs_;
+    uint32_t aprsMsgN_ = 0;
+    void aprsMsgAdd(AprsMsg m);
+    std::string mailboxPath() const { return logDir_ + "/mailbox.txt"; }
+    void mailboxSave();
+    void mailboxLoad();
     std::deque<std::pair<int64_t, std::string>> aprsRaw_;
     std::vector<std::string> aprsOut_;                 // info fields waiting to go out
     int64_t aprsNextBeacon_ = 0, aprsClearSince_ = 0, aprsLastTx_ = 0;

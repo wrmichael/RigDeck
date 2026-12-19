@@ -12,6 +12,13 @@ void ui_set_map(uint8_t* data, size_t len);
 // Set by mapfile.cpp: the board downloads the detailed map itself (true = started), and its progress or result
 // for the screen ("" = nothing to show).
 extern bool (*ui_map_fetch_fn)();
+// Email from the touch screen (mailer.cpp; null in the simulator): start one (f as mailer_start), and how it goes.
+extern void (*ui_mail_fn)(const std::string& f);
+// Share from the touch screen (web.cpp; null in the simulator): start the secure page (in a task of its own), and
+// whether it runs (1), failed (-1, err says why) or is still starting (0).
+extern void (*ui_https_start_fn)();
+extern int (*ui_https_state_fn)(std::string* err);
+extern std::string (*ui_mail_status_fn)(bool* busy);
 extern std::string (*ui_map_status_fn)();
 extern "C" {
 #endif

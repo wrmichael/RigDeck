@@ -1,6 +1,14 @@
 # Changes
 
 ## 1.1.79-beta
+- **APRS mailbox** (Wayne): Inbox and Outbox, up to 200 messages, kept on the microSD card over a restart
+  (RigDeck/mailbox.txt). Delete one or the whole box: it leaves the box only, every packet stays in the APRS
+  day files. Email the box (plain text) from the web page or the touch screen. Clear lists keeps the mailbox.
+  The page's state carries the newest 25 of each box.
+- **Share** (Wayne): one button with the share icon. Web page: the current log (Log tab) and the APRS box
+  shown; it starts the secure page, which shows one Share button for the phone's share menu (the log as a file,
+  the messages as text). Touch screen: Share on the Logbook screen and beside the APRS messages starts the
+  secure page and shows a QR code of its address for the phone.
 - **Map tracking** (Settings, APRS; Wayne): Off / This unit only / This unit and APRS stations. This unit's GPS
   track is drawn on the touch screen map whatever the mode (APRS need not be on; nothing is sent for it), and
   with the third choice the trail of each APRS station heard. With tracking on, **Map ›** on the operating

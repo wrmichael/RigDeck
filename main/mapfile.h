@@ -20,5 +20,7 @@ void k0dog_register(httpd_handle_t srv);
 void ctydat_start(App& app);
 // Emailing the log (mailer.cpp): POST /api/mail a=send&f=cur|all, a=stat.
 void mailer_register(httpd_handle_t srv, App& app);
+void mailer_start(const std::string& f);              // cur / all / aprsin / aprsout / aprs (see mailer.cpp)
+std::string mailer_status(bool* busy);
 // Shared worked-before list (worklist.cpp): GET/POST /api/wl, and the copy's sync task.
 void worklist_register(httpd_handle_t srv, App& app);
