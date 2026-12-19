@@ -37,8 +37,9 @@ roadmap) and Claude Code on Wayne's PC (builds, flashing, crash lookups). Both p
   seen on the air or in the simulator). Items (3) and (4) built too (same 1.1.79-beta): mailbox RigDeck/mailbox.txt
   (aprsMsgAdd, aprsdel, aprsmailtext, mailer_start "aprsin"/"aprsout"); Share: web #share;w=log|aprsin|aprsout box,
   touch screen QR code (CONFIG_LV_USE_QRCODE=y in the PC's sdkconfig and sdkconfig.defaults.esp32p4; HTTPS
-  started from a task in web.cpp, not the LVGL task). **7B image 1.1.79-beta: 30 kB left in the 3 MB partition**:
-  compile more files with -Os before the next feature.
+  started from a task in web.cpp, not the LVGL task). 1.1.80-beta compiles app.cpp and most of
+  main/ with -Os (lists in components/core/CMakeLists.txt and main/CMakeLists.txt): 7B image 337 kB below 3 MB,
+  FT8 decode times unchanged. Keep DSP files (aprs, ftx, psk31, cwx, dsp), mapdata, usb_radio, speaker at -O2.
 - **Next, decided by Wayne 2026-12-19:** (1) Map tracking setting (APRS): Off / This unit only /
   This unit and APRS stations, without APRS mode having to be on (own trail from GPS; stations from APRS heard).
   (2) "Track call" on a station (map or list): keeps its trail while it moves, until stopped or a restart; an APRS
