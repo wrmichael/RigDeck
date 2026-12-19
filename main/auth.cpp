@@ -297,36 +297,66 @@ static esp_err_t gated(httpd_req_t* req, Gate* g) {
     return g->h(req);
 }
 
-// One request at a time on the HTTPS server task, which waits until the request's own task has answered it.
-// (esp_execute_shared_stack_function was tried first: on this build it came back with a wrong stack pointer.)
-static constexpr uint32_t BORROW = 8192;             // the port 80 server's whole task has 10 kB
-struct Job { httpd_req_t* req; Gate* g; esp_err_t ret; SemaphoreHandle_t done; };
+// One request at a time on the HTTPS server task, which hands it to the request task and waits for its answer.
+// The request task lives while the HTTPS server runs (auth_https_worker_start / _stop, https_srv.cpp): creating
+// and deleting a task per request was tried in 1.1.73-1.1.75 and went wrong (stacks freed late piled up; then
+// a heap assert in vTaskDelete).
+static constexpr uint32_t WSTACK = 6144;             // most seen: 4.2 kB (/api/state; mail has its own task)
+struct Job { httpd_req_t* req; Gate* g; esp_err_t ret; };
+static TaskHandle_t s_w = nullptr;
+static StaticTask_t* s_wTcb = nullptr;
+static StackType_t* s_wStk = nullptr;
+static SemaphoreHandle_t s_go = nullptr, s_done = nullptr;
+static Job* s_job = nullptr;
 static uint32_t s_bMax = 0;                          // most of the request stack used so far (logged)
 
-static void reqTask(void* arg) {
-    Job* j = (Job*)arg;
-    j->ret = gated(j->req, j->g);
-    uint32_t used = BORROW - uxTaskGetStackHighWaterMark(nullptr);
-    if (used > s_bMax) {
-        s_bMax = used;
-        ESP_LOGI(TAG, "secure page: %s used %u B of the %u B request stack", j->req->uri, (unsigned)used, (unsigned)BORROW);
+static void reqTask(void*) {
+    for (;;) {
+        xSemaphoreTake(s_go, portMAX_DELAY);
+        Job* j = s_job;
+        j->ret = gated(j->req, j->g);
+        uint32_t used = WSTACK - uxTaskGetStackHighWaterMark(nullptr);
+        if (used > s_bMax) {
+            s_bMax = used;
+            ESP_LOGI(TAG, "secure page: %s used %u B of the %u B request stack", j->req->uri, (unsigned)used, (unsigned)WSTACK);
+        }
+        xSemaphoreGive(s_done);
     }
-    xSemaphoreGive(j->done);
-    vTaskDelete(nullptr);
+}
+
+bool auth_https_worker_start() {
+    if (s_w) return true;
+    if (!s_go) { s_go = xSemaphoreCreateBinary(); s_done = xSemaphoreCreateBinary(); }
+    s_wTcb = (StaticTask_t*)heap_caps_malloc(sizeof(StaticTask_t), MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+    s_wStk = (StackType_t*)heap_caps_malloc(WSTACK, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+    if (s_go && s_done && s_wTcb && s_wStk)
+        s_w = xTaskCreateStatic(reqTask, "httpsreq", WSTACK, nullptr, 5, s_wStk, s_wTcb);
+    if (!s_w) { heap_caps_free(s_wTcb); heap_caps_free(s_wStk); s_wTcb = nullptr; s_wStk = nullptr; return false; }
+    return true;
+}
+
+void auth_https_worker_stop() {                       // after the HTTPS server has stopped: no request is running
+    if (!s_w) return;
+    vTaskDelete(s_w);                                 // it waits on s_go: deleted at once (static: nothing freed)
+    s_w = nullptr;
+    vTaskDelay(pdMS_TO_TICKS(20));
+    heap_caps_free(s_wStk);
+    heap_caps_free(s_wTcb);
+    s_wStk = nullptr;
+    s_wTcb = nullptr;
 }
 
 static esp_err_t gate(httpd_req_t* req) {
     Gate* g = (Gate*)req->user_ctx;
     if (!g->borrow) return gated(req, g);
-    static SemaphoreHandle_t done = xSemaphoreCreateBinary();
-    Job j{req, g, ESP_FAIL, done};
-    // xTaskCreate: stack and task block in internal RAM, given back when the task ends.
-    if (!done || xTaskCreate(reqTask, "httpsreq", BORROW, &j, uxTaskPriorityGet(nullptr), nullptr) != pdPASS) {
-        ESP_LOGW(TAG, "secure page: no internal RAM for %s right now", req->uri);
+    if (!s_w) {
         httpd_resp_set_status(req, "503 Service Unavailable");
         return sendJson(req, "{\"ok\":false,\"err\":\"RigDeck is short of memory right now: try again in a moment\"}");
     }
-    xSemaphoreTake(done, portMAX_DELAY);
+    Job j{req, g, ESP_FAIL};
+    s_job = &j;
+    xSemaphoreGive(s_go);
+    xSemaphoreTake(s_done, portMAX_DELAY);
     return j.ret;
 }
 

@@ -16,8 +16,12 @@ roadmap) and Claude Code on Wayne's PC (builds, flashing, crash lookups). Both p
 
 ## Current state (2026-12-18)
 - Stable is 1.1.69 (released 2026-12-18, heap check off; the Beta channel carries the same images). The repo is at
-  1.1.75-beta (random numbers, blob download fix): the next change goes into 1.1.75-beta or later, never 1.1.69.
-  Pull first.
+  1.1.76-beta (secure page request task): the next change goes into 1.1.76-beta or later, never 1.1.69. Pull
+  first.
+- 1.1.76-beta: the HTTPS server's handlers run in ONE request task (auth.cpp, static, 6 kB internal stack),
+  created at HTTPS start and deleted at stop (https_srv.cpp). A task per request (1.1.73-1.1.75) crashed .95 in
+  an overnight soak (assert multi_heap_free in vTaskDelete; before that, self-deleted stacks piled up to 6 kB
+  DMA free). Soak script: tools/monitor/https_soak.py (PC, untracked), log tools/monitor/https_soak.log.
 - **Random numbers (PC session, 2026-12-19, 1.1.75-beta):** on these P4 v3.2 chips the RNG data register reads a
   fixed value (ae2bb9b6) at every read and boot, even after bootloader_random_enable() (tested: prescaler, timer,
   read rates), so esp_random() gave timer bytes. main/rng.c wraps esp_random / esp_fill_random (-Wl,--wrap): a
@@ -26,7 +30,7 @@ roadmap) and Claude Code on Wayne's PC (builds, flashing, crash lookups). Both p
   per reading". Certificate NVS keys now crt4/key4 (older ones erased). Ask Espressif / check newer ESP-IDF
   before removing rng.c.
 - 1.1.73-beta (Wayne, 2026-12-19: "yes" to the three changes): HTTPS task stack in PSRAM (task_caps); every
-  handler on the HTTPS server runs in a task of its own per request, 8 kB internal stack (auth.cpp gate),
+  handler on the HTTPS server runs on an internal stack (auth.cpp gate; 1.1.76: one request task),
   because flash writes assert on a PSRAM stack (esp_execute_shared_stack_function was tried: it crashed .95,
   PC 0xa5a5a5a4 on the way back); start refused below 12 kB
   DMA-capable; worklist sync waits while it runs. Logs "secure page: <uri> used N B of the 8192 B request stack".

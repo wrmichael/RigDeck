@@ -30,6 +30,7 @@
 #include "mbedtls/oid.h"
 #include "clock.h"
 #include "https_srv.h"
+#include "auth.h"
 
 static const char* TAG = "https";
 
@@ -239,7 +240,17 @@ static bool startLocked(const char* why, std::string* err = nullptr) {
     cfg.servercert_len = s_crt.size() + 1;
     cfg.prvtkey_pem = (const uint8_t*)s_key.c_str();
     cfg.prvtkey_len = s_key.size() + 1;
-    if (httpd_ssl_start(&s_srv, &cfg) != ESP_OK) { s_srv = nullptr; ESP_LOGE(TAG, "HTTPS server failed to start"); return false; }
+    if (!auth_https_worker_start()) {
+        ESP_LOGW(TAG, "secure page not started (%s): no internal RAM for its request task", why);
+        if (err) *err = "RigDeck is short of memory right now: try again in a minute";
+        return false;
+    }
+    if (httpd_ssl_start(&s_srv, &cfg) != ESP_OK) {
+        s_srv = nullptr;
+        auth_https_worker_stop();
+        ESP_LOGE(TAG, "HTTPS server failed to start");
+        return false;
+    }
     s_register(s_srv);
     ESP_LOGI(TAG, "HTTPS server on port 443 (%s)", why);
     return true;
@@ -249,6 +260,7 @@ static void stopLocked(const char* why) {
     if (!s_srv) return;
     httpd_ssl_stop(s_srv);
     s_srv = nullptr;
+    auth_https_worker_stop();
     ESP_LOGI(TAG, "HTTPS server stopped (%s)", why);
 }
 

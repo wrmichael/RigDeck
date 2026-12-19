@@ -1,5 +1,12 @@
 # Changes
 
+## 1.1.76-beta
+- **Fix (from 1.1.73-beta): a board could crash while the secure page was in use** (found by an overnight test on
+  .95, polling the secure page like a browser: a heap check stopped it after about 3 minutes). Each request on
+  the secure page had a task of its own, created and deleted per request; now one request task lives while
+  the secure page runs (6 kB internal RAM, 10 kB before 1.1.73) and answers the requests one after another.
+  In the test: 2,800 requests in 10 minutes, none failed, internal DMA-capable RAM steady.
+
 ## 1.1.75-beta
 - **Fix: random numbers on the board were not random.** On these boards (ESP32-P4 v3.2, ESP-IDF 6.1) the chip's
   random number register reads one fixed value at every read and after every restart, and ESP-IDF's random
