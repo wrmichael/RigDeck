@@ -1,5 +1,10 @@
 # Changes
 
+## 1.1.74-beta
+- **Screenshot button** on the web page (Settings, Diagnostics, "Screenshot of the touch screen (PNG)", Wayne):
+  saves what the 7-inch touch screen shows as a PNG (about 30 kB instead of the 1.2 MB BMP), named with the
+  station and the time. On a NANO it says the board has no touch screen.
+
 ## 1.1.73-beta
 - **The secure page (Share, the login, Talk) uses less internal RAM** (Wayne, after the 7B board .95 went down to
   9 kB internal DMA-capable RAM during a login from two browsers):

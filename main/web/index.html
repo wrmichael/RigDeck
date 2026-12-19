@@ -679,6 +679,8 @@ table.imp th{color:var(--dim);font-weight:500}
   </div>
   <div class="setsub hide" data-st="diag">
     <h3>Diagnostics</h3>
+    <h4 style="margin:8px 0 4px">Touch screen</h4>
+    <div class="row"><button type="button" id="dgShot">Screenshot of the touch screen (PNG)</button> <span id="dgShotMsg" class="hint">What the 7-inch screen shows right now, for articles or a question. Takes a few seconds.</span></div>
     <h4 style="margin:8px 0 4px">Log files</h4>
     <label><input type="checkbox" id="dvBetaN"> Beta release notice: say "update available" for new Beta releases too, not only Stable ones. Unless you change it, this is on in Beta versions and off in Stable ones.</label>
     <label><input type="checkbox" id="dvConsole"> Copy the console log to the microSD card (RigDeck/logs/console_<i>date</i>_<i>time</i>.txt, a new file each start and each day, kept 7 days). Unless you change it, this is on in Beta versions and off in Stable ones.</label>
@@ -1755,6 +1757,32 @@ $("shCur").onclick=async()=>{
     if(e&&e.name==="NotAllowedError"&&shFile){$("shCur").textContent="Tap again to share";}   // the fetch took too long for the browser
     else{shFile=null;$("shCur").textContent="Share current log";if(e&&e.name!=="AbortError")$("mlMsg").textContent="Could not share: "+(e.message||e);else shDone();}
   }
+};
+// Screenshot: the board sends the touch screen as a 16-bit BMP (/screenshot.bmp, 7-inch boards only); the page
+// turns it into a PNG (a fraction of the size) and downloads it.
+$("dgShot").onclick=async()=>{
+  const m=$("dgShotMsg"),b=$("dgShot");m.textContent="Taking the screenshot ...";b.disabled=true;
+  try{
+    const r=await fetch("/screenshot.bmp",{cache:"no-store"});
+    if(r.status===404){m.textContent="This RigDeck has no touch screen (NANO).";return;}
+    if(!r.ok){m.textContent="The board could not take it ("+r.status+").";return;}
+    const buf=await r.arrayBuffer(),v=new DataView(buf);
+    if(v.getUint16(0,true)!==0x4d42||v.getUint16(28,true)!==16){m.textContent="Not a screenshot the page knows.";return;}
+    const off=v.getUint32(10,true),w=v.getInt32(18,true),h0=v.getInt32(22,true),h=Math.abs(h0),stride=Math.ceil(w*2/4)*4;
+    const cv=document.createElement("canvas");cv.width=w;cv.height=h;
+    const cx=cv.getContext("2d"),img=cx.createImageData(w,h),d=img.data;
+    for(let y=0;y<h;y++){const row=off+(h0<0?y:h-1-y)*stride;
+      for(let x=0;x<w;x++){const px=v.getUint16(row+x*2,true),i=(y*w+x)*4;
+        d[i]=(px>>11&31)*255/31;d[i+1]=(px>>5&63)*255/63;d[i+2]=(px&31)*255/31;d[i+3]=255;}}
+    cx.putImageData(img,0,0);
+    const png=await new Promise(res=>cv.toBlob(res,"image/png"));
+    const t=new Date(),p=n=>String(n).padStart(2,"0");
+    const a=document.createElement("a");a.href=URL.createObjectURL(png);
+    a.download=dlName(t.getFullYear()+p(t.getMonth()+1)+p(t.getDate())+"-"+p(t.getHours())+p(t.getMinutes()),"screen","png");
+    document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+    m.textContent=`Saved: ${a.download} (${w} x ${h}, ${Math.round(png.size/1024)} kB).`;
+  }catch(e){m.textContent="No answer from the board.";}
+  finally{b.disabled=false;}
 };
 $("dgRecent").onclick=async()=>{
   try{const t=await (await fetch("/api/recentlog",{cache:"no-store"})).text();

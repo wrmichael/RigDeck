@@ -16,7 +16,7 @@ roadmap) and Claude Code on Wayne's PC (builds, flashing, crash lookups). Both p
 
 ## Current state (2026-12-18)
 - Stable is 1.1.69 (released 2026-12-18, heap check off; the Beta channel carries the same images). The repo is at
-  1.1.73-beta (secure page RAM): the next change goes into 1.1.73-beta or later, never 1.1.69. Pull first.
+  1.1.74-beta (screenshot button): the next change goes into 1.1.74-beta or later, never 1.1.69. Pull first.
 - 1.1.73-beta (Wayne, 2026-12-19: "yes" to the three changes): HTTPS task stack in PSRAM (task_caps); every
   handler on the HTTPS server runs in a task of its own per request, 8 kB internal stack (auth.cpp gate),
   because flash writes assert on a PSRAM stack (esp_execute_shared_stack_function was tried: it crashed .95,
