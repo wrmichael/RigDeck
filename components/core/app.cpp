@@ -3160,6 +3160,7 @@ std::string App::command(const std::string& c, const std::map<std::string, std::
         if (n.txLevel != cfg.txLevel && !levelModel_.empty()) n.rememberLevel(levelModel_, n.txLevel);   // per radio
         bool newStation = fileCall(n.call) != station_;
         if (newStation && txState_ == ST_TX) return err("Change the callsign when not transmitting");
+        bool msetChanged = n.msetOn != cfg.msetOn;
         cfg = n;
         if (secretsFn) secretsFn({cfg.apPass, cfg.staPass, cfg.mailPass});
         if (mode_ != DM_CW) { cwDecFreq_ = cfg.cwDecFreq; cwDecFreqDirty_ = true; }
@@ -3173,6 +3174,12 @@ std::string App::command(const std::string& c, const std::map<std::string, std::
         syncSeq();
         if (!cfg.save(dir_ + "/settings.txt")) return err("Could not save settings");
         logLine("settings saved: " + diff);
+        if (msetChanged && radio.connected()) {                      // another macro set: the CW being sent stops (Wayne)
+            bool wasRpt = !rptText_.empty();
+            stopRepeat(wasRpt ? "macro set changed" : nullptr);
+            radio.stopCw();
+            if (wasRpt) status("CW repeat stopped: macro set changed");
+        }
         if (staChanged && wifiControl) wifiControl(!cfg.staSsid.empty());
         // A logger address on neither of RigDeck's networks is most likely a typo (e.g. 196. for 192.).
         std::string warn;

@@ -8,6 +8,8 @@
   fixed yet: each label draw now notes its text (first 40 characters), length, selection and place, and the
   stall report starts with what the draw threads were drawing, then the running tasks (the report holds 2.5 kB,
   1.5 kB before).
+- Changing the macro set (the set button on the SSB/CW screen, or the web page) stops the CW being sent and a
+  repeating macro.
 - The settings log no longer lists a setting written another way as a change (civAddr 136 and 0x88).
 
 ## 1.1.77-beta
