@@ -39,3 +39,8 @@ if(NOT CMAKE_BUILD_EARLY_EXPANSION)
         target_add_binary_data(${COMPONENT_LIB} "${gz}" BINARY)
     endforeach()
 endif()
+if(CONFIG_IC7100_DISPLAY)
+    # The stall detector notes what each LVGL draw thread is drawing (stallwd.cpp)
+    target_link_libraries(${COMPONENT_LIB} INTERFACE "-Wl,--wrap=lv_draw_label_iterate_characters"
+        "-Wl,-u,__wrap_lv_draw_label_iterate_characters")
+endif()

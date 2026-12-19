@@ -1,5 +1,15 @@
 # Changes
 
+## 1.1.78-beta
+- **Touch screen freeze: the stall detector caught it (mobile unit, 2026-12-19 18:45 UTC).** After a CW macro
+  was sent and the macro set button was tapped (General to POTA) on the SSB/CW screen, one of LVGL's draw threads
+  kept running inside its text drawing (lv_draw_label_iterate_characters, with the text-selection path on its
+  stack) and the screen stopped; the control loop went on. 1.1.77's detector restarted the board after 30 s. Not
+  fixed yet: each label draw now notes its text (first 40 characters), length, selection and place, and the
+  stall report starts with what the draw threads were drawing, then the running tasks (the report holds 2.5 kB,
+  1.5 kB before).
+- The settings log no longer lists a setting written another way as a change (civAddr 136 and 0x88).
+
 ## 1.1.77-beta
 From the mobile unit's trip on 2026-12-19 (Wayne's report and its console logs):
 - **Fix: APRS on the main receiver left the FTX-1 (and other Yaesu radios) in DATA-U instead of DATA-FM.**

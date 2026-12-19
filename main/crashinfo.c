@@ -15,7 +15,7 @@
 #define CRASH_MAGIC 0x52444b43u
 typedef struct {
     uint32_t magic;
-    char text[1536];                                 // 640 before 1.1.77 (the stall report needs more)
+    char text[2560];                                 // 640 before 1.1.77, 1536 in 1.1.77 (the stall report)
 } crash_t;
 static __NOINIT_ATTR crash_t s_crash;
 

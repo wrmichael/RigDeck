@@ -275,7 +275,7 @@ extern "C" void app_main(void) {
                 p = e ? e + 1 : p + len;
             }
         }
-        static char crash[1560];
+        static char crash[2580];
         if (crashinfo_take(crash, sizeof crash)) {
             // In pieces: a console log line holds 256 characters (sdlog.cpp), the report up to 640.
             for (size_t at = 0, len = strlen(crash); at < len; at += 200)

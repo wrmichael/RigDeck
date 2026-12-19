@@ -22,6 +22,10 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "freertos/freertos_debug.h"
+#include "sdkconfig.h"
+#if CONFIG_IC7100_DISPLAY
+#include "lvgl.h"
+#endif
 
 static const char* TAG = "stall";
 static const int STALL_S = 30;              // App::tick and the screen refresh never take this long (DX hours set-up: 9 s)
@@ -31,6 +35,59 @@ static std::atomic<int64_t> s_beat[2];      // esp_timer microseconds of the las
 extern "C" void stallwd_beat(int which) {
     if (which >= 0 && which < 2) s_beat[which] = esp_timer_get_time();
 }
+
+#if CONFIG_IC7100_DISPLAY
+// What each LVGL draw thread is drawing (1.1.78-beta). The 2026-12-19 18:45 stall: a draw thread ("swdraw") kept
+// running inside lv_draw_label_iterate_characters, with the text-selection path on its stack, after the macro set
+// button was tapped on the SSB/CW screen. LVGL's own loops there step at least one character, so the text it was
+// given is the question: every label draw notes its text (first bytes), length, selection and place here, and the
+// stall report shows the ones still running (linker --wrap, main/CMakeLists.txt).
+struct DrawNote {
+    std::atomic<int64_t> startUs{0};
+    TaskHandle_t owner = nullptr;
+    const char* text = nullptr;
+    uint32_t len = 0, selS = 0, selE = 0;
+    int x1 = 0, y1 = 0, x2 = 0, y2 = 0;
+    char head[41] = {};
+};
+static DrawNote s_draw[3];
+extern "C" void __real_lv_draw_label_iterate_characters(lv_draw_task_t* t, const lv_draw_label_dsc_t* dsc,
+                                                        const lv_area_t* coords, lv_draw_glyph_cb_t cb);
+extern "C" void __wrap_lv_draw_label_iterate_characters(lv_draw_task_t* t, const lv_draw_label_dsc_t* dsc,
+                                                        const lv_area_t* coords, lv_draw_glyph_cb_t cb) {
+    TaskHandle_t me = xTaskGetCurrentTaskHandle();
+    DrawNote* n = nullptr;
+    for (auto& d : s_draw) if (d.owner == me) { n = &d; break; }
+    if (!n) for (auto& d : s_draw) if (!d.owner) { d.owner = me; n = &d; break; }   // (draw threads never end)
+    if (n && dsc && coords) {
+        n->text = dsc->text;
+        n->len = dsc->text_length;
+        n->selS = dsc->sel_start; n->selE = dsc->sel_end;
+        n->x1 = coords->x1; n->y1 = coords->y1; n->x2 = coords->x2; n->y2 = coords->y2;
+        size_t k = 0;
+        if (dsc->text)
+            for (; k < 40 && dsc->text[k]; k++) { unsigned char c = (unsigned char)dsc->text[k]; n->head[k] = c >= 0x20 && c < 0x7f ? (char)c : '?'; }
+        n->head[k] = 0;
+        n->startUs = esp_timer_get_time();
+    }
+    __real_lv_draw_label_iterate_characters(t, dsc, coords, cb);
+    if (n) n->startUs = 0;
+}
+static void drawNotes(std::string& o) {
+    int64_t now = esp_timer_get_time();
+    char b[160];
+    for (auto& d : s_draw) {
+        int64_t s = d.startUs;
+        if (!s || !d.owner) continue;
+        snprintf(b, sizeof b, " | %s drawing text for %d ms: len %lu sel %lu-%lu at %d,%d-%d,%d ptr %p \"%s\"",
+                 pcTaskGetName(d.owner), (int)((now - s) / 1000), (unsigned long)d.len, (unsigned long)d.selS,
+                 (unsigned long)d.selE, d.x1, d.y1, d.x2, d.y2, d.text, d.head);
+        o += b;
+    }
+}
+#else
+static void drawNotes(std::string&) {}
+#endif
 
 extern "C" char _text_start[], _text_end[], _iram_text_start[], _iram_text_end[];
 static bool isCode(uint32_t v) {
@@ -67,13 +124,16 @@ static void report(int which, int64_t ageUs) {
     std::string o = std::string("stall: ") + (which == STALL_CONTROL ? "the control loop" : "the touch screen") +
                     " did not run for " + std::to_string((int)(ageUs / 1000000)) + " s (other: " +
                     std::to_string(s_beat[1 - which] ? (int)((esp_timer_get_time() - s_beat[1 - which]) / 1000) : -1) +
-                    " ms ago); tasks:";
+                    " ms ago)";
+    drawNotes(o);                            // what the screen's draw threads were drawing (display boards)
+    o += "; tasks:";
     static TaskSnapshot_t snap[48];
     UBaseType_t tcbSize = 0;
     o.reserve(2048);
     vTaskSuspendAll();                       // a still picture of every task's state
     UBaseType_t n = uxTaskGetSnapshotAll(snap, 48, &tcbSize);
-    std::string blocked, rest;
+    std::string running, blocked, rest;      // running ones first: a busy loop is the likely one
+    running.reserve(600);
     blocked.reserve(1600);                   // (no growing while the scheduler is held)
     rest.reserve(400);
     for (UBaseType_t i = 0; i < n; i++) {
@@ -81,10 +141,11 @@ static void report(int which, int64_t ageUs) {
         // Details for RigDeck's and the drivers' tasks; the system's own (idle, timers, ipc) by name only.
         bool sys = nm && (!strncmp(nm, "IDLE", 4) || !strncmp(nm, "ipc", 3) || !strcmp(nm, "Tmr Svc") ||
                           !strcmp(nm, "esp_timer") || !strcmp(nm, "stallwd"));
-        describe(snap[i], sys ? rest : blocked, !sys);
+        eTaskState st = eTaskGetState((TaskHandle_t)snap[i].pxTCB);
+        describe(snap[i], sys ? rest : (st == eRunning || st == eReady) ? running : blocked, !sys);
     }
     xTaskResumeAll();
-    o += blocked + rest;
+    o += running + blocked + rest;
     ESP_LOGE(TAG, "%.240s", o.c_str());
     crashinfo_note(o.c_str());
 }

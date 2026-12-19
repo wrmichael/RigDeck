@@ -2480,6 +2480,11 @@ static std::string settingsDiff(const Settings& cur, const std::map<std::string,
         if (kv.first == "c" || kv.first == "msetFor") continue;
         auto f = old.find(kv.first);
         if (f != old.end() && f->second == kv.second) continue;
+        if (f != old.end() && !f->second.empty() && !kv.second.empty()) {   // the same number written another way (0x88, 136)
+            char *e1 = nullptr, *e2 = nullptr;
+            long a1 = strtol(f->second.c_str(), &e1, 0), a2 = strtol(kv.second.c_str(), &e2, 0);
+            if (!*e1 && !*e2 && a1 == a2) continue;
+        }
         bool secret = kv.first.find("Pass") != std::string::npos;
         if (n++ < 12) o += (o.empty() ? "" : "; ") + kv.first + (secret ? " (changed)" : ": " + cut(f == old.end() ? "" : f->second) + " -> " + cut(kv.second));
     }
