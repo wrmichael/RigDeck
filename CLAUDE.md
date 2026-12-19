@@ -34,7 +34,11 @@ roadmap) and Claude Code on Wayne's PC (builds, flashing, crash lookups). Both p
   (-Wl,--wrap, main/CMakeLists.txt) and the stall report names the text being drawn. Wayne could not repeat it
   at home (9 set changes, 9 CQs). Changing the macro set stops CW (Wayne). 1.1.79-beta: items (1) and (2) below
   are built (settings aprsTrack, aprsTrackKeep; App::trackTick, aprsTracked_, RigDeck/tracked.txt; not yet
-  seen on the air or in the simulator). Items (3) and (4) are next.
+  seen on the air or in the simulator). Items (3) and (4) built too (same 1.1.79-beta): mailbox RigDeck/mailbox.txt
+  (aprsMsgAdd, aprsdel, aprsmailtext, mailer_start "aprsin"/"aprsout"); Share: web #share;w=log|aprsin|aprsout box,
+  touch screen QR code (CONFIG_LV_USE_QRCODE=y in the PC's sdkconfig and sdkconfig.defaults.esp32p4; HTTPS
+  started from a task in web.cpp, not the LVGL task). **7B image 1.1.79-beta: 30 kB left in the 3 MB partition**:
+  compile more files with -Os before the next feature.
 - **Next, decided by Wayne 2026-12-19:** (1) Map tracking setting (APRS): Off / This unit only /
   This unit and APRS stations, without APRS mode having to be on (own trail from GPS; stations from APRS heard).
   (2) "Track call" on a station (map or list): keeps its trail while it moves, until stopped or a restart; an APRS
