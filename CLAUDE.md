@@ -14,10 +14,29 @@ roadmap) and Claude Code on Wayne's PC (builds, flashing, crash lookups). Both p
   directions that were not taken, and nothing guessed written as fact: guesses go to Wayne as questions.
 - New features: update docs/guide.html and the CHANGELOG with them.
 
-## Current state (2026-12-18)
-- Stable is 1.1.69 (released 2026-12-18, heap check off; the Beta channel carries the same images). The repo is at
-  1.1.76-beta (secure page request task): the next change goes into 1.1.76-beta or later, never 1.1.69. Pull
-  first.
+## Current state (2026-12-19)
+- Stable is 1.1.69 (released 2026-12-18, heap check off). The repo is at 1.1.77-beta (mobile unit fixes from the
+  2026-12-19 trip; source pushed, release images not yet published to docs/ at the time of writing: check
+  docs/manifest.json). The next change goes into 1.1.77-beta or later. Pull first.
+- 1.1.77-beta (PC session, Wayne's list from the 2026-12-19 trip): Yaesu APRS FM-D fix (cat.cpp tSetMode counts the
+  mode just sent; Yaesu read-back check; APRS held while not FM-D); web Save no longer copies one macro set over
+  another (msetFor, state "mset"); stall detector main/stallwd.cpp (control loop + LVGL timer beats, 30 s, task
+  dump into the crash report, restart); CW sends and settings saves logged; DX badge (touch screen header, web
+  header); drop-down styling. Open from that trip: the freezes (3+, mobile unit, screen kept, log stopped, once
+  right after the radio dropped off USB at 16:18 UTC): wait for a "last crash: stall" report; suspects in
+  usb_radio.cpp cdcEvent (s_cdcMtx portMAX_DELAY) and managed cdc_acm_host_close (ESP_ERROR_CHECK on endpoint
+  reset). Every start on 2026-12-19 was "power on": the gravel-road reset was the board losing power (the radio's
+  loose plug, during TX). Mobile unit's internal DMA RAM still drops 12-14 kB in one step while away from home
+  Wi-Fi (Wi-Fi/USB background, not RigDeck's own allocations).
+- **Next, decided by Wayne 2026-12-19 (not built yet):** (1) Map tracking setting (APRS): Off / This unit only /
+  This unit and APRS stations, without APRS mode having to be on (own trail from GPS; stations from APRS heard).
+  (2) "Track call" on a station (map or list): keeps its trail while it moves, until stopped or a restart; an APRS
+  setting makes tracked stations survive a restart. (3) APRS messages as a mailbox: Inbox / Outbox, delete from the
+  box; the record stays in the aprs_YYYYMMDD.txt day files (they already log every packet heard and sent), so no
+  separate archive; email the messages. (4) Share: one button with the share icon (box with an up arrow) that
+  starts the secure page (HTTPS) when needed and opens the phone's share menu, on both screens (Wayne: "if it's
+  wrong we can change it later").
+- Board .95 (QMX) left for another project (Wayne, 2026-12-19); the watcher polls 103 68 53 94.
 - 1.1.76-beta: the HTTPS server's handlers run in ONE request task (auth.cpp, static, 6 kB internal stack),
   created at HTTPS start and deleted at stop (https_srv.cpp). A task per request (1.1.73-1.1.75) crashed .95 in
   an overnight soak (assert multi_heap_free in vTaskDelete; before that, self-deleted stacks piled up to 6 kB
