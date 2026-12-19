@@ -1,5 +1,21 @@
 # Changes
 
+## 1.1.75-beta
+- **Fix: random numbers on the board were not random.** On these boards (ESP32-P4 v3.2, ESP-IDF 6.1) the chip's
+  random number register reads one fixed value at every read and after every restart, and ESP-IDF's random
+  function mixed it only with a slow timer. Everything that needs random numbers used that: the secure login's
+  tokens and password salt (from 1.1.72-beta), the secure page's certificate key, and TLS on the board (its
+  connections to the internet, the secure page). RigDeck now makes its own: at start it hashes 4096 readings of
+  the chip's noise counter (SHA-256), and the console log says how much they vary ("random numbers: TRNG noise
+  counter, 4.6 bits per reading" on .95). The secure page gets a new certificate (the browser asks once more);
+  logins from 1.1.72-1.1.74 still work until a new password is set (Settings, Secure login). The secure login
+  also starts its crypto library at power-on now, and a password is not set if its hash cannot be computed.
+- Fix (from 1.1.72-beta): with the secure login on, installing Wi-Fi chip firmware from the page was refused
+  (the upload did not carry the login).
+- Fix (from 1.1.72-beta): in a browser that has logged in once (secure login), downloads the page makes itself
+  (the screenshot, the recent log, exports) failed with a download error: the page added the login to their
+  blob: address as well. Seen by Wayne on the PC with the screenshot button.
+
 ## 1.1.74-beta
 - **Screenshot button** on the web page (Settings, Diagnostics, "Screenshot of the touch screen (PNG)", Wayne):
   saves what the 7-inch touch screen shows as a PNG (about 30 kB instead of the 1.2 MB BMP), named with the

@@ -722,6 +722,7 @@ const withK=u=>AUTH.k?u+(u.includes("?")?"&":"?")+"k="+AUTH.k:u;
 const hashK=()=>AUTH.k?";k="+AUTH.k:"";
 document.addEventListener("click",e=>{const a=e.target.closest&&e.target.closest("a[href]");if(!a||!AUTH.k)return;
   let url;try{url=new URL(a.href,location.href);}catch(_){return;}
+  if(!/^https?:$/.test(url.protocol))return;        // blob: downloads made by the page itself
   if(url.origin!==location.origin||url.pathname===location.pathname&&url.hash||url.searchParams.has("k"))return;
   url.searchParams.set("k",AUTH.k);a.href=url.toString();},true);
 let loginShown=false;
@@ -2105,7 +2106,7 @@ function wcSend(blob){
   const m=$("wcMsg");
   wcBusy=true;$("wcGo").disabled=$("wcNet").disabled=true;
   const x=new XMLHttpRequest();let sentAll=false;
-  x.open("POST","/api/wifichip");x.timeout=300000;
+  x.open("POST","/api/wifichip");x.timeout=300000;if(AUTH.k)x.setRequestHeader("X-RD-Auth",AUTH.k);   // secure login
   x.upload.onprogress=e=>{if(e.lengthComputable){m.textContent=`Sending ${Math.round(e.loaded*100/e.total)} %`;sentAll=e.loaded>=e.total;}};
   const end=t=>{m.textContent=t;wcBusy=false;$("wcGo").disabled=$("wcNet").disabled=false;};
   x.onload=()=>{let j={};try{j=JSON.parse(x.responseText);}catch(e){}

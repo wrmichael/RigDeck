@@ -17,6 +17,7 @@
 #include <atomic>
 #include <vector>
 #include "esp_log.h"
+#include "esp_random.h"
 #include "esp_heap_caps.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
@@ -63,17 +64,21 @@ static void save() {
     nvs_close(h);
 }
 
-static void hashPw(const std::string& pw, const uint8_t* salt, uint8_t* out32) {
+// false: the hash could not be computed (then nothing is compared or saved).
+static bool hashPw(const std::string& pw, const uint8_t* salt, uint8_t* out32) {
     uint8_t buf[48];
     size_t n = 0;
     memcpy(buf, salt, 16);
-    psa_hash_compute(PSA_ALG_SHA_256, (const uint8_t*)pw.data(), pw.size(), buf + 16, 32, &n);   // first round
+    if (psa_crypto_init() != PSA_SUCCESS ||
+        psa_hash_compute(PSA_ALG_SHA_256, (const uint8_t*)pw.data(), pw.size(), buf + 16, 32, &n) != PSA_SUCCESS || n != 32)
+        return false;
     for (int i = 0; i < 10000; i++) {
         uint8_t in[48];
         memcpy(in, buf, 48);
-        psa_hash_compute(PSA_ALG_SHA_256, in, 48, buf + 16, 32, &n);
+        if (psa_hash_compute(PSA_ALG_SHA_256, in, 48, buf + 16, 32, &n) != PSA_SUCCESS) return false;
     }
     memcpy(out32, buf + 16, 32);
+    return true;
 }
 
 static bool sameBytes(const uint8_t* a, const uint8_t* b, size_t n) {   // constant time
@@ -94,7 +99,7 @@ static bool hexToken(const char* s, uint8_t* out) {
 
 static std::string newToken() {
     Tok t;
-    psa_generate_random(t.k, sizeof t.k);
+    esp_fill_random(t.k, sizeof t.k);                    // the chip's hardware random number generator
     t.exp = clk::valid() ? clk::utcMs() / 1000 + TOK_S : 0;
     if (s_ntok == NTOK) { memmove(s_tok, s_tok + 1, (NTOK - 1) * sizeof(Tok)); s_ntok--; }   // the oldest goes
     s_tok[s_ntok++] = t;
@@ -211,8 +216,11 @@ static esp_err_t hAuth(httpd_req_t* req) {
             bool open = !(s_app->cfg.loginOn && s_pwSet);
             if (!open && !authed) return deny(req);
             if (pw.size() < 6) return sendJson(req, "{\"ok\":false,\"err\":\"at least 6 characters\"}");
-            psa_generate_random(s_pw, 16);
-            hashPw(pw, s_pw, s_pw + 16);
+            uint8_t salt[16], h[32];
+            esp_fill_random(salt, sizeof salt);
+            if (!hashPw(pw, salt, h)) return sendJson(req, "{\"ok\":false,\"err\":\"could not compute the password hash: nothing changed\"}");
+            memcpy(s_pw, salt, 16);
+            memcpy(s_pw + 16, h, 32);
             s_pwSet = true;
             s_ntok = 0;                                          // a new password: every old login ends
             s_fails = 0;
@@ -223,8 +231,8 @@ static esp_err_t hAuth(httpd_req_t* req) {
         }
         if (mono < s_lockUntil) return sendJson(req, "{\"ok\":false,\"err\":\"too many tries: wait 30 s\"}");
         uint8_t h[32];
-        hashPw(pw, s_pw, h);
-        if (!s_pwSet || !sameBytes(h, s_pw + 16, 32)) {
+        bool hashed = s_pwSet && hashPw(pw, s_pw, h);
+        if (!hashed || !sameBytes(h, s_pw + 16, 32)) {
             if (++s_fails >= 5) { s_fails = 0; s_lockUntil = mono + 30000; }
             ESP_LOGW(TAG, "secure login: wrong password");
             return sendJson(req, "{\"ok\":false,\"err\":\"wrong password\"}");
@@ -259,7 +267,10 @@ static esp_err_t hAuth(httpd_req_t* req) {
     return sendJson(req, "{\"ok\":false,\"err\":\"unknown act\"}");
 }
 
-void auth_init(App& app) { s_app = &app; }
+void auth_init(App& app) {
+    s_app = &app;
+    psa_crypto_init();                                   // the password hash (before 1.1.75 it was started only
+}                                                        // by a new certificate or an update)
 
 // ---- the gate in front of every handler not on the open list --------------------------------------------------
 // The same wrapper runs every handler of the secure page (https) in a task of its own with a stack in internal

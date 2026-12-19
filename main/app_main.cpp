@@ -1,3 +1,7 @@
+extern "C" void rng_seed(void);
+extern "C" void rng_report(void);
+#include "esp_rom_sys.h"
+#include "bootloader_random.h"
 #include <string>
 #include <atomic>
 // RigDeck - ESP-IDF entry point.
@@ -193,6 +197,13 @@ static void controlTask(void*) {
 extern "C" void app_main(void) {
     crashinfo_tail_save(esp_reset_reason() != ESP_RST_POWERON);   // the previous run's last lines (before new ones come)
 #if CONFIG_IDF_TARGET_ESP32P4
+    // The hardware random number generator's noise sources (the bootloader turns them on and off again; the P4 has
+    // no radio of its own). rng.c takes its random numbers from them (found 2026-12-19, 1.1.75-beta).
+    bootloader_random_enable();
+#endif
+    rng_seed();                                       // random numbers from the TRNG noise counter (rng.c): the RNG
+                                                      // data register reads one fixed value on these chips
+#if CONFIG_IDF_TARGET_ESP32P4
     sdlog_capture();                                  // console log text is kept from here on (for the card)
 #endif
     esp_err_t err = nvs_flash_init();
@@ -242,6 +253,7 @@ extern "C" void app_main(void) {
     s_app.begin("/fs", logDir);
     ESP_LOGI(TAG, "RigDeck %s, call=%s grid=%s, free heap %u kB", s_app.fwVersion.c_str(), s_app.cfg.call.c_str(), s_app.cfg.grid.c_str(),
              (unsigned)(heap_caps_get_free_size(MALLOC_CAP_DEFAULT) / 1024));
+    rng_report();                                     // how much the random number source varies (rng.c)
     {
         static const char* const kReset[] = {"unknown", "power on", "external pin", "software restart", "crash", "interrupt watchdog",
                                              "task watchdog", "other watchdog", "deep sleep", "brownout", "SDIO", "USB", "JTAG",

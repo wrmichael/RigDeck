@@ -19,6 +19,7 @@
 #include <mutex>
 #include "esp_log.h"
 #include "esp_heap_caps.h"
+#include "esp_random.h"
 #include "esp_https_server.h"
 #include "esp_netif.h"
 #include "esp_mac.h"
@@ -68,7 +69,7 @@ static bool loadCert() {
         out.resize(n - 1);
         return true;
     };
-    bool ok = get("crt2", s_crt) && get("key2", s_key) && get("ips", s_ips) && nvs_get_i64(h, "exp", &s_exp) == ESP_OK;
+    bool ok = get("crt4", s_crt) && get("key4", s_key) && get("ips", s_ips) && nvs_get_i64(h, "exp", &s_exp) == ESP_OK;
     nvs_close(h);
     return ok;
 }
@@ -78,7 +79,9 @@ static void saveCert() {
     if (nvs_open("https", NVS_READWRITE, &h) != ESP_OK) return;
     nvs_erase_key(h, "crt");                          // 1.1.70-beta's certificate (refused by Safari)
     nvs_erase_key(h, "key");
-    if (nvs_set_str(h, "crt2", s_crt.c_str()) == ESP_OK && nvs_set_str(h, "key2", s_key.c_str()) == ESP_OK &&
+    for (const char* k : {"crt2", "key2", "crt3", "key3"})   // 1.1.71-1.1.75: keys made from weak random numbers
+        nvs_erase_key(h, k);                          // (rng.c)
+    if (nvs_set_str(h, "crt4", s_crt.c_str()) == ESP_OK && nvs_set_str(h, "key4", s_key.c_str()) == ESP_OK &&
         nvs_set_str(h, "ips", s_ips.c_str()) == ESP_OK && nvs_set_i64(h, "exp", s_exp) == ESP_OK)
         nvs_commit(h);
     nvs_close(h);
@@ -111,7 +114,7 @@ static bool makeCert(const std::string& ips) {
     esp_read_mac(mac, ESP_MAC_BASE);
     char name[64];
     snprintf(name, sizeof name, "CN=RigDeck %02X%02X%02X,O=RigDeck", mac[3], mac[4], mac[5]);
-    psa_generate_random(serial, sizeof serial);
+    esp_fill_random(serial, sizeof serial);
     serial[0] &= 0x7F;                               // a positive number
     if (!serial[0]) serial[0] = 1;
 
