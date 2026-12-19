@@ -1,5 +1,31 @@
 # Changes
 
+## 1.1.77-beta
+From the mobile unit's trip on 2026-12-19 (Wayne's report and its console logs):
+- **Fix: APRS on the main receiver left the FTX-1 (and other Yaesu radios) in DATA-U instead of DATA-FM.**
+  RigDeck sent FM and then, at once, "data on", which it worked out from the mode the radio had last reported
+  (USB or CW, as the radio had not answered yet): the second command put the radio in DATA-U. APRS messages sent
+  that way went out as SSB audio and were never acknowledged. Now the mode just sent counts until the radio
+  answers, Yaesu radios get the same read-back check as Icom ones (the mode is sent again up to 3 times), and
+  APRS and packet frames are held while the radio does not read FM with DATA ("APRS held" on the status line and
+  in the log, the mode sent again every 30 s). APRS on the FTX-1's SUB was not affected.
+- **Fix: saving Settings on the web page could copy one CW macro set over another.** The page loaded the six macro
+  fields once; when the set was then changed on the touch screen, Save wrote the old set's fields into the new
+  set (the POTA set got the General macros, "CQ fp"). Now the page loads the set chosen on the device into the
+  fields and says so, the board refuses a Save made with another set's fields (nothing is saved), and Settings
+  names the set the six fields belong to.
+- **Stall detector.** The touch screen froze several times (picture kept, no touches, console log stopped, no
+  crash), once right after the radio dropped off USB; pulling the power lost the crash record. Now the control
+  loop and the touch screen report every second that they run; when one has not for 30 seconds, the board writes
+  every task's state and where it waits (addresses to look up in the build's ELF) into the crash report and
+  restarts. After the restart the console log has "last crash: stall: ..." and the last lines from before it.
+- The console log records each CW macro sent (set, button, text, long press) and typed CW text, and each settings
+  save with the settings it changed ("settings saved: key: old -> new"; passwords only named).
+- **DX badge** in the top line of the touch screen and the web page while DX hours is on: green in a window, grey
+  waiting for the next one, amber when it cannot work (no cty.dat). Tap or click it for the times (Wayne).
+- Web page: drop-down lists look like lists, with a lighter background than text boxes and an amber arrow drawn
+  by the page (the same in every browser), so they are not taken for text boxes (Wayne).
+
 ## 1.1.76-beta
 - **Fix (from 1.1.73-beta): a board could crash while the secure page was in use** (found by an overnight test on
   .95, polling the secure page like a browser: a heap check stopped it after about 3 minutes). Each request on

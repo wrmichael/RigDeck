@@ -1272,7 +1272,8 @@ void App::tick() {
             else rptNext_ = mono + macroMs(rptText_) + cfg.macroRptSec * 1000LL;
         }
     }
-    if (modeWant_ && mono >= modeCheckAt_ && radio.connected() && txState_ != ST_TX && radio.proto.load() == RP_CIV) {
+    bool modeReadBack = radio.proto.load() == RP_CIV || radio.proto.load() == RP_YAESU;   // mode and DATA read back
+    if (modeWant_ && mono >= modeCheckAt_ && radio.connected() && txState_ != ST_TX && modeReadBack) {
         int rm = radio.mode.load(), rd = radio.dataMode.load();
         if (rm == modeWant_ && rd == 1) {
             if (modeTries_) logLine("radio mode: " + std::string(modeWant_ == 5 ? "FM-D" : "USB-D") + " taken after " + std::to_string(modeTries_) + " repeat(s)");
@@ -1289,7 +1290,7 @@ void App::tick() {
             if (modeWant_ == 5) { radio.setMode(5, 1); radio.setData(true); } else radio.setUsbData();
             modeCheckAt_ = mono + 2500;
         }
-    } else if (modeWant_ && radio.proto.load() != RP_CIV) modeWant_ = 0;
+    } else if (modeWant_ && !modeReadBack) modeWant_ = 0;
     if (bandReqHz_ && radio.connected() && txState_ != ST_TX) {    // (a mode change during a transmission: after it)
         radio.setFreq((uint64_t)bandReqHz_);
         if (mode_ == DM_APRS) { radio.setMode(5, 1); radio.setData(true); }   // FM with DATA: the USB audio goes to the modulator
@@ -1298,7 +1299,8 @@ void App::tick() {
         // Check what the radio took. 2026-12-12, IC-7100: switching to FT8/FT4 left it in USB without DATA, and to
         // APRS in USB-D instead of FM-D (a band change makes the radio load that band's last mode, which can land
         // after our mode command). Read back after a moment and send the mode again (up to 3 times).
-        modeWant_ = radio.proto.load() == RP_CIV ? (mode_ == DM_APRS ? 5 : 1) : 0;   // Icom CI-V (mode and DATA read back)
+        // Icom CI-V and Yaesu (mode and DATA read back; Yaesu from 1.1.77-beta)
+        modeWant_ = radio.proto.load() == RP_CIV || radio.proto.load() == RP_YAESU ? (mode_ == DM_APRS ? 5 : 1) : 0;
         modeTries_ = 0;
         modeCheckAt_ = mono + 2500;
         if (radio.proto == RP_NONE && cfg.dialHz != bandReqHz_) {   // no CAT: remember the dial for the next start
@@ -1793,6 +1795,22 @@ void App::aprsTick(int64_t mono) {                                 // mtx_ held,
     if (!aprsClearSince_) aprsClearSince_ = mono + 300 + (mono % 7) * 100;
     if ((aprsOut_.empty() && pktOut_.empty()) || mono < aprsClearSince_ || mono - aprsLastTx_ < (pktOut_.empty() ? 3000 : 1000)) return;
     if (!radio.connected() || !usbAudio) return;
+    // Never APRS in the wrong mode: a radio that reads its mode back must be in FM-D, or the packets go out as
+    // SSB audio no APRS station can decode (FTX-1, 2026-12-19: three messages unanswered in DATA-U). Hold them,
+    // set FM-D again (the read-back check above), and say so every 30 s until the radio takes it.
+    if (onAprs && (radio.proto.load() == RP_CIV || radio.proto.load() == RP_YAESU) &&
+        (radio.mode.load() != 5 || radio.dataMode.load() != 1)) {
+        if (!modeWant_ && mono >= aprsModeNag_) {                     // (not while the check after a switch runs)
+            aprsModeNag_ = mono + 30000;
+            logLine("APRS held: the radio reads mode " + std::to_string(radio.mode.load()) + " data " +
+                    std::to_string(radio.dataMode.load()) + ", not FM-D; setting FM-D again");
+            status("APRS held: radio not in FM-D (setting it again; or set DATA-FM on the radio)");
+            radio.setMode(5, 1);
+            radio.setData(true);
+            modeWant_ = 5; modeTries_ = 0; modeCheckAt_ = mono + 2500;
+        }
+        return;                                                    // packet frames too: they need FM as well
+    }
     std::vector<std::vector<uint8_t>> frames;
     size_t np = std::min<size_t>(pktOut_.size(), 7);                     // packet frames first: a link is waiting on them
     frames.assign(pktOut_.begin(), pktOut_.begin() + (long)np);
@@ -2445,6 +2463,30 @@ void App::setMode(int m) {
     decodes_.clear();
 }
 
+// For the console log: which settings a save changes ("key: old -> new"; passwords only named).
+static std::string settingsDiff(const Settings& cur, const std::map<std::string, std::string>& a) {
+    std::map<std::string, std::string> old;
+    std::string t = cur.serialize(false);
+    for (size_t p = 0; p < t.size();) {
+        size_t nl = t.find('\n', p), eq = t.find('=', p);
+        if (nl == std::string::npos) break;
+        if (eq != std::string::npos && eq < nl) old[t.substr(p, eq - p)] = t.substr(eq + 1, nl - eq - 1);
+        p = nl + 1;
+    }
+    auto cut = [](const std::string& v) { return v.size() > 60 ? v.substr(0, 60) + "..." : v; };
+    std::string o;
+    int n = 0;
+    for (const auto& kv : a) {
+        if (kv.first == "c" || kv.first == "msetFor") continue;
+        auto f = old.find(kv.first);
+        if (f != old.end() && f->second == kv.second) continue;
+        bool secret = kv.first.find("Pass") != std::string::npos;
+        if (n++ < 12) o += (o.empty() ? "" : "; ") + kv.first + (secret ? " (changed)" : ": " + cut(f == old.end() ? "" : f->second) + " -> " + cut(kv.second));
+    }
+    if (n > 12) o += "; and " + std::to_string(n - 12) + " more";
+    return o.empty() ? "no changes" : o;
+}
+
 std::string App::command(const std::string& c, const std::map<std::string, std::string>& a) {
     if (c == "bootask" && arg(a, "item") == "log") {                   // power-up question: start a new log?
         { std::lock_guard<std::mutex> lk(mtx_); askLog_ = false; }
@@ -2756,6 +2798,9 @@ std::string App::command(const std::string& c, const std::map<std::string, std::
         if (text.size() > Radio::cwMax(radio.proto)) return err("Too long for this radio's keyer");
         stopRepeat(nullptr);
         seq.txEnabled = false;
+        logLine(c == "macro" ? "CW macro " + arg(a, "n") + " of set \"" + cfg.msetName(cfg.msetOn) + "\"" +
+                                   (arg(a, "repeat") == "1" ? " (long press)" : "") + ": " + upperTrim(text)
+                             : "CW typed: " + upperTrim(text));
         radio.sendCw(text);
         if (c == "macro" && arg(a, "repeat") == "1" && cfg.macroRptN > 1) {   // long press: send it again and again
             rptText_ = text;
@@ -3082,11 +3127,23 @@ std::string App::command(const std::string& c, const std::map<std::string, std::
         return "{\"ok\":true,\"files\":" + jnum(n) + "}";
     }
     if (c == "set") {
+        // The web page names the macro set its six macro boxes were loaded from. If the set was switched since
+        // (on the touch screen), its boxes hold another set's macros: saving them would copy that set over this one
+        // (2026-12-19, the mobile unit: the POTA set got the General macros, "CQ fp").
+        {
+            auto f = a.find("msetFor");
+            bool macros = false;
+            for (int i = 1; i <= 6; i++) if (a.count("macro" + std::to_string(i))) macros = true;
+            if (f != a.end() && macros && atoi(f->second.c_str()) != cfg.msetOn)
+                return err("The macro set was changed on the device (now \"" + cfg.msetName(cfg.msetOn) +
+                           "\"): nothing was saved. The macro boxes now show that set; check them and save again.");
+        }
+        std::string diff = settingsDiff(cfg, a);
         Settings n = cfg;
         std::string bad;
         bool wifi = false;
         for (auto& kv : a) {
-            if (kv.first == "c") continue;
+            if (kv.first == "c" || kv.first == "msetFor") continue;
             if (!n.set(kv.first, kv.second)) bad += (bad.empty() ? "" : ", ") + kv.first;
             else if (kv.first.compare(0, 2, "ap") == 0 || kv.first.compare(0, 3, "sta") == 0) wifi = true;
         }
@@ -3110,6 +3167,7 @@ std::string App::command(const std::string& c, const std::map<std::string, std::
         radio.addr = (uint8_t)cfg.civAddr;
         syncSeq();
         if (!cfg.save(dir_ + "/settings.txt")) return err("Could not save settings");
+        logLine("settings saved: " + diff);
         if (staChanged && wifiControl) wifiControl(!cfg.staSsid.empty());
         // A logger address on neither of RigDeck's networks is most likely a typo (e.g. 196. for 192.).
         std::string warn;
@@ -3391,7 +3449,7 @@ std::string App::stateJson(uint32_t sinceDecode, uint32_t sincePsk, bool withCfg
     o += "{";
     o += "\"utc\":" + jnum(now);
     o += std::string(",\"clk\":{\"ok\":") + jbool(clk::valid()) + ",\"src\":" + jstr(clk::source()) + ",\"age\":" + jnum(clk::ageMs() / 1000) + "}";
-    o += std::string(",\"mode\":\"") + modeName(mode_) + "\",\"op\":" + jnum(cfg.opMode);
+    o += std::string(",\"mode\":\"") + modeName(mode_) + "\",\"op\":" + jnum(cfg.opMode) + ",\"mset\":" + jnum(cfg.msetOn);
     if (mode_ == DM_APRS || cfg.aprsSub) o += ",\"aprs\":" + aprsJson();   // (second receiver: stations heard while in FT8)
     o += std::string(",\"radio\":{\"ser\":") + jbool(usbSerial) + ",\"aud\":" + jbool(usbAudio) + ",\"civ\":" + jbool(radio.connected());
     o += ",\"model\":" + jstr(radio.connected() ? radio.modelName() : "") + ",\"fw\":" + jstr(radio.connected() ? radioFw_ : "") + ",\"freq\":" + jnum((long long)f) + ",\"band\":" + jstr(bandName(f)) + ",\"rmode\":" + jnum(radio.mode.load()) + ",\"data\":" + jnum(radio.dataMode.load());

@@ -8,6 +8,7 @@ extern "C" void rng_report(void);
 #include "rxstream.h"
 #include "speaker.h"
 #include "platform.h"
+#include "stallwd.h"
 #include "crashinfo.h"
 #include "peers_net.h"
 #include "netdiag.h"
@@ -145,6 +146,7 @@ static void controlTask(void*) {
     int64_t lastMem = 0;
     int memRounds = 0;
     for (;;) {
+        stallwd_beat(STALL_CONTROL);                  // the stall detector (stallwd.cpp)
         s_app.tick();
         lowPointTrace(monoMs());
         netdiag_poll();
@@ -273,7 +275,7 @@ extern "C" void app_main(void) {
                 p = e ? e + 1 : p + len;
             }
         }
-        static char crash[660];
+        static char crash[1560];
         if (crashinfo_take(crash, sizeof crash)) {
             // In pieces: a console log line holds 256 characters (sdlog.cpp), the report up to 640.
             for (size_t at = 0, len = strlen(crash); at < len; at += 200)
@@ -312,4 +314,5 @@ extern "C" void app_main(void) {
     xTaskCreatePinnedToCore(decodeTask, "ft8dec", 24576, nullptr, 3, nullptr, 1);
     xTaskCreatePinnedToCore(netlogTask, "netlog", 6144, nullptr, 2, nullptr, 0);
     xTaskCreatePinnedToCore(controlTask, "control", 8192, nullptr, 8, nullptr, 0);
+    stallwd_start();
 }

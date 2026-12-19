@@ -338,6 +338,11 @@ int main() {
         CHECK(f.mode == '3' && r.mode == 3 && r.dataMode == 0);
         r.setMode(0x00, 1); run(r, 600); r.setData(true); run(r, 1000);
         CHECK(f.mode == '8' && r.mode == 0 && r.dataMode == 1);
+        // APRS: FM then DATA at once, before the radio answers (2026-12-19: ended in DATA-U, MD0C after MD04)
+        r.setUsbData(); run(r, 1000);
+        CHECK(f.mode == 'C' && r.mode == 1 && r.dataMode == 1);
+        r.setMode(0x05, 1); r.setData(true); run(r, 1000);
+        CHECK(f.mode == 'A' && r.mode == 5 && r.dataMode == 1 && sent(f, "MD0A"));
         r.setLevel(0x01, 50); run(r, 1000);
         CHECK(f.ag == 128 && r.level[0x01] == 50);
         r.setFunc(0x22, 1); run(r, 1000);

@@ -3,6 +3,7 @@
 // all later work happens in LVGL timers and event callbacks. It talks to the application only
 // through App::uiState/uiDecodes/uiSpectrum (read) and App::command (the same commands the web
 // page sends), so the screen and the web page can be used side by side.
+#include "stallwd.h"
 #include "ui.h"
 #include "app.h"
 #include "lvgl.h"
@@ -64,6 +65,9 @@ const char* kOpMap[] = {"Manual", "Auto CQ", "Auto hunt", ""};   // hunt = answe
 
 // widgets
 lv_obj_t *bCq, *lCq;
+lv_obj_t *gDxBadge, *gDxBadgeLbl;                     // DX hours badge in the header (hidden while DX hours is off)
+std::string gDxDetail;                                 // what a tap on it shows
+void onDxBadge(lv_event_t*);
 lv_obj_t *lRig, *lFreq, *lSub, *barS, *lS, *barLvl, *lLvl, *lDot[4], *lClock, *lCall, *barSlot, *canvas, *marker, *lTx, *lStatus;
 lv_obj_t *lAprsGo, *table, *bTxEn, *lTxEn, *bTune, *lTune, *mxOp, *mxMode, *mxBand, *lQso, *lMeters, *bPar, *lPar, *lLogBtn, *lPsk;
 lv_obj_t *cwStrip, *lCwDec, *lCwDecInfo;              // CW decoder strip under the band activity (FT-CW mode)
@@ -928,6 +932,7 @@ void onMacro(lv_event_t* e) {
     cmd("macro", a);
 }
 void onCwStop(lv_event_t*) { cmd("cwstop"); }
+void onDxBadge(lv_event_t*) { if (!gDxDetail.empty()) note(gDxDetail); }
 // SSB / CW choose the mode that is logged, whatever the radio says, and switch the radio too when it
 // is connected (the CW macros need it in CW).
 void onLoggerSsb(lv_event_t*) {
@@ -2271,14 +2276,16 @@ void refresh(lv_timer_t*) {
     setText(lSub, b);
     {                                                   // the RigDeck name in gold after the model: which unit this is
         static std::string shownRig = "\x01", shownModel;
+        static bool shownBadge = false;
+        bool badge = s.dxOn;                            // the DX badge takes the end of this line
         std::string model = s.model == "No CAT" ? (s.rigName.empty() ? "No CAT: tap the frequency" : "No CAT") : s.model;
-        if (s.rigName != shownRig || model != shownModel) {
-            shownRig = s.rigName; shownModel = model;
+        if (s.rigName != shownRig || model != shownModel || badge != shownBadge) {
+            shownRig = s.rigName; shownModel = model; shownBadge = badge;
             lv_point_t sz;
             lv_text_get_size(&sz, model.c_str(), &lv_font_montserrat_16, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
             int x = 262 + sz.x + (model.empty() ? 0 : 12);
             lv_obj_set_x(lRig, x);
-            lv_obj_set_width(lRig, std::max(0, 432 - x));
+            lv_obj_set_width(lRig, std::max(0, (badge ? 386 : 432) - x));
             setText(lRig, s.rigName);
         }
     }
@@ -2321,6 +2328,22 @@ void refresh(lv_timer_t*) {
         if (!s.dxMsg.empty()) dx = "   DX hours: " + s.dxMsg;
         else if (s.dxAct) dx = "   DX hours until " + when(s.dxUntil) + ": new entities only";
         else if (s.dxNext) dx = "   DX hours next " + when(s.dxNext);
+        gDxDetail = !s.dxMsg.empty() ? "DX hours: " + s.dxMsg
+                  : s.dxAct ? "DX hours until " + when(s.dxUntil) + ": Auto hunt answers only new DXCC entities"
+                  : s.dxNext ? "DX hours: next window " + when(s.dxNext) : std::string("DX hours: no window ahead");
+    }
+    {                                                    // the badge: green in a window, grey waiting, amber cannot work
+        static int shown = -1;
+        int st = !s.dxOn ? 0 : !s.dxMsg.empty() ? 3 : s.dxAct ? 1 : 2;
+        if (st != shown) {
+            shown = st;
+            if (!st) lv_obj_add_flag(gDxBadge, LV_OBJ_FLAG_HIDDEN);
+            else {
+                lv_obj_remove_flag(gDxBadge, LV_OBJ_FLAG_HIDDEN);
+                setBg(gDxBadge, st == 1 ? NXC : st == 3 ? AMB : 0x3b5060);
+                setTextColor(gDxBadgeLbl, st == 2 ? TXT : 0x0d1317);
+            }
+        }
     }
     if (s.txOn) { setText(lTx, "TX   " + s.txText); setTextColor(lTx, TXC); }
     else if (s.txEn && !s.nextText.empty()) { setText(lTx, "Next:  " + s.nextText + (s.txPar ? "   (odd slots)" : "   (even slots)") + dx); setTextColor(lTx, AMB); }
@@ -2722,6 +2745,14 @@ extern "C" void ui_create(void) {
     lv_obj_align(lCall, LV_ALIGN_BOTTOM_RIGHT, -14, -4);
     lRig = label(head, 262, 32, f16, AMB, "");          // RigDeck name (Settings), in gold after the radio model
     lv_label_set_long_mode(lRig, LV_LABEL_LONG_MODE_CLIP);
+    gDxBadge = box(head, 392, 31, 40, 22, NXC);         // DX hours: green in a window, grey waiting, amber cannot work
+    lv_obj_set_style_radius(gDxBadge, 11, 0);
+    gDxBadgeLbl = label(gDxBadge, 0, 0, f16, 0x0d1317, "DX");
+    lv_obj_center(gDxBadgeLbl);
+    lv_obj_add_flag(gDxBadge, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_flag(gDxBadge, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_ext_click_area(gDxBadge, 8);
+    lv_obj_add_event_cb(gDxBadge, onDxBadge, LV_EVENT_CLICKED, nullptr);
     lv_obj_t* lGear;
     button(head, 848, 8, 46, 46, LV_SYMBOL_SETTINGS, onOpenSettings, &lGear);
     lv_obj_center(lGear);
@@ -2852,6 +2883,7 @@ extern "C" void ui_create(void) {
     buildLogMapScreen();
     lv_timer_create(refresh, 200, nullptr);
     lv_timer_create(refreshWaterfall, 125, nullptr);
+    lv_timer_create([](lv_timer_t*) { stallwd_beat(STALL_UI); }, 1000, nullptr);   // the stall detector (stallwd.cpp)
     refresh(nullptr);
     showSplash();
 }

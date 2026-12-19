@@ -15,7 +15,7 @@
 #define CRASH_MAGIC 0x52444b43u
 typedef struct {
     uint32_t magic;
-    char text[640];
+    char text[1536];                                 // 640 before 1.1.77 (the stall report needs more)
 } crash_t;
 static __NOINIT_ATTR crash_t s_crash;
 
@@ -151,6 +151,9 @@ void __wrap_esp_restart(void) {
     }
     __real_esp_restart();
 }
+
+// A report written by RigDeck itself before it restarts (the stall detector, stallwd.cpp).
+void crashinfo_note(const char* text) { start(); put(text); }
 
 void crashinfo_planned(void) { if (s_tail.magic == TAIL_MAGIC) s_tail.planned = 1; }
 

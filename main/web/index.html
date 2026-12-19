@@ -8,6 +8,8 @@
 <title>RigDeck</title>
 <style>
 #updBox[hidden]{display:none!important}
+#dxBadge{display:inline-block;padding:2px 9px;border-radius:11px;font-weight:700;font-size:14px;cursor:pointer;background:#5fff5f;color:#0d1317}
+#dxBadge.wait{background:#3b5060;color:var(--txt)}#dxBadge.bad{background:var(--amb);color:#1a1300}#dxBadge[hidden]{display:none!important}
 #hdrUpd{width:30px;height:30px;padding:0;border-radius:50%;background:#2a7fd4;border:2px solid #8cc8ff;color:#fff;font-size:18px;font-weight:700;line-height:1;cursor:pointer;animation:updPulse 1.6s ease-in-out infinite}
 #hdrUpd[hidden]{display:none!important}
 @keyframes updPulse{0%,100%{opacity:1;box-shadow:0 0 0 0 #2a7fd4aa}50%{opacity:.45;box-shadow:0 0 0 6px #2a7fd400}}
@@ -28,6 +30,11 @@ button.danger{background:#5a1d1d;border-color:#8a2b2b}
 button.txon{background:var(--tx);border-color:var(--tx);color:#2a0000;font-weight:700}
 input,select{background:#0b1014;border:1px solid var(--line);border-radius:6px;padding:6px 8px;min-width:0}
 input:focus,select:focus,button:focus-visible{outline:2px solid var(--amb);outline-offset:1px}
+/* Drop-down lists look like lists (Wayne, 2026-12-19): lighter than a text box, an amber arrow drawn here so it
+   shows the same in every browser, a pointer on the PC. */
+select:not([multiple]){-webkit-appearance:none;appearance:none;background:#1c2831 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23f6b93b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 9px center/12px 8px;border-color:#3b5060;padding-right:30px;cursor:pointer}
+select:not([multiple]):hover{border-color:var(--amb)}
+select option{background:#1c2831;color:var(--txt)}
 header{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;padding:8px 14px;background:var(--pan);border-bottom:1px solid var(--line)}
 #freq{font:600 26px/1 var(--mono);color:var(--amb);letter-spacing:.5px}
 #freq small{font-size:13px;color:var(--dim);font-weight:400}
@@ -159,6 +166,7 @@ table.imp th{color:var(--dim);font-weight:500}
     <div class="row" style="margin:0 0 4px"><span id="mlabel" class="hint">S</span><div class="meter"><i id="m1"></i></div><span id="mval" class="hint"></span></div>
     <div class="row" style="margin:0"><span class="hint">Audio in</span><div class="meter" style="width:112px"><i id="m2"></i></div><span id="lvl" class="hint"></span></div>
   </div>
+  <span id="dxBadge" hidden title="DX hours">DX</span>
   <div class="dots"><span class="dot" id="dUsb">USB</span><span class="dot" id="dCiv">CI-V</span><span class="dot" id="dAud">Audio</span><span class="dot" id="dClk">Clock</span></div>
   <div id="clock">--:--:--</div>
   <button id="hdrUpd" type="button" hidden title="Update available">&#8593;</button>
@@ -526,6 +534,8 @@ table.imp th{color:var(--dim);font-weight:500}
       <label for="s_macroRptN">Macro repeat: times in all (1 - 999)</label><input id="s_macroRptN" inputmode="numeric" placeholder="99">
       <label for="s_cwDecFreq">CW decoder pitch, Hz (the radio's CW pitch)</label><input id="s_cwDecFreq" inputmode="numeric" placeholder="700">
       <label for="msetSel">Macro set</label><div class="row" style="margin:0"><select id="msetSel"></select><input id="msetName" maxlength="16" size="12" placeholder="Name"><button id="msetNew" title="A new set with that name, starting from the macros below">New set</button><button id="msetRen" title="Give the chosen set the name typed">Rename</button><button id="msetDel" title="Delete the chosen set">Delete</button></div>
+      <p class="hint" style="grid-column:1/-1;margin:0">Choose the set to edit or to use: the six macros below belong to the set chosen here (the touch screen's ⟳ button and the logger's list choose the same set).</p>
+      <div style="grid-column:1/-1;margin:4px 0 0;font-weight:600">Macros of the set <span id="msetEdit" style="color:var(--amb)"></span></div>
       <label for="s_macro1">CW macro 1 (Label|text)</label><input id="s_macro1" maxlength="90">
       <label for="s_macro2">CW macro 2</label><input id="s_macro2" maxlength="90">
       <label for="s_macro3">CW macro 3</label><input id="s_macro3" maxlength="90">
@@ -755,6 +765,7 @@ const BANDS={FT8:{"160":1.84,"80":3.573,"60":5.357,"40":7.074,"30":10.136,"20":1
  CW:{"160":1.835,"80":3.565,"40":7.065,"30":10.125,"20":14.065,"17":18.095,"15":21.065,"12":24.91,"10":28.065,"6":50.095,"2":144.065},
  APRS:{"2":144.39},
  PSK31:{"80":3.58,"40":7.07,"30":10.142,"20":14.07,"17":18.1,"15":21.07,"12":24.92,"10":28.12}};
+let cfgMset=0, msetSyncing=false;   // the macro set the six macro boxes in Settings were loaded from
 let rigName="", S=null, since=0, pskSince=0, cwdSince=0, cwdClrSeen=0, cfgLoaded=false, lastTx="", lastRtt=60, specSeq=-1, lastSlot=-1, busy=false;
 
 async function cmd(c,args){
@@ -773,6 +784,14 @@ function banner(t){const b=$("banner");b.textContent=t;b.style.display=t?"block"
 function hhmmss(ms){return new Date(ms).toISOString().substr(11,8);}
 function esc(s){return String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));}
 
+// DX hours badge in the header: green in a window, grey waiting, amber when it cannot work; hidden while off.
+function dxBadge(){
+  const b=$("dxBadge"),x=S.dxh;
+  if(!x){b.hidden=true;return;}
+  b.hidden=false;b.className=x.msg?"bad":x.act?"":"wait";
+  const t=dxLine(false).replace(/<[^>]+>/g,"");if(b.title!==t)b.title=t;
+}
+$("dxBadge").onclick=()=>{const t=$("dxBadge").title;if(t)banner(t);};
 // DX hours: "DX hours until 02:00 UTC" / "next Mon 22:00 UTC" / why it cannot work (S.dxh, only while it is on).
 function dxLine(sep){
   const x=S.dxh;if(!x)return "";
@@ -937,6 +956,7 @@ function render(){
   if(S.cfg&&!cfgLoaded){
     cfgLoaded=true;
     {const on=+S.cfg.talkOn===1;$("talkRow").hidden=!on;if(!on&&TK.on)talkStop("Talk is off (Settings)");}
+    cfgMset=+S.cfg.msetOn||0;
     for(const k in S.cfg){const e=$("s_"+k);if(e) e.value=k==="civAddr"?"0x"+(+S.cfg[k]).toString(16).toUpperCase():(k==="aprsFreq"||k==="pktFreq")?(+S.cfg[k]/1e6).toFixed(3):S.cfg[k];}
     for(const [id,key] of [["dvBright","bright"],["dvContrast","contrast"]]) if(S.cfg[key]!==undefined){$(id).value=S.cfg[key];$(id+"V").textContent=S.cfg[key]+" %";}
     if(S.conlog!==undefined) $("dvConsole").checked=!!S.conlog; else if(S.cfg.consoleLog!==undefined) $("dvConsole").checked=+S.cfg.consoleLog>0;
@@ -958,9 +978,20 @@ function render(){
    rcShow(r);
    const d=(qlMode?qlMode==="CW":cw||r.rmode===4||r.rmode===8)?"599":"59";$("qlRs").placeholder=$("qlRr").placeholder=d;}
   if(S.cfg){const nm=msets(),k=JSON.stringify(nm)+"/"+S.cfg.msetOn;
-    if(k!==render.mset){render.mset=k;for(const id of ["qlMset","msetSel"]){$(id).innerHTML=nm.map(([i,n])=>`<option value="${i}">${esc(n)}</option>`).join("");$(id).value=S.cfg.msetOn;}}}
+    if(k!==render.mset){render.mset=k;for(const id of ["qlMset","msetSel"]){$(id).innerHTML=nm.map(([i,n])=>`<option value="${i}">${esc(n)}</option>`).join("");$(id).value=S.cfg.msetOn;}
+      $("msetEdit").textContent="\u201c"+((S.cfg["mset"+S.cfg.msetOn]||"").split("~")[0]||"?")+"\u201d";}}
   if(S.cfg){const h=[1,2,3,4,5,6].map(i=>S.cfg["macro"+i]||"").join("\n");
     if(h!==render.mac){render.mac=h;$("qlMacros").innerHTML=h.split("\n").map((m,i)=>`<button data-macro="${i+1}" title="${esc(m.slice(m.indexOf("|")+1))} (long press: repeat)">${esc(m.split("|")[0])}</button>`).join("");}}
+  // The set was switched on the touch screen (a change between two polls, not this page's own), or a save was refused for it
+  const msetMoved=S.mset!==undefined&&S.mset!==render.seenMset&&render.seenMset!==undefined;
+  if(S.mset!==undefined)render.seenMset=S.mset;
+  if(S.mset!==undefined&&cfgMset&&S.mset!==cfgMset&&(msetMoved||cfgMset===-1)&&!msetSyncing){
+    msetSyncing=true;const quiet=cfgMset===-1;           // (after a refused save the board's message stays up)
+    freshCfg().then(c=>{if(!c.msetOn)return;S.cfg=c;msetPick(+c.msetOn);
+      if(!quiet)banner(`Macro set "${esc((c["mset"+c.msetOn]||"").split("~")[0])}" was chosen on the device: the macro boxes in Settings now show that set.`);})
+      .catch(()=>{}).finally(()=>{msetSyncing=false;});
+  }
+  dxBadge();
   if(S.cfg) $("mycall").textContent=S.cfg.call?S.cfg.call+" "+S.cfg.grid:"Set your callsign in Settings";
 }
 
@@ -1997,7 +2028,7 @@ $("qlCw").onclick=()=>{qlMode="CW";render();if(S&&S.radio.civ)cmd("rmode",{m:"03
 document.querySelectorAll("[data-wpm]").forEach(b=>b.onclick=()=>{const w=(S&&S.radio.wpm>0?S.radio.wpm:20)+(+b.dataset.wpm);cmd("cwspeed",{wpm:w});});
 $("qlStop").onclick=()=>cmd("cwstop");
 function msets(){const o=[];for(let i=1;i<=8;i++){const m=(S.cfg&&S.cfg["mset"+i])||"";if(m)o.push([i,m.split("~")[0]]);}return o;}
-function msetPick(n){const m=(S.cfg["mset"+n]||"").split("~");S.cfg.msetOn=String(n);
+function msetPick(n){const m=(S.cfg["mset"+n]||"").split("~");S.cfg.msetOn=String(n);cfgMset=+n;
   for(let i=1;i<=6;i++){S.cfg["macro"+i]=m[i]||"-|";$("s_macro"+i).value=S.cfg["macro"+i];}render.mset="";render.mac="";render();}
 async function msetUse(n){const j=await cmd("set",{msetOn:n});if(j&&j.ok)msetPick(n);}
 $("qlMset").onchange=e=>msetUse(e.target.value);
@@ -2229,7 +2260,9 @@ async function updCheck(){
 $("save").onclick=async()=>{
   const a={};
   document.querySelectorAll("#tab-set input[id^=\"s_\"],#tab-set select[id^=\"s_\"]").forEach(e=>{const k=e.id.slice(2);if(e.type==="password"&&!e.value)return;a[k]=(k==="aprsFreq"||k==="pktFreq")&&e.value?String(Math.round(parseFloat(e.value)*1e6)):e.value;});
+  if(cfgMset) a.msetFor=String(cfgMset);              // the board refuses the macros if its set has changed since
   const j=await cmd("set",a);
+  if(!j.ok&&/macro set was changed/.test(j.err||""))cfgMset=-1;   // reload the boxes from the board's set (render, next poll)
   if(j.ok){$("saveinfo").textContent=j.restart?"Saved. Restart the device to apply the hotspot changes.":"Saved.";cfgLoaded=false;render.call=undefined;}
 };
 

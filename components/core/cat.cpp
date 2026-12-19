@@ -111,6 +111,10 @@ void Radio::tSetMode(uint8_t m) {
     if (!c) { ng++; return; }
     if (proto == RP_YAESU) { sendText(std::string("MD0") + c + ";"); sendText("MD0;"); }
     else { sendText(std::string("MD") + c + ";"); sendText("MD;"); }
+    // Taken as set until the radio's answer comes: a setData() right after builds on this mode, not on the
+    // one before (FTX-1, 2026-12-19: APRS sent MD04 then MD0C, DATA-U from the old USB, and the radio stayed in DATA-U).
+    mode = m;
+    dataMode = 0;
 }
 
 void Radio::tSetData(bool on) {
