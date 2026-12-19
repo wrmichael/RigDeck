@@ -207,8 +207,12 @@ public:
     void (*secretsFn)(const std::vector<std::string>& secrets) = nullptr;
     void logLine(const std::string& s);
     // APRS for the touch screen: stations (newest first), messages, own position and channel state.
+    struct TrackPt { int64_t utc = 0; double lat = 0, lon = 0; };   // map tracking: one place a station was
+    using TrackVec = std::vector<TrackPt, PsAlloc<TrackPt>>;
     struct AprsStaView { PStr call, comment, path;      // PSRAM: up to 300 stations, copied for the touch screen
-                         double lat = 0, lon = 0, km = -1; bool pos = false; char table = '/', sym = ' '; int64_t utc = 0; int heard = 0, brg = 0; };
+                         double lat = 0, lon = 0, km = -1; bool pos = false; char table = '/', sym = ' '; int64_t utc = 0; int heard = 0, brg = 0;
+                         TrackVec trail;                        // earlier positions, oldest first (map tracking 2, tracked)
+                         bool tracked = false; };               // "Track call"
     // One of our own position beacons: where it was sent from, and the digipeater that repeated it back to us
     // ("" = not heard repeated). For the map's trail: where a digipeater picked us up and where none did.
     struct AprsTrailPt { int64_t utc = 0; double lat = 0, lon = 0; char why = 'T'; char digi[10] = {0}; };
@@ -218,6 +222,8 @@ public:
         bool dcd = false, txEn = false; int queued = 0, nextS = -1; uint32_t freq = 0, seq = 0;
         std::vector<AprsStaView, PsAlloc<AprsStaView>> st; std::vector<AprsMsgView> msgs;
         std::vector<AprsTrailPt, PsAlloc<AprsTrailPt>> trail;     // own beacons, oldest first (when aprsTrail is on)
+        TrackVec track;                                             // this unit's GPS track (map tracking 1 or 2)
+        int tracking = 0;                                           // cfg.aprsTrack
     };
     AprsView aprsView(bool withLists);
     // GPS status (touch screen: tap the clock; web page: Settings, GPS / Clock): every source RigDeck can take a
@@ -362,7 +368,21 @@ private:
     std::vector<std::vector<uint8_t>> aprsIn_;
     // Stations heard (up to 300) live in PSRAM: as std::string each one took ~300 bytes of internal RAM (small
     // allocations go there), which the USB host and Wi-Fi need; a mobile unit hearing many stations ran it down.
-    struct AprsSta { PStr call, comment, path; double lat = 0, lon = 0; bool pos = false; char table = '/', sym = ' '; int64_t utc = 0; int heard = 0; };
+    struct AprsSta { PStr call, comment, path; double lat = 0, lon = 0; bool pos = false; char table = '/', sym = ' '; int64_t utc = 0; int heard = 0;
+                     TrackVec trail; };                         // earlier positions (map tracking 2), up to kStaTrail
+    static constexpr size_t kOwnTrack = 3000, kStaTrail = 200;
+    std::deque<TrackPt, PsAlloc<TrackPt>> ownTrack_;              // this unit's GPS track (map tracking)
+    int64_t trackNextMono_ = 0;
+    void trackTick(int64_t mono);                                 // mtx_ held: a point every few seconds while moving
+    // "Track call" (1.1.78-beta): stations whose trail is kept whatever the map tracking setting, until stopped
+    // or a restart; with aprsTrackKeep on, kept on the card (tracked.txt: one "CALL utc lat lon" line per
+    // place heard) and loaded at start. mtx_ held.
+    static constexpr size_t kTrackedTrail = 1000;
+    std::set<std::string, std::less<>> aprsTracked_;
+    std::string trackedPath() const { return logDir_ + "/tracked.txt"; }
+    void trackedLoad();
+    void trackedSave();                                           // the whole file again (after a stop / keep on)
+    void trackedAppend(const std::string& call, int64_t utc, double lat, double lon);
     std::map<PStr, AprsSta, SvLess, PsAlloc<std::pair<const PStr, AprsSta>>> aprsSta_;
     struct AprsMsg { int64_t utc = 0; std::string from, to, text, id; bool out = false, acked = false; int tries = 0; int64_t nextMono = 0; };
     std::deque<AprsMsg> aprsMsgs_;

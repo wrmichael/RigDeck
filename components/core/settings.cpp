@@ -238,6 +238,8 @@ bool Settings::set(const std::string& k, const std::string& v) {
     if (k == "aprsSbTurn") return toInt(v, 5, 90, aprsSbTurn);
     if (k == "aprsSbMinTurn") return toInt(v, 5, 120, aprsSbMinTurn);
     if (k == "aprsTrail") return toInt(v, 0, 1, aprsTrail);
+    if (k == "aprsTrack") return toInt(v, 0, 2, aprsTrack);
+    if (k == "aprsTrackKeep") return toInt(v, 0, 1, aprsTrackKeep);
     if (k == "aprsSub") return toInt(v, 0, 2, aprsSub);
     if (k == "aprsSym") { if (v.size() != 2 || v[0] < 33 || v[0] > 126 || v[1] < 33 || v[1] > 126) return false; aprsSym = v; return true; }
     if (k == "aprsComment") { if (v.size() > 40) return false; for (unsigned char ch : v) if (ch < 32 || ch > 126 || ch == '|' || ch == '~') return false; aprsComment = v; return true; }
@@ -318,7 +320,7 @@ std::string Settings::serialize(bool secrets) const {
     I("dxOn", dxOn); S("dxWin", dxWin); I("dxGrey", dxGrey); I("dxGreyMin", dxGreyMin);
     S("pktCall", pktCall); s += "pktFreq=" + std::to_string(pktFreq) + "\n"; I("pktAccept", pktAccept); I("pktTxDelay", pktTxDelay); I("kissPort", kissPort); I("bbsOn", bbsOn); S("bbsCall", bbsCall);
     S("aprsCall", aprsCall); s += "aprsFreq=" + std::to_string(aprsFreq) + "\n"; I("aprsBeaconMin", aprsBeaconMin); I("aprsSmart", aprsSmart); I("aprsSbFast", aprsSbFast); I("aprsSbSlow", aprsSbSlow);
-    I("aprsSbLow", aprsSbLow); I("aprsSbHigh", aprsSbHigh); I("aprsSbTurn", aprsSbTurn); I("aprsSbMinTurn", aprsSbMinTurn); I("aprsTrail", aprsTrail);
+    I("aprsSbLow", aprsSbLow); I("aprsSbHigh", aprsSbHigh); I("aprsSbTurn", aprsSbTurn); I("aprsSbMinTurn", aprsSbMinTurn); I("aprsTrail", aprsTrail); I("aprsTrack", aprsTrack); I("aprsTrackKeep", aprsTrackKeep);
     I("aprsSub", aprsSub); S("aprsSym", aprsSym); S("aprsComment", aprsComment);
     S("aprsPath", aprsPath); S("aprsLat", aprsLat); S("aprsLon", aprsLon); I("aprsLevel", aprsLevel); S("deadmanHost", deadmanHost); S("txLevels", txLevels);
     return s;

@@ -98,6 +98,7 @@ void App::begin(const std::string& dataDir, const std::string& logDir) {
     if (secretsFn) secretsFn({cfg.apPass, cfg.staPass, cfg.mailPass});   // blanked out of the console log
     cwDecFreq_ = cfg.cwDecFreq;
     alcLoad();
+    trackedLoad();
     radio.addr = (uint8_t)cfg.civAddr;
     seq.now = [] { return clk::utcMs(); };
     seq.workedBefore = [this](const std::string& call) {        // called with mtx_ held
@@ -1118,6 +1119,7 @@ void App::tick() {
             gpsLat_ = la; gpsLon_ = lo; gpsPosMono_ = m; gpsSrc_ = "the radio's GPS";
         }
     }
+    trackTick(mono);
     {   // the radio's own clock (Yaesu FTX-1 with GPS TIME SET AUTO), with "Clock from the radio's GPS" on, while
         // nothing better has the time: no internet time and no GPS sentences in the last minute
         bool want = cfg.gpsClock && radio.proto == RP_YAESU && !ntpSynced && mono - gpsLastMono.load() > 60000;
@@ -1599,12 +1601,22 @@ void App::aprsHandle(const aprs::Frame& f) {                      // mtx_ held
     if (sit == aprsSta_.end()) sit = aprsSta_.emplace(pstr(f.src), AprsSta{}).first;
     auto& st = sit->second;
     st.call = pstr(f.src);
+    int64_t prevUtc = st.utc;                                      // (map tracking: when it was at its last position)
     st.utc = now;
     st.heard++;
     st.path.clear();
     for (const auto& d : f.path) { if (!st.path.empty()) st.path += ','; st.path.append(d.data(), d.size()); }
     aprs::Position p;
     if (aprs::parsePosition(f, p)) {
+        // map tracking 2 or a tracked call: the place it was before, when it has moved (25 m or more)
+        bool tracked = aprsTracked_.count(f.src) > 0;
+        bool moved = !st.pos || aprs::distanceKm(st.lat, st.lon, p.lat, p.lon) >= 0.025;
+        if ((cfg.aprsTrack == 2 || tracked) && st.pos && moved) {
+            st.trail.push_back({prevUtc, st.lat, st.lon});
+            size_t cap = tracked ? kTrackedTrail : kStaTrail;
+            if (st.trail.size() > cap) st.trail.erase(st.trail.begin(), st.trail.begin() + (st.trail.size() - cap));
+        }
+        if (tracked && moved) trackedAppend(f.src, now, p.lat, p.lon);
         st.pos = true; st.lat = p.lat; st.lon = p.lon; st.table = p.table; st.sym = p.symbol;
         st.comment = pstr(std::string_view(p.comment).substr(0, 60));
     } else if (!f.info.empty() && f.info[0] == '>') st.comment = pstr(std::string_view(f.info).substr(1, 60));
@@ -1627,10 +1639,11 @@ void App::aprsHandle(const aprs::Frame& f) {                      // mtx_ held
         }
         if (!m.id.empty()) aprsOut_.push_back(aprs::encodeAck(f.src, m.id));   // ack every copy, as the spec asks
     }
-    if (aprsSta_.size() > 300) {                                   // forget the station heard longest ago
-        auto old = aprsSta_.begin();
-        for (auto it = aprsSta_.begin(); it != aprsSta_.end(); ++it) if (it->second.utc < old->second.utc) old = it;
-        aprsSta_.erase(old);
+    if (aprsSta_.size() > 300) {                                   // forget the station heard longest ago (not a tracked one)
+        auto old = aprsSta_.end();
+        for (auto it = aprsSta_.begin(); it != aprsSta_.end(); ++it)
+            if (!aprsTracked_.count(std::string_view(it->first)) && (old == aprsSta_.end() || it->second.utc < old->second.utc)) old = it;
+        if (old != aprsSta_.end()) aprsSta_.erase(old);
     }
 }
 
@@ -2109,6 +2122,68 @@ void App::moveOldTextLogs() {
     for (auto& n : old) moveInto(logDir_ + "/" + n, to + "/" + n, false);
 }
 
+// Map tracking (1.1.78-beta): this unit's own track from its GPS, whatever the mode. A point every 5 s at most,
+// when it has moved 25 m from the last one; a fixed position or the grid is not a track.
+void App::trackTick(int64_t mono) {
+    if (!cfg.aprsTrack) return;
+    if (mono < trackNextMono_) return;
+    if (!gpsPosMono_ || mono - gpsPosMono_ > 15000 || (!cfg.aprsLat.empty() && !cfg.aprsLon.empty())) return;
+    trackNextMono_ = mono + 5000;
+    if (!ownTrack_.empty() && aprs::distanceKm(ownTrack_.back().lat, ownTrack_.back().lon, gpsLat_, gpsLon_) < 0.025) return;
+    ownTrack_.push_back({clk::utcMs(), gpsLat_, gpsLon_});
+    while (ownTrack_.size() > kOwnTrack) ownTrack_.pop_front();
+    aprsSeq_++;                                                    // the map redraws with the new point
+}
+
+void App::trackedAppend(const std::string& call, int64_t utc, double lat, double lon) {
+    if (!cfg.aprsTrackKeep || !logOnSd_) return;                   // kept on the card only (Wayne: no card, no keeping)
+    char b[96];
+    snprintf(b, sizeof b, "%s %lld %.5f %.5f\n", call.c_str(), (long long)utc, lat, lon);
+    appendFile(trackedPath(), b);
+}
+void App::trackedSave() {
+    if (!logOnSd_) return;
+    std::string path = trackedPath();
+    if (!cfg.aprsTrackKeep) return;
+    std::string o;
+    char b[96];
+    for (const auto& call : aprsTracked_) {
+        auto it = aprsSta_.find(std::string_view(call));
+        if (it == aprsSta_.end() || !it->second.pos) { o += call + " 0 0 0\n"; continue; }
+        for (const auto& t : it->second.trail) { snprintf(b, sizeof b, "%s %lld %.5f %.5f\n", call.c_str(), (long long)t.utc, t.lat, t.lon); o += b; }
+        snprintf(b, sizeof b, "%s %lld %.5f %.5f\n", call.c_str(), (long long)it->second.utc, it->second.lat, it->second.lon);
+        o += b;
+    }
+    std::string tmp = path + ".new";
+    remove(tmp.c_str());
+    if (!appendFile(tmp, o)) return;
+    remove(path.c_str());
+    rename(tmp.c_str(), path.c_str());
+}
+void App::trackedLoad() {
+    aprsTracked_.clear();
+    if (!cfg.aprsTrackKeep || !logOnSd_) return;
+    FILE* f = fopen(trackedPath().c_str(), "r");
+    if (!f) return;
+    char line[128], call[16];
+    long long utc;
+    double la, lo;
+    while (fgets(line, sizeof line, f)) {
+        if (sscanf(line, "%15s %lld %lf %lf", call, &utc, &la, &lo) != 4) continue;
+        aprsTracked_.insert(call);
+        if (!utc) continue;                                         // tracked, no position yet
+        auto sit = aprsSta_.find(std::string_view(call));
+        if (sit == aprsSta_.end()) sit = aprsSta_.emplace(pstr(call), AprsSta{}).first;
+        AprsSta& s = sit->second;
+        s.call = pstr(call);
+        if (s.pos) { s.trail.push_back({s.utc, s.lat, s.lon}); if (s.trail.size() > kTrackedTrail) s.trail.erase(s.trail.begin()); }
+        s.pos = true; s.lat = la; s.lon = lo; s.utc = utc;
+    }
+    fclose(f);
+    if (!aprsTracked_.empty()) logLine("APRS: tracking " + std::to_string(aprsTracked_.size()) + " station(s) again (kept over the restart)");
+    trackedSave();                                                  // one line per place again
+}
+
 App::AprsView App::aprsView(bool withLists) {
     std::lock_guard<std::mutex> lk(mtx_);
     AprsView v;
@@ -2124,11 +2199,15 @@ App::AprsView App::aprsView(bool withLists) {
     v.nextS = aprsBeaconsOn() && cfg.aprsBeaconMin > 0 && nb ? (int)std::max<int64_t>(0, (nb - mono) / 1000) : -1;
     if (!withLists) return v;
     if (cfg.aprsTrail) v.trail.assign(aprsTrail_.begin(), aprsTrail_.end());
+    v.tracking = cfg.aprsTrack;
+    if (cfg.aprsTrack) v.track.assign(ownTrack_.begin(), ownTrack_.end());
     for (const auto& kv : aprsSta_) {
         const AprsSta& s = kv.second;
         AprsStaView x;
         x.call = s.call; x.comment = s.comment; x.path = s.path; x.lat = s.lat; x.lon = s.lon; x.pos = s.pos;
         x.table = s.table; x.sym = s.sym; x.utc = s.utc; x.heard = s.heard;
+        x.tracked = aprsTracked_.count(std::string_view(s.call)) > 0;
+        if (cfg.aprsTrack == 2 || x.tracked) x.trail = s.trail;
         if (s.pos && v.havePos) { x.km = aprs::distanceKm(v.lat, v.lon, s.lat, s.lon); x.brg = aprs::bearingDeg(v.lat, v.lon, s.lat, s.lon); }
         v.st.push_back(x);
     }
@@ -2158,7 +2237,7 @@ std::string App::aprsJson() {                                     // mtx_ held
     for (size_t i = 0; i < v.size(); i++) {
         const AprsSta& s = *v[i];
         if (i) o += ",";
-        o += "{\"c\":" + jstr(sstr(s.call)) + ",\"t\":" + jnum(s.utc) + ",\"n\":" + jnum(s.heard) + ",\"sym\":" + jstr(std::string(1, s.table) + s.sym) + ",\"cm\":" + jstr(sstr(s.comment)) + ",\"p\":" + jstr(sstr(s.path));
+        o += "{\"c\":" + jstr(sstr(s.call)) + (aprsTracked_.count(std::string_view(s.call)) ? ",\"tr\":1" : "") + ",\"t\":" + jnum(s.utc) + ",\"n\":" + jnum(s.heard) + ",\"sym\":" + jstr(std::string(1, s.table) + s.sym) + ",\"cm\":" + jstr(sstr(s.comment)) + ",\"p\":" + jstr(sstr(s.path));
         if (s.pos) {
             snprintf(b, sizeof b, ",\"lat\":%.4f,\"lon\":%.4f", s.lat, s.lon);
             o += b;
@@ -2926,7 +3005,33 @@ std::string App::command(const std::string& c, const std::map<std::string, std::
         return ok();
     }
     if (c == "pktdisc") { pkt_.disconnect(clk::monoMs()); pktTick(clk::monoMs()); return ok(); }
-    if (c == "aprsclear") { aprsSta_.clear(); aprsRaw_.clear(); aprsMsgs_.clear(); return ok(); }
+    if (c == "aprsclear") {                                         // (tracked stations stay)
+        for (auto it = aprsSta_.begin(); it != aprsSta_.end();) it = aprsTracked_.count(std::string_view(it->first)) ? std::next(it) : aprsSta_.erase(it);
+        aprsRaw_.clear(); aprsMsgs_.clear(); return ok();
+    }
+    if (c == "aprstrack") {                                         // Track call: c=CALL-SSID, on=1 / 0
+        std::string call = upperTrim(arg(a, "c"));
+        bool on = arg(a, "on") != "0";
+        // (any station heard can be tracked: objects and items have names other than callsigns)
+        if (call.empty() || call.size() > 9 || call.find_first_of(" \t\r\n") != std::string::npos) return err("Not a station: " + call);
+        if (on) {
+            if (!aprsTracked_.insert(call).second) return ok();
+            auto it = aprsSta_.find(std::string_view(call));
+            if (it != aprsSta_.end() && it->second.pos) trackedAppend(call, it->second.utc, it->second.lat, it->second.lon);
+            else trackedAppend(call, 0, 0, 0);
+            logLine("APRS: tracking " + call);
+            status("Tracking " + call + ": its trail is kept while it moves");
+        } else {
+            if (!aprsTracked_.erase(call)) return ok();
+            auto it = aprsSta_.find(std::string_view(call));
+            if (it != aprsSta_.end() && cfg.aprsTrack < 2) it->second.trail.clear();
+            trackedSave();
+            logLine("APRS: stopped tracking " + call);
+            status("Stopped tracking " + call);
+        }
+        aprsSeq_++;
+        return ok();
+    }
     // ---- CW trainer through the radio's sidetone: break-in off, so the keyer does not transmit ----
     if (c == "cwtrain") {
         bool on = arg(a, "on") == "1";
@@ -3161,6 +3266,13 @@ std::string App::command(const std::string& c, const std::map<std::string, std::
         bool newStation = fileCall(n.call) != station_;
         if (newStation && txState_ == ST_TX) return err("Change the callsign when not transmitting");
         bool msetChanged = n.msetOn != cfg.msetOn;
+        bool keepChanged = n.aprsTrackKeep != cfg.aprsTrackKeep;
+        if (n.aprsTrack != cfg.aprsTrack) {                          // map tracking: off forgets the tracks
+            if (n.aprsTrack == 0) ownTrack_.clear();
+            if (n.aprsTrack < 2)
+                for (auto& kv : aprsSta_) if (!aprsTracked_.count(std::string_view(kv.first))) kv.second.trail.clear();
+            aprsSeq_++;
+        }
         cfg = n;
         if (secretsFn) secretsFn({cfg.apPass, cfg.staPass, cfg.mailPass});
         if (mode_ != DM_CW) { cwDecFreq_ = cfg.cwDecFreq; cwDecFreqDirty_ = true; }
@@ -3174,6 +3286,9 @@ std::string App::command(const std::string& c, const std::map<std::string, std::
         syncSeq();
         if (!cfg.save(dir_ + "/settings.txt")) return err("Could not save settings");
         logLine("settings saved: " + diff);
+        if (keepChanged) {                                           // tracked calls on the card, or not
+            if (cfg.aprsTrackKeep) trackedSave(); else remove(trackedPath().c_str());
+        }
         if (msetChanged && radio.connected()) {                      // another macro set: the CW being sent stops (Wayne)
             bool wasRpt = !rptText_.empty();
             stopRepeat(wasRpt ? "macro set changed" : nullptr);

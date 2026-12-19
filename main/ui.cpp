@@ -1224,6 +1224,8 @@ const SField kSet[] = {
     {"macro5", "Macro 5", 3, SK_MACRO, 80, nullptr, nullptr, "text to send"},
     {"macro6", "Macro 6", 3, SK_MACRO, 80, nullptr, nullptr, "text to send"},
     {"aprsCall", "APRS call-SSID", 4, SK_UPPER, 9, nullptr, nullptr, "e.g. AC9HP-9 (mobile)"},
+    {"aprsTrack", "Map tracking", 4, SK_DROP, 0, "Off\nThis unit only\nThis unit and APRS stations", "0|1|2", nullptr},
+    {"aprsTrackKeep", "Tracked calls over restart", 4, SK_DROP, 0, "No\nYes (on the microSD card)", "0|1", nullptr},
     {"aprsSub", "APRS on 2nd receiver", 4, SK_DROP, 0, "Off\nReceive (FTX-1 SUB, while FT runs)\nReceive + transmit (FTX-1 SUB, between FT)", "0|1|2", nullptr},
     {"aprsBeaconMin", "Beacon interval, minutes", 4, SK_NUM, 3, nullptr, nullptr, "0 = no beacons"},
     {"aprsSmart", "SmartBeaconing", 4, SK_DROP, 0, "Off (fixed interval)\nOn while a GPS reports speed", "0|1", nullptr},
@@ -1805,6 +1807,30 @@ void aDrawMap() {
             for (int dy = -2; dy <= 2; dy++) for (int dx = -2; dx <= 2; dx++) if (dx * dx + dy * dy <= 5) aSetPx(x + dx, y + dy, c);
         }
     }
+    // map tracking: this unit's GPS track (cyan) and the trails of the stations heard (green, to where they are now)
+    if (v.tracking && v.track.size() > 1) {
+        int px = 0, py = 0;
+        for (size_t i = 0; i < v.track.size(); i++) {
+            int x, y;
+            toXY(v.track[i].lat, v.track[i].lon, x, y);
+            if (i) { aLine(px, py, x, y, c565(0x3fb6cf)); aLine(px + 1, py, x + 1, y, c565(0x3fb6cf)); }
+            px = x; py = y;
+        }
+    }
+    for (const auto& s : v.st) {                                  // (the view carries trails only where they are wanted)
+            if (!s.pos || s.trail.empty()) continue;
+            uint16_t tc = s.tracked ? c565(0xe8a838) : c565(0x2f8a62);   // tracked calls: amber
+            int px, py;
+            toXY(s.trail[0].lat, s.trail[0].lon, px, py);
+            for (size_t i = 1; i <= s.trail.size(); i++) {
+                int x, y;
+                if (i < s.trail.size()) toXY(s.trail[i].lat, s.trail[i].lon, x, y); else toXY(s.lat, s.lon, x, y);
+                aLine(px, py, x, y, tc);
+                if (s.tracked) aLine(px, py + 1, x, y + 1, tc);
+                aSetPx(px, py - 1, tc); aSetPx(px, py + 1, tc);
+                px = x; py = y;
+            }
+        }
     // stations
     aDots.clear();
     int nl = 0;
@@ -1838,12 +1864,21 @@ void aDrawMap() {
     setText(aZoomLbl, b);
 }
 
+lv_obj_t *aTrackBtn = nullptr, *aTrackLbl = nullptr;
+void aShowDetail();
+void onAprsTrack(lv_event_t*) {                                     // Track call / Stop tracking (the selected station)
+    if (aSel.empty()) return;
+    bool tr = false;
+    for (const auto& s : aView.st) if (std::string_view(s.call) == aSel) tr = s.tracked;
+    cmd("aprstrack", {{"c", aSel}, {"on", tr ? "0" : "1"}});
+    aShownSeq = 0xffffffff;                                         // the map and the detail again
+}
 void aShowDetail() {
     std::string t;
     for (const auto& s : aView.st)
         if (std::string_view(s.call) == aSel) {
             char b[160];
-            t = sstr(s.call) + "\n";
+            t = sstr(s.call) + (s.tracked ? "  (tracked)\n" : "\n");
             if (s.pos) {
                 snprintf(b, sizeof b, "%.4f %c  %.4f %c\n", fabs(s.lat), s.lat >= 0 ? 'N' : 'S', fabs(s.lon), s.lon >= 0 ? 'E' : 'W');
                 t += b;
@@ -1853,8 +1888,14 @@ void aShowDetail() {
             if (!s.comment.empty()) t += sstr(std::string_view(s.comment).substr(0, 120)) + "\n";
             if (!s.path.empty()) t += "via " + sstr(std::string_view(s.path).substr(0, 80));
         }
+    bool sel = !t.empty(), tr = false;
+    for (const auto& s : aView.st) if (std::string_view(s.call) == aSel) tr = s.tracked;
     if (t.empty()) t = aView.st.empty() ? "No stations heard yet." : "Tap a station on the map or in the list.";
     setText(aDetail, t);
+    if (aTrackBtn) {
+        if (sel) lv_obj_remove_flag(aTrackBtn, LV_OBJ_FLAG_HIDDEN); else lv_obj_add_flag(aTrackBtn, LV_OBJ_FLAG_HIDDEN);
+        setText(aTrackLbl, tr ? "Stop tracking" : "Track call");
+    }
 }
 
 void aFillLists() {
@@ -2135,6 +2176,9 @@ void buildAprsScreen() {
     aDetail = label(side, 12, 10, f20, TXT, "");
     lv_obj_set_width(aDetail, W - A_MAP_W - 40);
     lv_label_set_long_mode(aDetail, LV_LABEL_LONG_MODE_WRAP);
+    aTrackBtn = button(side, 12, H - 76 - 116, W - A_MAP_W - 16 - 24, 48, "Track call", onAprsTrack, &aTrackLbl, 0x3a2f12);
+    lv_obj_set_style_text_color(aTrackLbl, C(AMB), 0);
+    lv_obj_add_flag(aTrackBtn, LV_OBJ_FLAG_HIDDEN);
     button(side, 12, H - 76 - 60, 150, 48, "Message", onAprsMsgTo);
     lv_obj_t* mb = button(side, 170, H - 76 - 60, W - A_MAP_W - 16 - 182, 48, "Get map", onAprsGetMap, &aMapBtnLbl);
     lv_obj_set_style_text_font(aMapBtnLbl, f16, 0);
@@ -2385,10 +2429,12 @@ void refresh(lv_timer_t*) {
     } else snprintf(b, sizeof b, "TX audio %d Hz   decode %d ms", s.txFreq, s.decodeMs);
     setText(lMeters, b);
     {   // APRS on the second receiver: the APRS screen while FT runs
-        bool show = g_app->cfg.aprsSub > 0 && s.mode != DM_APRS;
+        // (and with map tracking on: the map, without APRS)
+        bool show = (g_app->cfg.aprsSub > 0 || g_app->cfg.aprsTrack > 0) && s.mode != DM_APRS;
         if (show == lv_obj_has_flag(lAprsGo, LV_OBJ_FLAG_HIDDEN)) {
             if (show) lv_obj_remove_flag(lAprsGo, LV_OBJ_FLAG_HIDDEN); else lv_obj_add_flag(lAprsGo, LV_OBJ_FLAG_HIDDEN);
         }
+        if (show) setText(lAprsGo, g_app->cfg.aprsSub > 0 ? "APRS " LV_SYMBOL_RIGHT : "Map " LV_SYMBOL_RIGHT);
     }
     snprintf(b, sizeof b, "Log: %d " LV_SYMBOL_RIGHT, s.logN);
     setText(lLogBtn, b);

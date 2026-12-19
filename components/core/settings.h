@@ -131,6 +131,9 @@ struct Settings {
     int aprsSbLow = 5, aprsSbHigh = 90;  // ... km/h: at or below aprsSbLow counts as parked; aprsSbHigh and up: fastest
     int aprsSbTurn = 28, aprsSbMinTurn = 15;   // ... a turn of more than aprsSbTurn degrees (more when slow) beacons
                                          //     at once, at least aprsSbMinTurn seconds after the last one
+    int aprsTrack = 0;                   // map tracking (Wayne, 2026-12-19): 0 off, 1 this unit (its GPS track),
+                                         // 2 this unit and the APRS stations heard (their trails); APRS mode need not be on
+    int aprsTrackKeep = 0;               // tracked calls ("Track call") and their trails kept over a restart (on the card)
     int aprsTrail = 1;                   // APRS map (touch screen): show the trail of our own beacons
     std::string aprsSym = "/-";          // symbol table and code: /- house, /> car, /[ person, /k truck
     std::string aprsComment = "RigDeck";

@@ -1,5 +1,14 @@
 # Changes
 
+## 1.1.79-beta
+- **Map tracking** (Settings, APRS; Wayne): Off / This unit only / This unit and APRS stations. This unit's GPS
+  track is drawn on the touch screen map whatever the mode (APRS need not be on; nothing is sent for it), and
+  with the third choice the trail of each APRS station heard. With tracking on, **Map ›** on the operating
+  screen opens the map when the radio is not in APRS.
+- **Track call** (Wayne): a station chosen on the map or the list (touch screen) or in the web page's station
+  list keeps its trail (amber on the map) whatever the tracking setting, until stopped or a restart. Settings,
+  APRS, **Tracked calls over a restart**: Yes keeps them and their trails on the microSD card (tracked.txt).
+
 ## 1.1.78-beta
 - **Touch screen freeze: the stall detector caught it (mobile unit, 2026-12-19 18:45 UTC).** After a CW macro
   was sent and the macro set button was tapped (General to POTA) on the SSB/CW screen, one of LVGL's draw threads

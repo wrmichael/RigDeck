@@ -185,6 +185,103 @@ int main() {
         CHECK(app.command("set", {{"aprsPath", "WIDE1-1,,"}}).find("\"ok\":false") != std::string::npos);
     }
 
+    {   // map tracking (1.1.78-beta): this unit's GPS track and a station's trail, in FT8 (no APRS mode)
+        static int64_t tm = 1000000;
+        clk::init([]() { return tm; });
+        App app;
+        app.begin("test/out/aprs5");
+        app.usbSerial = true;
+        app.usbAudio = true;
+        app.command("set", {{"call", "AC9HP"}, {"grid", "EM69"}, {"aprsSub", "1"}, {"aprsTrack", "2"}});
+        auto nmea = [](const char* body) {                         // a sentence with its checksum
+            unsigned char x = 0;
+            for (const char* p = body; *p; p++) x ^= (unsigned char)*p;
+            char b[128];
+            snprintf(b, sizeof b, "$%s*%02X\r\n", body, x);
+            return std::string(b);
+        };
+        std::string g1 = nmea("GPRMC,120000,A,3954.000,N,08600.000,W,30.0,90.0,191226,,,A");
+        std::string g2 = nmea("GPRMC,120010,A,3954.000,N,08559.000,W,30.0,90.0,191226,,,A");   // ~1.4 km east
+        app.gpsModuleRx((const uint8_t*)g1.data(), g1.size());
+        app.tick(); app.tick();
+        app.gpsModuleRx((const uint8_t*)g2.data(), g2.size());
+        app.tick();
+        tm += 5100;                                                // a point at most every 5 s
+        app.tick();
+        auto heard = [&](double lat) {
+            Frame a; a.src = "W9TRK-9"; a.dst = "APRS"; a.path = {"WIDE1-1"};
+            a.info = encodePosition(lat, -86.1, '/', '>', "moving", false);
+            AfskMod m;
+            m.start({encodeFrame(a)}, 48000, 300);
+            std::vector<int16_t> pcm;
+            while (!m.done()) pcm.push_back((int16_t)(8000 * m.next()));
+            for (int i = 0; i < 4800; i++) pcm.push_back(0);
+            for (size_t p = 0; p < pcm.size(); p += 480) app.rxAudioRight48k(pcm.data() + p, std::min<size_t>(480, pcm.size() - p));
+            app.tick();
+        };
+        heard(39.80); heard(39.81); heard(39.81);                  // moved once, then stayed
+        App::AprsView v = app.aprsView(true);
+        CHECK(v.tracking == 2 && v.track.size() == 2);
+        bool found = false;
+        for (const auto& s : v.st) if (std::string_view(s.call) == "W9TRK-9") { found = true; CHECK(s.trail.size() == 1 && s.lat > 39.805); }
+        CHECK(found);
+        app.command("set", {{"aprsTrack", "1"}});                  // this unit only: no station trails
+        v = app.aprsView(true);
+        CHECK(v.track.size() == 2);
+        for (const auto& s : v.st) CHECK(s.trail.empty());
+        app.command("set", {{"aprsTrack", "0"}});                  // off: no track
+        v = app.aprsView(true);
+        CHECK(v.track.empty() && v.tracking == 0);
+        // Track call: kept whatever the map tracking setting; kept over a restart on the card with aprsTrackKeep
+        mkdir("test/out/aprs5log", 0755);
+        mkdir("test/out/aprs6", 0755);
+        remove("test/out/aprs6/settings.txt");
+        remove("test/out/aprs5log/tracked.txt");
+        {
+            App t;
+            t.begin("test/out/aprs6", "test/out/aprs5log");
+            t.command("set", {{"call", "AC9HP"}, {"grid", "EM69"}, {"aprsSub", "1"}, {"aprsTrack", "0"}, {"aprsTrackKeep", "1"}});
+            t.usbSerial = true; t.usbAudio = true;
+            auto hear = [&](double lat) {
+                Frame a; a.src = "W9TRK-9"; a.dst = "APRS"; a.path = {"WIDE1-1"};
+                a.info = encodePosition(lat, -86.1, '/', '>', "moving", false);
+                AfskMod m;
+                m.start({encodeFrame(a)}, 48000, 300);
+                std::vector<int16_t> pcm;
+                while (!m.done()) pcm.push_back((int16_t)(8000 * m.next()));
+                for (int i = 0; i < 4800; i++) pcm.push_back(0);
+                for (size_t p = 0; p < pcm.size(); p += 480) t.rxAudioRight48k(pcm.data() + p, std::min<size_t>(480, pcm.size() - p));
+                tm += 60000;
+                t.tick();
+            };
+            hear(39.80);
+            CHECK(t.command("aprstrack", {{"c", "w9trk-9"}, {"on", "1"}}).find("\"ok\":true") != std::string::npos);
+            hear(39.81); hear(39.82);
+            App::AprsView v = t.aprsView(true);
+            CHECK(v.tracking == 0 && v.track.empty());
+            for (const auto& s : v.st) if (std::string_view(s.call) == "W9TRK-9") CHECK(s.tracked && s.trail.size() == 2);
+        }
+        {   // after a restart: tracked again, with its trail
+            App t;
+            t.begin("test/out/aprs6", "test/out/aprs5log");
+            App::AprsView v = t.aprsView(true);
+            bool found = false;
+            for (const auto& s : v.st)
+                if (std::string_view(s.call) == "W9TRK-9") { found = true; CHECK(s.tracked && s.trail.size() == 2 && fabs(s.lat - 39.82) < 0.001); }
+            CHECK(found);
+            t.command("aprstrack", {{"c", "W9TRK-9"}, {"on", "0"}});
+            v = t.aprsView(true);
+            for (const auto& s : v.st) CHECK(!s.tracked && s.trail.empty());
+        }
+        {   // stopped: not tracked after the next restart
+            App t;
+            t.begin("test/out/aprs6", "test/out/aprs5log");
+            App::AprsView v = t.aprsView(true);
+            for (const auto& s : v.st) CHECK(!s.tracked);
+        }
+        clk::init(nullptr);
+    }
+
     {   // APRS on the second receiver (right channel) while in FT8: heard (the log says so); off: not heard
         static std::string logged;
         App app;

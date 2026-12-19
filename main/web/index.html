@@ -118,7 +118,7 @@ tr.dnw td{opacity:.4}
 .tblwrap{overflow-x:auto;max-height:340px;overflow-y:auto}
 table.aprs{border-collapse:collapse;font-size:13px;width:100%;min-width:560px}table.aprs th,table.aprs td{text-align:left;padding:3px 6px;border-bottom:1px solid var(--line);white-space:nowrap}
 table.aprs td.cm{white-space:normal;min-width:140px;color:var(--dim)}table.aprs th{color:var(--dim);font-weight:500;position:sticky;top:0;background:var(--pan)}table.aprs .n{text-align:right;font-variant-numeric:tabular-nums}
-table.aprs tbody tr{cursor:pointer}table.aprs tbody tr:hover{background:var(--pan2)}
+table.aprs button.trk{padding:1px 8px;font-size:12px}table.aprs button.trk.on{color:var(--amb,#e8a838);border-color:currentColor}table.aprs tbody tr{cursor:pointer}table.aprs tbody tr:hover{background:var(--pan2)}
 .aprsmsgs{max-height:180px;overflow-y:auto;font:13px var(--mono)}.aprsmsgs div{padding:2px 0}.aprsmsgs .out{color:var(--amb)}.aprsmsgs .in{color:var(--cq)}
 .aprsraw{max-height:200px;overflow:auto;font:12px var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;margin:4px 0 0}
 .cwtset label{display:inline-flex;align-items:center;gap:6px;margin-right:8px}
@@ -214,7 +214,7 @@ table.imp th{color:var(--dim);font-weight:500}
       <div class="pan hide" id="aprsPane">
         <h3>APRS <span id="aprsinfo" style="text-transform:none;letter-spacing:0"></span></h3>
         <div class="row"><button id="aprsBeacon">Send position now</button><button id="aprsClear">Clear lists</button><span id="aprsNext" class="hint"></span></div>
-        <div class="tblwrap"><table class="aprs"><thead><tr><th>Station</th><th>Type</th><th class="n">km</th><th class="n">Dir</th><th>Heard</th><th>Comment</th><th>Via</th></tr></thead><tbody id="aprsSt"></tbody></table></div>
+        <div class="tblwrap"><table class="aprs"><thead><tr><th>Station</th><th>Type</th><th class="n">km</th><th class="n">Dir</th><th>Heard</th><th>Comment</th><th>Via</th><th></th></tr></thead><tbody id="aprsSt"></tbody></table></div>
         <h3 style="margin-top:10px">Messages</h3>
         <div id="aprsMsgs" class="aprsmsgs"></div>
         <div class="row" style="margin-top:6px"><input id="aprsTo" size="10" placeholder="To (W9ABC-7)" style="text-transform:uppercase" autocomplete="off"><input id="aprsTxt" style="flex:1;min-width:160px" maxlength="67" placeholder="Message (67 characters)" autocomplete="off"><button id="aprsSend">Send</button></div>
@@ -560,6 +560,8 @@ table.imp th{color:var(--dim);font-weight:500}
       <label for="s_aprsSbHigh">Smart: high speed from, km/h</label><input id="s_aprsSbHigh" inputmode="numeric" placeholder="90">
       <label for="s_aprsSbTurn">Smart: a turn of more than, degrees</label><input id="s_aprsSbTurn" inputmode="numeric" placeholder="28 (more when slow)">
       <label for="s_aprsSbMinTurn">Smart: at least seconds between turn beacons</label><input id="s_aprsSbMinTurn" inputmode="numeric" placeholder="15">
+      <label for="s_aprsTrack">Map tracking (touch screen map)</label><select id="s_aprsTrack"><option value="0">Off</option><option value="1">This unit only: its GPS track</option><option value="2">This unit and the APRS stations heard: their trails</option></select>
+      <label for="s_aprsTrackKeep">Tracked calls over a restart</label><select id="s_aprsTrackKeep"><option value="0">No: tracking ends at a restart</option><option value="1">Yes: kept on the microSD card with their trails</option></select>
       <label for="s_aprsSub">APRS on the second receiver</label><select id="s_aprsSub"><option value="0">Off</option><option value="1">Receive: hear APRS on the radio's right audio channel (FTX-1 SUB) while FT8 runs</option><option value="2">Receive and transmit: also beacons, messages and acks on the FTX-1's SUB, in the gaps between FT transmissions</option></select>
       <label for="s_aprsSym">Symbol</label><select id="s_aprsSym"><option value="/-">House</option><option value="/&gt;">Car</option><option value="/[">Person (walking)</option><option value="/k">Truck</option><option value="/v">Van</option><option value="/R">RV</option><option value="/b">Bicycle</option><option value="/s">Boat</option><option value="/;">Portable (tent)</option><option value="/y">House with Yagi</option></select>
       <label for="s_aprsComment">Beacon comment</label><input id="s_aprsComment" maxlength="40">
@@ -1458,11 +1460,11 @@ function aprsRender(a){
   $("aprsinfo").textContent=`${a.me||"(set your callsign)"}${a.src?" · position from "+a.src:" · no position"}${a.dcd?" · channel busy":""}`;
   {const sb=a.sub?` · SUB ${a.sub.f?(a.sub.f/1e6).toFixed(3)+" MHz":"?"}${a.sub.m===5?" FM":a.sub.m>=0?" (not FM)":""}${a.sub.tx?"":" · receive only"}`:"";
    $("aprsNext").textContent=(a.next>=0?`next beacon in ${Math.floor(a.next/60)}:${String(a.next%60).padStart(2,"0")}`:(a.sub?(a.sub.tx?"no beacons (interval 0)":"beacons off"):"beacons off: Enable TX to send them"))+(a.queued?` · ${a.queued} waiting`:"")+sb;}
-  $("aprsSt").innerHTML=a.st.map(x=>`<tr data-c="${esc(x.c)}"><td><b>${esc(x.c)}</b>${x.n>1?` <span class="hint">×${x.n}</span>`:""}</td><td>${esc(APRS_SYM[x.sym]||x.sym.trim())}</td><td class="n">${x.km!==undefined?(x.km<10?x.km.toFixed(1):Math.round(x.km)):""}</td><td class="n">${x.brg!==undefined?DIRS[Math.round(x.brg/45)%8]+" "+x.brg+"°":""}</td><td>${ago(x.t)}</td><td class="cm">${esc(x.cm)}</td><td class="hint">${esc(x.p)}</td></tr>`).join("")||`<tr><td colspan="7" class="hint">Nothing heard yet on ${(a.freq/1e6).toFixed(3)} MHz.</td></tr>`;
+  $("aprsSt").innerHTML=a.st.map(x=>`<tr data-c="${esc(x.c)}"><td><b>${esc(x.c)}</b>${x.n>1?` <span class="hint">×${x.n}</span>`:""}</td><td>${esc(APRS_SYM[x.sym]||x.sym.trim())}</td><td class="n">${x.km!==undefined?(x.km<10?x.km.toFixed(1):Math.round(x.km)):""}</td><td class="n">${x.brg!==undefined?DIRS[Math.round(x.brg/45)%8]+" "+x.brg+"°":""}</td><td>${ago(x.t)}</td><td class="cm">${esc(x.cm)}</td><td class="hint">${esc(x.p)}</td><td><button class="trk${x.tr?" on":""}" data-t="${esc(x.c)}" title="${x.tr?"Stop tracking: its trail is no longer kept":"Track call: keep its trail on the touch screen map while it moves"}">${x.tr?"Tracked ✓":"Track"}</button></td></tr>`).join("")||`<tr><td colspan="8" class="hint">Nothing heard yet on ${(a.freq/1e6).toFixed(3)} MHz.</td></tr>`;
   $("aprsMsgs").innerHTML=a.msgs.map(m=>`<div class="${m.out?"out":"in"}">${hhmmss(m.t).slice(0,5)} ${m.out?"→ "+esc(m.to):"← "+esc(m.f)}: ${esc(m.x)}${m.out?(m.ack?" ✓ received":m.tries>=3?" (no answer)":` (sent ${m.tries}×)`):""}</div>`).join("")||`<div class="hint">No messages.</div>`;
   const rp=$("aprsRaw"),atEnd=rp.scrollTop+rp.clientHeight>=rp.scrollHeight-20;rp.textContent=a.raw.map(x=>hhmmss(x[0]).slice(0,8)+" "+x[1]).join("\n");if(atEnd)rp.scrollTop=rp.scrollHeight;
 }
-$("aprsSt").addEventListener("click",e=>{const tr=e.target.closest("tr[data-c]");if(tr){$("aprsTo").value=tr.dataset.c;$("aprsTxt").focus();}});
+$("aprsSt").addEventListener("click",e=>{const b=e.target.closest("button[data-t]");if(b){e.stopPropagation();cmd("aprstrack",{c:b.dataset.t,on:b.classList.contains("on")?"0":"1"});return;}const tr=e.target.closest("tr[data-c]");if(tr){$("aprsTo").value=tr.dataset.c;$("aprsTxt").focus();}});
 $("aprsBeacon").onclick=()=>cmd("aprsbeacon");
 // APRS map: fetched from GitHub Pages by this browser (or a file picked here), sent to the board in 32 kB pieces (CRC-32 each).
 var mapBusy=false;
