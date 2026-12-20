@@ -48,6 +48,12 @@ roadmap) and Claude Code on Wayne's PC (builds, flashing, crash lookups). Both p
   separate archive; email the messages. (4) Share: one button with the share icon (box with an up arrow) that
   starts the secure page (HTTPS) when needed and opens the phone's share menu, on both screens (Wayne: "if it's
   wrong we can change it later").
+- **After the next Stable (Wayne, 2026-12-20):** a "top"-like screen under Settings (RAM, storage, tasks, live) and a
+  Wi-Fi screen (networks heard, signal levels, channels). Also asked: when Share finds too little internal DMA RAM, stop
+  transmitting and free what it can so a reboot is not needed. Finding (PC session): FT8 buffers are in PSRAM (18-20 MB
+  free); the short one is internal RAM: the largest single user is the audio task's 48 kB internal stack
+  (usb_radio.cpp audioTask), then 10 kB task stacks; the mobile unit drifts from 15 kB to 2 kB DMA-capable while away
+  from home Wi-Fi (12-20 Dec trips), with RigDeck's own blocks growing only ~3 kB.
 - Board .95 (QMX) left for another project (Wayne, 2026-12-19); the watcher polls 103 68 53 94.
 - 1.1.76-beta: the HTTPS server's handlers run in ONE request task (auth.cpp, static, 6 kB internal stack),
   created at HTTPS start and deleted at stop (https_srv.cpp). A task per request (1.1.73-1.1.75) crashed .95 in
