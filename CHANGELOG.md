@@ -1,5 +1,10 @@
 # Changes
 
+## 1.1.81-beta
+- APRS: packets an internet gateway relays to RF (third-party packets, "}CALL>...") are read for the station inside.
+  An acknowledgement that came this way was missed and the message was sent twice more (mobile unit, 2026-12-20);
+  messages to you, acknowledgements and positions relayed by a gateway now count like ones heard directly.
+
 ## 1.1.80-beta
 - The DX badge shows only during a DX hours window (green; amber when it cannot work). Outside a window there is
   no badge any more (it was grey while waiting).

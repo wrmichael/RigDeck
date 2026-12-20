@@ -1577,14 +1577,19 @@ void App::aprsRx(const float* s, size_t n) {
     for (auto& g : got) if (aprsIn_.size() < 20) aprsIn_.push_back(std::move(g));
 }
 
-void App::aprsHandle(const aprs::Frame& f) {                      // mtx_ held
+void App::aprsHandle(const aprs::Frame& heard) {                  // mtx_ held
     int64_t now = clk::utcMs();
-    aprsRaw_.push_back({now, aprs::tnc2(f).substr(0, 200)});
-    logLine("APRS heard: " + aprs::tnc2(f).substr(0, 160));
-    aprsFileLog("RX", aprs::tnc2(f));
+    aprsRaw_.push_back({now, aprs::tnc2(heard).substr(0, 200)});
+    logLine("APRS heard: " + aprs::tnc2(heard).substr(0, 160));
+    aprsFileLog("RX", aprs::tnc2(heard));
     aprsSeq_++;
     while (aprsRaw_.size() > 30) aprsRaw_.pop_front();
     std::string me = aprsMyCall();
+    // A packet an internet gateway relays to RF carries the original inside ("}N9YDO-7>APGRWO,TCPIP,...::AC9HP-9 :ack1"):
+    // the station, message or ack is the one inside (mobile unit, 2026-12-20: an ack came this way and was missed).
+    aprs::Frame inner;
+    bool relayed = aprs::parseThirdParty(heard.info, inner) && inner.src != me;
+    const aprs::Frame& f = relayed ? inner : heard;
     if (f.src == me) {                                             // our own packet, digipeated back
         std::string digi;
         bool rep = false;

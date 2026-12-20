@@ -183,6 +183,29 @@ int main() {
         CHECK(js.find("\"queued\":3") != std::string::npos);           // the ack, the message once, one beacon
         CHECK(app.command("set", {{"aprsPath", "WIDE1-1,WIDE2-1"}, {"aprsSym", "/>"}, {"aprsLat", "39.77"}, {"aprsLon", "-86.16"}}).find("\"ok\":true") != std::string::npos);
         CHECK(app.command("set", {{"aprsPath", "WIDE1-1,,"}}).find("\"ok\":false") != std::string::npos);
+        // relayed by an internet gateway (third-party "}..."): the ack for our message and a message for us
+        {
+            Frame in;
+            CHECK(parseThirdParty("}N9YDO-7>APGRWO,TCPIP,W9RCA-10*::AC9HP-9  :ack1", in));
+            CHECK(in.src == "N9YDO-7" && in.dst == "APGRWO" && in.path.size() == 2 && in.path[1] == "W9RCA-10*");
+            CHECK(in.info == ":AC9HP-9  :ack1");
+            CHECK(!parseThirdParty(":AC9HP    :hi", in) && !parseThirdParty("}>X:y", in) && !parseThirdParty("}AB>:y", in));
+            CHECK(js.find("\"ack\":false") != std::string::npos);
+            Frame g; g.src = "W9RCA-10"; g.dst = "APDW16"; g.path = {"WIDE1-1"};
+            g.info = "}W9ABC-7>APGRWO,TCPIP,W9RCA-10*:" + encodeAck("AC9HP", "1");
+            Frame g2 = g; g2.info = "}N9YDO-7>APGRWO,TCPIP,W9RCA-10*:" + encodeMessage("AC9HP", "Via the gateway", "5");
+            AfskMod m2;
+            m2.start({encodeFrame(g), encodeFrame(g2)}, 48000, 300);
+            std::vector<int16_t> pc;
+            while (!m2.done()) pc.push_back((int16_t)(8000 * m2.next()));
+            for (int i = 0; i < 4800; i++) pc.push_back(0);
+            for (size_t p = 0; p < pc.size(); p += 480) app.rxAudio48k(pc.data() + p, std::min<size_t>(480, pc.size() - p));
+            app.tick();
+            js = app.stateJson(0, 0, false);
+            CHECK(js.find("\"ack\":true") != std::string::npos);        // "Hi back" (id 1) acknowledged
+            CHECK(js.find("Via the gateway") != std::string::npos);
+            CHECK(js.find("\"c\":\"N9YDO-7\"") != std::string::npos);  // the station inside, not the gateway
+        }
     }
 
     {   // map tracking (1.1.78-beta): this unit's GPS track and a station's trail, in FT8 (no APRS mode)

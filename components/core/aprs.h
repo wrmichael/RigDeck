@@ -19,6 +19,9 @@ std::vector<uint8_t> encodeFrame(const Frame& f);
 // Checks the FCS and decodes; false for anything that is not a well-formed UI frame.
 bool decodeFrame(const uint8_t* b, size_t n, Frame& f);
 std::string tnc2(const Frame& f);               // "AC9HP-9>APZRDK,WIDE1-1:!3946.12N/08609.51W-..."
+// A third-party packet (info "}SRC>DST,PATH:payload", e.g. a message or ack an internet gateway relays to RF):
+// the frame inside. False when the info is not one.
+bool parseThirdParty(const std::string& info, Frame& inner);
 uint16_t fcs(const uint8_t* b, size_t n);
 bool validCallSsid(const std::string& c);       // 1-6 letters/digits, optional -1..15
 

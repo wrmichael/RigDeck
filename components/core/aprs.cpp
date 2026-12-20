@@ -99,6 +99,29 @@ std::string tnc2(const Frame& f) {
     return s + ":" + f.info;
 }
 
+bool parseThirdParty(const std::string& info, Frame& in) {
+    if (info.size() < 6 || info[0] != '}') return false;
+    size_t gt = info.find('>'), colon = info.find(':');
+    if (gt == std::string::npos || colon == std::string::npos || gt < 2 || colon < gt + 2) return false;
+    std::string src = info.substr(1, gt - 1);
+    if (src.size() > 9) return false;                              // a call with an SSID: 9 characters at most
+    for (char c : src) if (!isalnum((unsigned char)c) && c != '-') return false;
+    in = Frame{};
+    in.src = src;
+    std::string hdr = info.substr(gt + 1, colon - gt - 1);         // DST,PATH,...
+    size_t p = 0;
+    for (bool first = true; p <= hdr.size(); first = false) {
+        size_t c = hdr.find(',', p);
+        if (c == std::string::npos) c = hdr.size();
+        std::string part = hdr.substr(p, c - p);
+        if (part.empty()) return false;
+        if (first) in.dst = part; else in.path.push_back(part);
+        p = c + 1;
+    }
+    in.info = info.substr(colon + 1);
+    return true;
+}
+
 // ---------------------------------------------------------------- modulator
 void AfskMod::start(const std::vector<std::vector<uint8_t>>& frames, int rate, int txDelayMs) {
     rate_ = rate;
