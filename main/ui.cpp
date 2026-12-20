@@ -2482,7 +2482,7 @@ void refresh(lv_timer_t*) {
     {                                                   // the RigDeck name in gold after the model: which unit this is
         static std::string shownRig = "\x01", shownModel;
         static bool shownBadge = false;
-        bool badge = s.dxOn;                            // the DX badge takes the end of this line
+        bool badge = s.dxOn && s.dxAct;                 // the DX badge (during a window) takes the end of this line
         std::string model = s.model == "No CAT" ? (s.rigName.empty() ? "No CAT: tap the frequency" : "No CAT") : s.model;
         if (s.rigName != shownRig || model != shownModel || badge != shownBadge) {
             shownRig = s.rigName; shownModel = model; shownBadge = badge;
@@ -2537,9 +2537,9 @@ void refresh(lv_timer_t*) {
                   : s.dxAct ? "DX hours until " + when(s.dxUntil) + ": Auto hunt answers only new DXCC entities"
                   : s.dxNext ? "DX hours: next window " + when(s.dxNext) : std::string("DX hours: no window ahead");
     }
-    {                                                    // the badge: green in a window, grey waiting, amber cannot work
+    {   // the badge, only during a DX hours window (Wayne): green, amber when it cannot work
         static int shown = -1;
-        int st = !s.dxOn ? 0 : !s.dxMsg.empty() ? 3 : s.dxAct ? 1 : 2;
+        int st = !s.dxOn || !s.dxAct ? 0 : !s.dxMsg.empty() ? 3 : 1;
         if (st != shown) {
             shown = st;
             if (!st) lv_obj_add_flag(gDxBadge, LV_OBJ_FLAG_HIDDEN);
@@ -2956,7 +2956,7 @@ extern "C" void ui_create(void) {
     lv_obj_align(lCall, LV_ALIGN_BOTTOM_RIGHT, -14, -4);
     lRig = label(head, 262, 32, f16, AMB, "");          // RigDeck name (Settings), in gold after the radio model
     lv_label_set_long_mode(lRig, LV_LABEL_LONG_MODE_CLIP);
-    gDxBadge = box(head, 392, 31, 40, 22, NXC);         // DX hours: green in a window, grey waiting, amber cannot work
+    gDxBadge = box(head, 392, 31, 40, 22, NXC);         // DX hours window: green, amber when it cannot work
     lv_obj_set_style_radius(gDxBadge, 11, 0);
     gDxBadgeLbl = label(gDxBadge, 0, 0, f16, 0x0d1317, "DX");
     lv_obj_center(gDxBadgeLbl);

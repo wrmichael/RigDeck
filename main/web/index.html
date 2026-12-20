@@ -793,8 +793,8 @@ function esc(s){return String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;","
 // DX hours badge in the header: green in a window, grey waiting, amber when it cannot work; hidden while off.
 function dxBadge(){
   const b=$("dxBadge"),x=S.dxh;
-  if(!x){b.hidden=true;return;}
-  b.hidden=false;b.className=x.msg?"bad":x.act?"":"wait";
+  if(!x||!x.act){b.hidden=true;return;}               // only during a DX hours window (Wayne)
+  b.hidden=false;b.className=x.msg?"bad":"";
   const t=dxLine(false).replace(/<[^>]+>/g,"");if(b.title!==t)b.title=t;
 }
 $("dxBadge").onclick=()=>{const t=$("dxBadge").title;if(t)banner(t);};

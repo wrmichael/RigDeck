@@ -1,6 +1,8 @@
 # Changes
 
 ## 1.1.80-beta
+- The DX badge shows only during a DX hours window (green; amber when it cannot work). Outside a window there is
+  no badge any more (it was grey while waiting).
 - More of the firmware is compiled for size: the control logic (app.cpp), packet, peers, worked-before, web,
   network, update and card files. The 7B image went from 30 kB to 337 kB below the 3 MB limit. The per-sample
   signal processing (FT8, PSK31, CW, the APRS demodulator), the USB audio, the speaker and the map drawing are
