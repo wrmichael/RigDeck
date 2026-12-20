@@ -1,5 +1,13 @@
 # Changes
 
+## 1.1.82-beta
+- **Share when short of memory** (Wayne): the secure page needs about 12 kB of internal DMA-capable RAM, and the
+  mobile unit had 2-6 kB on its trips on 2026-12-20, so Share was refused. Now Share stops any transmission
+  (FT8 / FT4, CW, tune), waits up to 5 s for memory to come back and tries again; if there is still too little,
+  the message says how much is free and that a restart frees it. On the web page and the touch screen.
+- The console log lists every task's stack every 10 minutes (the least it has had free, and whether it is in
+  PSRAM), to size the stacks in internal RAM.
+
 ## 1.1.81 (Stable)
 - Stable release: everything from 1.1.70-beta to 1.1.81-beta below: the APRS mailbox, Share (with a QR code on
   the touch screen), map tracking and Track call, the DX badge, the secure page and secure login, Talk, the touch

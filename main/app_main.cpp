@@ -180,6 +180,8 @@ static void controlTask(void*) {
                 memRounds = 0;
                 logHeld(heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA) < 16 * 1024 ? "low, each minute" : "every 5 min");
             }
+            static int stackRounds = 7;                  // task stacks: 3 minutes after start, then every 10 minutes
+            if (++stackRounds >= 10) { stackRounds = 0; stallwd_log_stacks(); }
             App::StaStatus w = s_app.staStatus();            // and the home network, to line up with "can't reach it"
             if (w.state != "off")
                 ESP_LOGI(TAG, "home network: %s %s %s%s%s", w.state.c_str(), w.ssid.c_str(), w.ip.c_str(),

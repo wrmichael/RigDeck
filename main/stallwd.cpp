@@ -11,6 +11,7 @@
 // After the restart the console log has "last crash: stall: ..." and the previous run's last lines (crashinfo.c),
 // including what never reached the card.
 #include "stallwd.h"
+#include "esp_memory_utils.h"
 #include <atomic>
 #include <cstdio>
 #include <cstring>
@@ -148,6 +149,31 @@ static void report(int which, int64_t ageUs) {
     o += running + blocked + rest;
     ESP_LOGE(TAG, "%.240s", o.c_str());
     crashinfo_note(o.c_str());
+}
+
+// Each task's stack: the least it has had free since it started (the high-water mark), and whether the stack is
+// in internal RAM or PSRAM (1.1.82-beta: to size the stacks in internal RAM, which is short on the 7B boards).
+void stallwd_log_stacks(void) {
+    static TaskSnapshot_t snap[48];
+    static struct { char name[16]; unsigned freeB; bool ps; } t[48];
+    UBaseType_t tcbSize = 0;
+    vTaskSuspendAll();                       // no task deleted while its stack is looked at
+    UBaseType_t n = uxTaskGetSnapshotAll(snap, 48, &tcbSize);
+    for (UBaseType_t i = 0; i < n; i++) {
+        TaskHandle_t h = (TaskHandle_t)snap[i].pxTCB;
+        const char* nm = pcTaskGetName(h);
+        snprintf(t[i].name, sizeof t[i].name, "%s", nm ? nm : "?");
+        t[i].freeB = (unsigned)uxTaskGetStackHighWaterMark(h);
+        t[i].ps = esp_ptr_external_ram(snap[i].pxTopOfStack);
+    }
+    xTaskResumeAll();
+    char line[200];                          // the console log keeps lines up to about 250 characters
+    int len = 0;
+    for (UBaseType_t i = 0; i < n; i++) {
+        if (len == 0) len = snprintf(line, sizeof line, "stacks (least free so far, B; ps = in PSRAM):");
+        len += snprintf(line + len, sizeof line - len, " %s %u%s", t[i].name, t[i].freeB, t[i].ps ? " ps" : "");
+        if (len > 160 || i + 1 == n) { ESP_LOGI(TAG, "%s", line); len = 0; }
+    }
 }
 
 static void task(void*) {

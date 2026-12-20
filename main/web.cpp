@@ -212,6 +212,26 @@ static esp_err_t hMic(httpd_req_t* req) {
 }
 
 #if CONFIG_ESP_HTTPS_SERVER_ENABLE
+// Share: start the secure page. Short of internal DMA-capable RAM (mobile unit away from home, 2026-12-20: 2-6 kB
+// where 12 kB are needed): stop any transmission (FT8 / FT4, CW, tune) and its buffers, wait up to 5 s for the RAM
+// to come back and try once more; if it does not, say how much there is and that a restart frees it.
+static bool shareStart(const char* why, std::string* err) {
+    if (https_start(why, err)) return true;
+    auto dmaFree = [] { return (unsigned)(heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA) / 1024); };
+    if (dmaFree() >= 12) return false;                 // another reason: keep its message
+    bool tx = s_app->txActive();
+    s_app->command("halt", {});
+    s_app->command("cwstop", {});
+    ESP_LOGW(TAG, "Share: internal DMA-capable RAM %u kB, below 12 kB: %s, waiting up to 5 s",
+             dmaFree(), tx ? "transmission stopped" : "nothing was transmitting");
+    for (int i = 0; i < 10 && dmaFree() < 12; i++) vTaskDelay(pdMS_TO_TICKS(500));
+    if (https_start(why, err)) return true;
+    if (err && dmaFree() < 12)
+        *err = "RigDeck is short of memory for the secure page (" + std::to_string(dmaFree()) + " kB of the 12 kB it "
+               "needs" + (tx ? ", even with transmitting stopped" : "") + "). Restart RigDeck to free it, then Share again.";
+    return false;
+}
+
 // POST /api/https?start=1: start the HTTPS server (Share from the plain page) and answer with the secure address
 // of the page asking, the address it used (home network or hotspot). ?stop=1 from the secure page: done with it.
 static esp_err_t hHttps(httpd_req_t* req) {
@@ -223,7 +243,7 @@ static esp_err_t hHttps(httpd_req_t* req) {
         return sendJson(req, "{\"ok\":true}");
     }
     std::string why;
-    if (!https_start("asked by the page", &why))
+    if (!shareStart("asked by the page", &why))
         return sendJson(req, "{\"ok\":false,\"err\":\"" + (why.empty() ? std::string("the secure page could not be started") : why) + "\"}");
     char ip[48] = "";
     struct sockaddr_storage sa;
@@ -339,7 +359,7 @@ void web_start(App& app) {
         s_shState = 0;
         if (xTaskCreate([](void*) {
                 std::string why;
-                bool ok = https_start("Share on the touch screen", &why);
+                bool ok = shareStart("Share on the touch screen", &why);
                 s_shErr = why;
                 s_shState = ok ? 1 : -1;
                 vTaskDelete(nullptr);
