@@ -14,10 +14,12 @@ roadmap) and Claude Code on Wayne's PC (builds, flashing, crash lookups). Both p
   directions that were not taken, and nothing guessed written as fact: guesses go to Wayne as questions.
 - New features: update docs/guide.html and the CHANGELOG with them.
 
-## Current state (2026-12-19)
-- Stable is 1.1.69 (released 2026-12-18, heap check off). The repo is at 1.1.77-beta (mobile unit fixes from the
-  2026-12-19 trip; source pushed, release images not yet published to docs/ at the time of writing: check
-  docs/manifest.json). The next change goes into 1.1.77-beta or later. Pull first.
+## Current state (2026-12-20)
+- Stable is 1.1.81 (released 2026-12-20, heap check off; tag v1.1.81). The PC's sdkconfig and sdkconfig.nano have
+  the heap check on again. The next change goes into 1.1.82-beta. Pull first. The five boards (.53 .94 .75 .68 .103)
+  run 1.1.81-beta (heap check on). 1.1.81: APRS third-party packets ("}CALL>...") read for the station inside
+  (an ack relayed by a gateway was missed on the mobile unit). Next (Wayne, after Stable): the audio task's 48 kB
+  internal stack to PSRAM (test on the home boards first) and Share stopping TX / freeing what it can when short.
 - 1.1.77-beta (PC session, Wayne's list from the 2026-12-19 trip): Yaesu APRS FM-D fix (cat.cpp tSetMode counts the
   mode just sent; Yaesu read-back check; APRS held while not FM-D); web Save no longer copies one macro set over
   another (msetFor, state "mset"); stall detector main/stallwd.cpp (control loop + LVGL timer beats, 30 s, task

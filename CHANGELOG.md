@@ -1,5 +1,13 @@
 # Changes
 
+## 1.1.81 (Stable)
+- Stable release: everything from 1.1.70-beta to 1.1.81-beta below: the APRS mailbox, Share (with a QR code on
+  the touch screen), map tracking and Track call, the DX badge, the secure page and secure login, Talk, the touch
+  screen screenshot, the stall detector, the FTX-1 APRS mode fix, the CW macro set fixes, random numbers made on
+  the board, and the firmware compiled for size. On 2026-12-20 the four home units ran 1.1.80-beta overnight with
+  no restart, and the mobile unit made two trips on 1.1.80-beta with no crash or freeze.
+- As before, Stable builds leave the heap check off.
+
 ## 1.1.81-beta
 - APRS: packets an internet gateway relays to RF (third-party packets, "}CALL>...") are read for the station inside.
   An acknowledgement that came this way was missed and the message was sent twice more (mobile unit, 2026-12-20);
