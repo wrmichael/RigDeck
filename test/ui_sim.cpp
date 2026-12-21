@@ -210,6 +210,8 @@ int main() {
     ui_bind(&app);
     ui_create();
     if (tall) {                                       // upright: screenshots of each screen, no tapping script
+        run(1);
+        savePpm("test/out/ui/t0_start.ppm");
         tap(300, 512);                                // the start screen away
         run(8);
         tap(438, 578);                                // "Plain CQ" (the POTA question, centred when tall)

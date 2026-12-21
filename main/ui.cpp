@@ -2997,7 +2997,8 @@ static void showSplash() {
     lv_obj_set_style_bg_opa(gSplash, LV_OPA_COVER, 0);
     lv_obj_add_flag(gSplash, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_event_cb(gSplash, [](lv_event_t* e) { splashFade((lv_obj_t*)lv_event_get_target(e)); }, LV_EVENT_CLICKED, nullptr);
-    gLogoBuf = lv_draw_buf_create(900, 200, LV_COLOR_FORMAT_ARGB8888, 0);
+    const int lw = W - 48 < 900 ? W - 48 : 900, lh = lw * 2 / 9;    // upright (600 wide): 552 x 122
+    gLogoBuf = lv_draw_buf_create(lw, lh, LV_COLOR_FORMAT_ARGB8888, 0);
     if (gLogoBuf && goldText(gLogoBuf, call.c_str())) {
         lv_obj_t* im = lv_image_create(gSplash);
         lv_image_set_src(im, gLogoBuf);
@@ -3007,12 +3008,12 @@ static void showSplash() {
     lv_obj_set_style_text_font(t, &lv_font_montserrat_28, 0);
     lv_obj_set_style_text_color(t, lv_color_hex(0xD4AF5A), 0);
     lv_label_set_text(t, "RigDeck by AC9HP");
-    lv_obj_align(t, LV_ALIGN_CENTER, 0, 85);
+    lv_obj_align(t, LV_ALIGN_CENTER, 0, lh / 2 - 15);
     lv_obj_t* v = lv_label_create(gSplash);
     lv_obj_set_style_text_font(v, &lv_font_montserrat_16, 0);
     lv_obj_set_style_text_color(v, lv_color_hex(0x8A7A55), 0);
     lv_label_set_text(v, g_app->fwVersion.c_str());
-    lv_obj_align(v, LV_ALIGN_CENTER, 0, 125);
+    lv_obj_align(v, LV_ALIGN_CENTER, 0, lh / 2 + 25);
     lv_timer_create([](lv_timer_t* tt) { splashFade(gSplash); lv_timer_delete(tt); }, 3500, nullptr);
 }
 

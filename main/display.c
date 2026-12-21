@@ -58,7 +58,7 @@ static void free_screenshot(screenshot_t* s)
 
 void display_start(void)
 {
-    // 0 / 180: wide (cables at the bottom / top); 90 / 270: upright, 600 x 1024 (270: the panel's left edge at the top).
+    // 0 / 180: wide (cables at the bottom / top); 90 / 270: upright, 600 x 1024 (90: the panel's left edge, the cables, at the top).
     // Touch: the panel reports its own corner as 0,0 (mirror x and y at 0 degrees); turned a quarter, x and y swap.
     const int rot = ui_rotation();
     bsp_display_cfg_t cfg = {

@@ -13,6 +13,9 @@
   cables on the left (as delivered) or on the right, or upright with the cables at the top or the bottom; the picture
   and touch turn with it after a restart. Upright, the main screen, the Radio page, Settings and Orientation have
   their own tall layout; the other screens scroll sideways for now.
+- Orientation: "Upright, cables up" and "Upright, cables down" turned the picture the wrong way (each gave the
+  other's); swapped. A board already set upright shows the other choice marked: pick the one that matches again.
+- The start-up screen fits the upright screen (the callsign was cut off at both sides).
 - Transmit meters (Po, ALC, COMP, Id) read zero while receiving instead of holding the last transmit reading.
 - ALC on Yaesu radios (FTX-1) is shown on the radio's whole 0-255 scale: FT8 read 149-155, about the middle of
   the FTX-1's own ALC bar, and showed as 100 % on the Icom scale (120 = full). Icom radios are shown as before.

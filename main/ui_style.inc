@@ -770,7 +770,7 @@ void onOpenStyle(lv_event_t*) {
 // cables on the left (as delivered) or the right (turned over), upright with the cables at the top or the bottom. The
 // picture is turned in software at start-up (display.c); upright, the screens use their tall layout (600 x 1024).
 lv_obj_t *scrOrient = nullptr, *orDot[4] = {};
-const int kOrRot[4] = {0, 180, 270, 90};
+const int kOrRot[4] = {0, 180, 90, 270};
 const char* kOrName[4] = {"Wide, cables left", "Wide, cables right", "Upright, cables up", "Upright, cables down"};
 const char* kOrSub[4] = {"as delivered", "turned over", "standing, cables at the top", "standing, cables at the bottom"};
 void orMark() {
