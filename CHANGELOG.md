@@ -11,8 +11,12 @@
   gain, NR level) as sliders or as one of the three knob styles.
 - **Orientation (touch screen, Settings, Device, Orientation):** which way the board stands: wide with the USB
   cables on the left (as delivered) or on the right, or upright with the cables at the top or the bottom; the picture
-  and touch turn with it after a restart. Upright, the main screen, the Radio page, Settings and Orientation have
-  their own tall layout; the other screens scroll sideways for now.
+  and touch turn with it after a restart. Upright, the main screen, the Radio page, Settings, Orientation, APRS and
+  SSB/CW have their own tall layout; the other screens scroll sideways for now.
+- Upright APRS: the TX buttons on a second header row, the map across the screen with the station details and
+  their buttons under it; on Messages, Email and Share on a row of their own.
+- Upright SSB/CW: CW speed, Stop CW and Radio on a second header row, Name and Note under the callsign, the six CW
+  macros three by two beside the set button.
 - Orientation: "Upright, cables up" and "Upright, cables down" turned the picture the wrong way (each gave the
   other's); swapped. A board already set upright shows the other choice marked: pick the one that matches again.
 - The start-up screen fits the upright screen (the callsign was cut off at both sides).

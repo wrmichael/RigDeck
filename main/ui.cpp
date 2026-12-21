@@ -1021,7 +1021,10 @@ void buildLoggerScreen() {
     lv_obj_set_style_bg_opa(scrLogger, LV_OPA_COVER, 0);
     lv_obj_remove_flag(scrLogger, LV_OBJ_FLAG_SCROLLABLE);
 
-    lv_obj_t* head = box(scrLogger, 0, 0, W, 64, PAN);
+    // Upright (TALL): the header in two rows (CW speed, Stop CW and Radio on the second), the fields in two rows,
+    // the CW macros three by two beside the set button.
+    const int headH = TALL ? 124 : 64, r2 = TALL ? 68 : 8, r2x = TALL ? 10 - 540 : 0;   // r2x: shifts row 2 left
+    lv_obj_t* head = box(scrLogger, 0, 0, W, headH, PAN);
     button(head, 10, 8, 104, 48, LV_SYMBOL_LEFT " Back", onCloseLogger);
     {
         lv_obj_t* ta = lv_textarea_create(head);           // frequency, MHz: follows the radio until typed in
@@ -1042,29 +1045,35 @@ void buildLoggerScreen() {
         lv_obj_add_event_cb(ta, onLoggerFreq, LV_EVENT_VALUE_CHANGED, nullptr);
         gField[5] = ta;
     }
-    gSsb = button(head, 330, 8, 92, 48, "SSB", onLoggerSsb);
-    gCw = button(head, 428, 8, 92, 48, "CW", onLoggerCw);
-    lv_obj_t* b = button(head, 540, 8, 56, 48, LV_SYMBOL_MINUS, onWpm);
+    gSsb = button(head, 330, 8, TALL ? 124 : 92, 48, "SSB", onLoggerSsb);
+    gCw = button(head, TALL ? 462 : 428, 8, TALL ? 128 : 92, 48, "CW", onLoggerCw);
+    lv_obj_t* b = button(head, r2x + 540, r2, 56, 48, LV_SYMBOL_MINUS, onWpm);
     lv_obj_remove_event_cb(b, onWpm);
     lv_obj_add_event_cb(b, onWpm, LV_EVENT_CLICKED, (void*)(intptr_t)-1);
-    gWpm = label(head, 604, 20, f20, TXT, "-- wpm");
+    gWpm = label(head, r2x + 604, r2 + 12, f20, TXT, "-- wpm");
     lv_obj_set_width(gWpm, 92);
     lv_obj_set_style_text_align(gWpm, LV_TEXT_ALIGN_CENTER, 0);
-    b = button(head, 702, 8, 56, 48, LV_SYMBOL_PLUS, onWpm);
+    b = button(head, r2x + 702, r2, 56, 48, LV_SYMBOL_PLUS, onWpm);
     lv_obj_remove_event_cb(b, onWpm);
     lv_obj_add_event_cb(b, onWpm, LV_EVENT_CLICKED, (void*)(intptr_t)1);
-    button(head, 776, 8, 110, 48, "Stop CW", onCwStop, &gStopLbl, 0x7a2020);
-    button(head, 896, 8, 118, 48, "Radio " LV_SYMBOL_RIGHT, onLoggerRadio);
+    button(head, r2x + 776, r2, TALL ? 160 : 110, 48, "Stop CW", onCwStop, &gStopLbl, 0x7a2020);
+    button(head, TALL ? W - 190 : 896, r2, TALL ? 180 : 118, 48, "Radio " LV_SYMBOL_RIGHT, onLoggerRadio);
 
     // entry fields
     static const struct { const char* hint; int x, w, max; const char* chars; } fd[5] = {
         {"Callsign", 10, 250, 11, "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/"},
         {"Sent", 268, 104, 6, nullptr}, {"Rcvd", 380, 104, 6, nullptr},
         {"Name", 492, 180, 30, nullptr}, {"Note", 680, 200, 60, nullptr}};
+    const int fy = headH + 8;                           // the fields' row (upright: Name and Note on a second row)
     for (int i = 0; i < 5; i++) {
         lv_obj_t* ta = lv_textarea_create(scrLogger);
-        lv_obj_set_pos(ta, fd[i].x, 72);
-        lv_obj_set_size(ta, fd[i].w, 58);
+        if (TALL && i >= 3) {
+            lv_obj_set_pos(ta, i == 3 ? 10 : 306, fy + 66);
+            lv_obj_set_size(ta, i == 3 ? 288 : W - 316, 58);
+        } else {
+            lv_obj_set_pos(ta, fd[i].x, fy);
+            lv_obj_set_size(ta, fd[i].w, 58);
+        }
         lv_textarea_set_one_line(ta, true);
         lv_textarea_set_max_length(ta, (uint32_t)fd[i].max);
         if (fd[i].chars) lv_textarea_set_accepted_chars(ta, fd[i].chars);
@@ -1081,18 +1090,19 @@ void buildLoggerScreen() {
     }
     lv_obj_add_event_cb(gField[0], onLoggerCall, LV_EVENT_VALUE_CHANGED, nullptr);
     lv_obj_t* lLog;
-    button(scrLogger, 890, 72, 124, 58, "LOG", onLoggerLog, &lLog, 0x1f6b45);
+    button(scrLogger, TALL ? 492 : 890, fy, TALL ? W - 502 : 124, 58, "LOG", onLoggerLog, &lLog, 0x1f6b45);
     lv_obj_set_style_text_font(lLog, f28, 0);
 
     // CW macros, after the set button (tap: the next set)
-    const int setW = 130, mw = (W - 20 - setW - 6 * 6) / 6;
-    button(scrLogger, 10, 138, setW, 52, "", onMacroSet, &gMsetLbl, 0x3a2f12);
+    const int setW = 130, mcols = TALL ? 3 : 6, mw = (W - 20 - setW - 6 * mcols) / mcols;
+    const int my = fy + (TALL ? 132 : 66);              // the macros' first row
+    button(scrLogger, 10, my, setW, TALL ? 110 : 52, "", onMacroSet, &gMsetLbl, 0x3a2f12);
     lv_label_set_long_mode(gMsetLbl, LV_LABEL_LONG_MODE_DOTS);
     lv_obj_set_width(gMsetLbl, setW - 12);
     lv_obj_set_style_text_align(gMsetLbl, LV_TEXT_ALIGN_CENTER, 0);
     lv_obj_set_style_text_color(gMsetLbl, C(AMB), 0);
     for (int i = 0; i < 6; i++) {
-        lv_obj_t* mb = button(scrLogger, 10 + setW + 6 + i * (mw + 6), 138, mw, 52, "", onMacro, &gMacroLbl[i]);
+        lv_obj_t* mb = button(scrLogger, 10 + setW + 6 + (i % mcols) * (mw + 6), my + (i / mcols) * 58, mw, 52, "", onMacro, &gMacroLbl[i]);
         lv_obj_remove_event_cb(mb, onMacro);
         lv_obj_add_event_cb(mb, onMacro, LV_EVENT_CLICKED, (void*)(intptr_t)(i + 1));
         lv_obj_add_event_cb(mb, onMacro, LV_EVENT_LONG_PRESSED, (void*)(intptr_t)(i + 1));   // long press: repeat
@@ -1103,24 +1113,26 @@ void buildLoggerScreen() {
     }
 
     // messages and the last contacts
-    gInfo = label(scrLogger, 14, 200, f16, DIM);
-    lv_obj_set_width(gInfo, 330);
+    // upright: the radio line and the speaker, then "worked before" and the CW status on a row of their own
+    const int iy = my + (TALL ? 116 : 62), ry = iy + (TALL ? 54 : 26);   // ry: the recent contacts / CW decoder
+    gInfo = label(scrLogger, 14, iy, f16, DIM);
+    lv_obj_set_width(gInfo, TALL ? W - 170 : 330);
     lv_label_set_long_mode(gInfo, LV_LABEL_LONG_MODE_DOTS);
-    gDupe = label(scrLogger, 350, 198, f20, TXC);
-    gStatus = label(scrLogger, 0, 198, f16, DIM);
+    gDupe = label(scrLogger, TALL ? 14 : 350, TALL ? iy + 26 : iy - 2, f20, TXC);
+    gStatus = label(scrLogger, 0, iy - 2, f16, DIM);
     lv_obj_set_size(gStatus, 230, 22);
     lv_label_set_long_mode(gStatus, LV_LABEL_LONG_MODE_DOTS);
     lv_obj_set_style_text_align(gStatus, LV_TEXT_ALIGN_RIGHT, 0);
-    lv_obj_set_pos(gStatus, W - 374, 200);
-    spkButton(scrLogger, W - 134, 194, 124, 30);
-    gRecent = label(scrLogger, 14, 226, f20, TXT);
+    lv_obj_set_pos(gStatus, TALL ? W - 244 : W - 374, TALL ? iy + 28 : iy);
+    spkButton(scrLogger, W - 134, iy - 6, 124, 30);
+    gRecent = label(scrLogger, 14, ry, f20, TXT);
     lv_obj_set_style_text_line_space(gRecent, 4, 0);
 
     // CW decoder: replaces the recent-contacts lines while CW is the logger mode. Tap to clear.
-    gDecInfo = label(scrLogger, 14, 226, f16, DIM, "");
-    gDec = label(scrLogger, 14, 248, f20, TXT, "");
+    gDecInfo = label(scrLogger, 14, ry, f16, DIM, "");
+    gDec = label(scrLogger, 14, ry + 22, f20, TXT, "");
     lv_obj_set_width(gDec, W - 28);
-    lv_obj_set_height(gDec, 56);
+    lv_obj_set_height(gDec, TALL ? 200 : 56);
     lv_label_set_long_mode(gDec, LV_LABEL_LONG_MODE_WRAP);
     lv_obj_add_flag(gDec, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_event_cb(gDec, onCwDecClear, LV_EVENT_CLICKED, nullptr);
@@ -1763,7 +1775,7 @@ std::mutex aMapMtx;                                  // map handed over by mapfi
 uint8_t *aMapPend = nullptr, *aMapExt = nullptr;
 size_t aMapPendLen = 0, aMapExtLen = 0;
 bool aMapPendSet = false;
-const int A_MAP_X = 0, A_MAP_Y = 112, A_MAP_W = 660, A_MAP_H = H - 112;
+int A_MAP_X = 0, A_MAP_Y = 112, A_MAP_W = 660, A_MAP_H = 488;   // set in buildAprsScreen (upright: full width)
 const int kZoomKm[] = {25, 50, 100, 200, 400, 800, 1600};
 int aZoom = 3, aTab = 0;
 uint32_t aShownSeq = 0xffffffff;
@@ -2273,16 +2285,22 @@ void buildAprsScreen() {
     lv_obj_set_style_bg_color(scrAprs, C(BG), 0);
     lv_obj_set_style_bg_opa(scrAprs, LV_OPA_COVER, 0);
     lv_obj_remove_flag(scrAprs, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_t* head = box(scrAprs, 0, 0, W, 64, PAN);
+    // Upright (TALL): the TX buttons on a second header row; the map across the screen with the details under it.
+    const int headH = TALL ? 122 : 64, r2 = TALL ? 66 : 8;
+    A_MAP_Y = headH + 48;
+    A_MAP_W = TALL ? W : 660;
+    A_MAP_H = TALL ? 540 : H - A_MAP_Y;
+    lv_obj_t* head = box(scrAprs, 0, 0, W, headH, PAN);
     button(head, 10, 8, 104, 48, LV_SYMBOL_LEFT " Back", onCloseAprs);
     aTitle = label(head, 126, 6, f20, AMB, "");
     aStatus = label(head, 126, 36, f16, DIM, "");
-    aTxBtn = button(head, 616, 8, 150, 48, "Enable TX", onTxEn, &aTxLbl);
-    button(head, 774, 8, 110, 48, "HALT TX", onHalt, nullptr, 0x7a2020);
+    if (TALL) { lv_obj_set_width(aStatus, W - 136); lv_label_set_long_mode(aStatus, LV_LABEL_LONG_MODE_DOTS); }
+    aTxBtn = button(head, TALL ? 10 : 616, r2, TALL ? 190 : 150, 48, "Enable TX", onTxEn, &aTxLbl);
+    button(head, TALL ? 208 : 774, r2, TALL ? 180 : 110, 48, "HALT TX", onHalt, nullptr, 0x7a2020);
     lv_obj_t* lb;
-    button(head, 892, 8, 122, 48, "Beacon now", onAprsBeacon, &lb);
+    button(head, TALL ? 396 : 892, r2, TALL ? W - 406 : 122, 48, "Beacon now", onAprsBeacon, &lb);
     lv_obj_set_style_text_font(lb, f16, 0);
-    aTabs = matrix(scrAprs, 10, 68, 400, 40, kAprsTabs, onAprsTab);
+    aTabs = matrix(scrAprs, 10, headH + 4, 400, 40, kAprsTabs, onAprsTab);
     lv_buttonmatrix_set_button_ctrl_all(aTabs, LV_BUTTONMATRIX_CTRL_CHECKABLE);
     lv_buttonmatrix_set_one_checked(aTabs, true);
 
@@ -2362,8 +2380,8 @@ void buildAprsScreen() {
         return ta;
     };
     aTo = field(10, 160, "To (call-SSID)", 9);
-    aText = field(178, 362, "Message (67 characters)", 67);
-    button(aPane[2], 548, 6, 102, 52, "Send", onAprsSend, nullptr, 0x1f6b45);
+    aText = field(178, A_MAP_W - 298, "Message (67 characters)", 67);
+    button(aPane[2], A_MAP_W - 112, 6, 102, 52, "Send", onAprsSend, nullptr, 0x1f6b45);
     // the mailbox
     for (int i = 0; i < 2; i++) {
         aBoxBtn[i] = button(aPane[2], 10 + i * 118, 66, 112, 46, i ? "Outbox" : "Inbox", onAprsBox, &aBoxLbl[i]);
@@ -2376,13 +2394,14 @@ void buildAprsScreen() {
     lv_obj_set_style_text_font(dl, f16, 0);
     button(aPane[2], 346, 66, 104, 46, "Delete all", onAprsMsgDelAll, &dl, 0x4a2420);
     lv_obj_set_style_text_font(dl, f16, 0);
-    button(aPane[2], 456, 66, 96, 46, LV_SYMBOL_ENVELOPE " Email", onAprsMsgMail, &dl);
+    const int ey = TALL ? 118 : 66, ex = TALL ? 10 - 456 : 0;   // upright: Email and Share on a row of their own
+    button(aPane[2], ex + 456, ey, TALL ? 140 : 96, 46, LV_SYMBOL_ENVELOPE " Email", onAprsMsgMail, &dl);
     lv_obj_set_style_text_font(dl, f16, 0);
-    button(aPane[2], 558, 66, 92, 46, LV_SYMBOL_UPLOAD " Share", onShareBox, &dl);
+    button(aPane[2], TALL ? 158 : 558, ey, TALL ? 140 : 92, 46, LV_SYMBOL_UPLOAD " Share", onShareBox, &dl);
     lv_obj_set_style_text_font(dl, f16, 0);
     aMsgTable = lv_table_create(aPane[2]);
-    lv_obj_set_pos(aMsgTable, 10, 120);
-    lv_obj_set_size(aMsgTable, A_MAP_W - 20, A_MAP_H - 128);
+    lv_obj_set_pos(aMsgTable, 10, ey + 54);
+    lv_obj_set_size(aMsgTable, A_MAP_W - 20, A_MAP_H - ey - 62);
     lv_table_set_column_count(aMsgTable, 2);
     lv_table_set_column_width(aMsgTable, 0, 118);
     lv_table_set_column_width(aMsgTable, 1, A_MAP_W - 20 - 118 - 12);
@@ -2400,16 +2419,19 @@ void buildAprsScreen() {
     lv_obj_add_event_cb(aMsgTable, onAprsMsgTap, LV_EVENT_VALUE_CHANGED, nullptr);
 
     // details
-    lv_obj_t* side = box(scrAprs, A_MAP_W + 8, 68, W - A_MAP_W - 16, H - 76, PAN);
+    // upright: under the map, the station's details on the left and the buttons stacked on the right
+    const int sx = TALL ? 8 : A_MAP_W + 8, sy = TALL ? A_MAP_Y + A_MAP_H + 8 : 68;
+    const int sw = W - sx - 8, sh = H - sy - 8, bw = TALL ? 200 : sw - 24, bx = TALL ? sw - bw - 12 : 12;
+    lv_obj_t* side = box(scrAprs, sx, sy, sw, sh, PAN);
     lv_obj_set_style_radius(side, 8, 0);
     aDetail = label(side, 12, 10, f20, TXT, "");
-    lv_obj_set_width(aDetail, W - A_MAP_W - 40);
+    lv_obj_set_width(aDetail, TALL ? sw - bw - 36 : sw - 24);
     lv_label_set_long_mode(aDetail, LV_LABEL_LONG_MODE_WRAP);
-    aTrackBtn = button(side, 12, H - 76 - 116, W - A_MAP_W - 16 - 24, 48, "Track call", onAprsTrack, &aTrackLbl, 0x3a2f12);
+    aTrackBtn = button(side, bx, TALL ? 12 : sh - 116, bw, 48, "Track call", onAprsTrack, &aTrackLbl, 0x3a2f12);
     lv_obj_set_style_text_color(aTrackLbl, C(AMB), 0);
     lv_obj_add_flag(aTrackBtn, LV_OBJ_FLAG_HIDDEN);
-    button(side, 12, H - 76 - 60, 150, 48, "Message", onAprsMsgTo);
-    lv_obj_t* mb = button(side, 170, H - 76 - 60, W - A_MAP_W - 16 - 182, 48, "Get map", onAprsGetMap, &aMapBtnLbl);
+    button(side, bx, TALL ? 68 : sh - 60, TALL ? bw : 150, 48, "Message", onAprsMsgTo);
+    lv_obj_t* mb = button(side, TALL ? bx : 170, TALL ? 124 : sh - 60, TALL ? bw : sw - 182, 48, "Get map", onAprsGetMap, &aMapBtnLbl);
     lv_obj_set_style_text_font(aMapBtnLbl, f16, 0);
     (void)mb;
 
@@ -3202,7 +3224,7 @@ extern "C" void ui_create(void) {
     buildTrainerScreen();
     buildGpsScreen();
     buildLogMapScreen();
-    for (lv_obj_t* sc : {scrLog, scrLogEdit, scrLogger, scrAprs, scrTrainer, scrGps, scrLogMap}) tallScroll(sc);
+    for (lv_obj_t* sc : {scrLog, scrLogEdit, scrTrainer, scrGps, scrLogMap}) tallScroll(sc);
     lv_timer_create(refresh, 200, nullptr);
     lv_timer_create(refreshWaterfall, 125, nullptr);
     lv_timer_create([](lv_timer_t*) { stallwd_beat(STALL_UI); }, 1000, nullptr);   // the stall detector (stallwd.cpp)

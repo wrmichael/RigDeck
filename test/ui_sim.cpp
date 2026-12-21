@@ -225,6 +225,11 @@ int main() {
             snprintf(path, sizeof path, "test/out/ui/t_%s.ppm", n);
             savePpm(path);
         }
+        ui_open("aprs");                              // the APRS Messages tab (tabs under the two-row header)
+        run(1);
+        tap(343, 146);
+        run(1);
+        savePpm("test/out/ui/t_aprs_messages.ppm");
         return 0;
     }
     run(1);
