@@ -1809,7 +1809,9 @@ bool App::aprsSubTick(int64_t mono) {                              // mtx_ held,
     if (!sf || sm < 0) { note("waiting for the radio to report SUB's frequency and mode"); return false; }
     if (llabs((long long)sf - cfg.aprsFreq) >= 5000 || sm != 5) {
         char b[160];
-        snprintf(b, sizeof b, "not sent: SUB is on %.3f MHz %s, not on %.3f MHz FM (set SUB on the radio)", sf / 1e6, sm == 5 ? "FM" : "not FM", cfg.aprsFreq / 1e6);
+        bool offFreq = llabs((long long)sf - cfg.aprsFreq) >= 5000;
+        snprintf(b, sizeof b, "not sent: SUB is on %.3f MHz%s; APRS needs %.3f MHz FM (set SUB on the radio)", sf / 1e6,
+                 sm == 5 ? "" : offFreq ? " and not in FM" : " but not in FM", cfg.aprsFreq / 1e6);
         note(b);
         aprsOut_.clear();
         for (auto& m : aprsMsgs_) if (m.out && !m.acked && m.nextMono < 0) m.nextMono = mono + 30000;   // try again later

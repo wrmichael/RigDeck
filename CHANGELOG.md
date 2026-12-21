@@ -1,6 +1,9 @@
 # Changes
 
 ## 1.1.86-beta
+- **APRS on SUB, clearer note when a beacon is not sent:** it now says what is wrong with SUB and what APRS needs,
+  e.g. "SUB is on 144.390 MHz but not in FM; APRS needs 144.390 MHz FM" (before: "SUB is on 144.390 MHz not FM,
+  not on 144.390 MHz FM").
 - **Radio page with the radio's meters (touch screen):** next to the level controls the page shows every meter the
   radio reports: S, Po, SWR, ALC, and on CI-V radios also COMP, Id and Vd (read as a share of the radio's own scale),
   in the meter style chosen under Display style. Meters the radio does not answer are hidden; with no meters at all
