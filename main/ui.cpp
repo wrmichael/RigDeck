@@ -32,9 +32,39 @@ namespace {
 
 App* g_app = nullptr;
 
-const int W = 1024, H = 600;
-const int HEAD_H = 58, SLOT_H = 6, WF_Y = HEAD_H + SLOT_H, WF_H = 90, LINE_Y = WF_Y + WF_H, LINE_H = 36;
-const int MAIN_Y = LINE_Y + LINE_H, BOT_H = 64, MAIN_H = H - MAIN_Y - BOT_H, TABLE_W = 620, PANEL_X = 628;
+// The picture: 1024 x 600, or 600 x 1024 when the board stands upright (Settings, Device, Orientation). Set by
+// layoutInit() from the display before any screen is built; TALL screens lay themselves out top to bottom.
+int W = 1024, H = 600;
+bool TALL = false;
+int HEAD_H = 58, SLOT_H = 6, WF_Y, WF_H = 90, LINE_Y, LINE_H = 36;
+int MAIN_Y, BOT_H = 64, MAIN_H, TABLE_W = 620, PANEL_X = 628, PANEL_Y, PANEL_H;   // MAIN_H: the band activity's height
+// Upright, a screen not yet laid out tall scrolls sideways so every control can still be reached.
+void tallScroll(lv_obj_t* scr) {
+    if (!TALL || !scr) return;
+    lv_obj_add_flag(scr, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_scroll_dir(scr, LV_DIR_HOR);
+    lv_obj_set_scrollbar_mode(scr, LV_SCROLLBAR_MODE_ON);
+}
+int SUB_X = 262, SUB_END = 432;                        // band / mode / model text in the header, and where it ends
+void layoutInit() {
+    lv_display_t* d = lv_display_get_default();
+    if (d) { W = lv_display_get_horizontal_resolution(d); H = lv_display_get_vertical_resolution(d); }
+    TALL = H > W;
+    // upright: header in two rows, a taller waterfall, the band activity, then the controls and two rows of bands
+    HEAD_H = TALL ? 100 : 58;
+    WF_H = TALL ? 120 : 90;
+    BOT_H = TALL ? 150 : 64;
+    WF_Y = HEAD_H + SLOT_H;
+    LINE_Y = WF_Y + WF_H;
+    MAIN_Y = LINE_Y + LINE_H;
+    TABLE_W = TALL ? W : 620;
+    PANEL_X = TALL ? 10 : 628;
+    PANEL_H = TALL ? 342 : H - MAIN_Y - BOT_H;
+    MAIN_H = H - MAIN_Y - BOT_H - (TALL ? PANEL_H : 0);
+    PANEL_Y = TALL ? MAIN_Y + MAIN_H : MAIN_Y;
+    SUB_X = TALL ? 236 : 262;
+    SUB_END = TALL ? 398 : 432;
+}
 
 // Every colour goes through C(); the Contrast setting (50-150 %) stretches each channel around a
 // dark grey (the UI is mostly dark panels with light text), so higher contrast makes panels darker
@@ -64,7 +94,7 @@ const BandDef kBands[] = {{"160", 1840000, 0, 1835000}, {"80", 3573000, 3575000,
                           {"6", 50313000, 50318000, 50095000}, {"2", 144174000, 144170000, 144065000}};
 uint32_t bandFreq(int i, int mode) { return mode == DM_FT4 ? kBands[i].ft4 : (mode == DM_CW ? kBands[i].cw : kBands[i].ft8); }
 const int kNumBands = sizeof kBands / sizeof kBands[0];
-const char* kBandMap[kNumBands + 1];
+const char* kBandMap[kNumBands + 2];                  // + a line break (upright: two rows)
 const char* kModeMap[] = {"FT8", "FT4", "CW", "APRS", ""};   // CW = FT-CW: FT8-style contacts in Morse
 int modeIndex(int mode) { return mode == DM_CW ? 2 : mode == DM_APRS ? 3 : (mode == DM_FT8 || mode == DM_FT4 ? mode : -1); }
 const char* kOpMap[] = {"Manual", "Auto CQ", "Auto hunt", ""};   // hunt = answer CQs automatically
@@ -614,7 +644,7 @@ const RBand kRBands[] = {{"160", 1800000, 2000000, 1900000}, {"80", 3500000, 400
                          {"10", 28000000, 29700000, 28400000}, {"6", 50000000, 54000000, 50125000}, {"2", 144000000, 148000000, 144200000},
                          {"70cm", 420000000, 450000000, 432100000}};
 const int kNumRBands = sizeof kRBands / sizeof kRBands[0];
-const char* kRBandMap[kNumRBands + 1];
+const char* kRBandMap[kNumRBands + 2];                 // + a line break (upright: two rows)
 struct RMode { const char* name; uint8_t code; };
 const RMode kRModes[] = {{"LSB", 0x00}, {"USB", 0x01}, {"CW", 0x03}, {"AM", 0x02}, {"FM", 0x05}, {"RTTY", 0x04}, {"DV", 0x17}};
 const int kNumRModes = sizeof kRModes / sizeof kRModes[0];
@@ -702,48 +732,76 @@ void buildRadioScreen() {
     lv_obj_set_style_bg_opa(scrRadio, LV_OPA_COVER, 0);
     lv_obj_remove_flag(scrRadio, LV_OBJ_FLAG_SCROLLABLE);
 
-    lv_obj_t* head = box(scrRadio, 0, 0, W, 72, PAN);
-    button(head, 10, 12, 120, 48, LV_SYMBOL_LEFT " Back", onCloseRadio);
-    rFreq = label(head, 150, 14, f36, AMB, "--.---.---");
+    // Upright (TALL): the header in two rows, the tuning keys over the steps, bands in two rows, DATA and the filters
+    // under the modes, the functions in two rows; then the levels and the meters (radioPanelBuild).
+    const int headH = TALL ? 112 : 72;
+    lv_obj_t* head = box(scrRadio, 0, 0, W, headH, PAN);
+    button(head, 10, 12, TALL ? 104 : 120, 48, LV_SYMBOL_LEFT " Back", onCloseRadio);
+    rFreq = label(head, TALL ? 126 : 150, 14, f36, AMB, "--.---.---");
     lv_obj_add_flag(rFreq, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_event_cb(rFreq, onOpenKeypad, LV_EVENT_CLICKED, nullptr);
-    rInfo = label(head, 410, 12, f20, TXT);
-    rBarS = meter(head, 650, 20, 230);
-    rMeter = label(head, 650, 38, f16, DIM);
-    button(head, W - 124, 12, 114, 48, "A / B", onVfoSwap);
+    rInfo = label(head, TALL ? 14 : 410, TALL ? 64 : 12, TALL ? f16 : f20, TXT);
+    rBarS = meter(head, TALL ? 300 : 650, TALL ? 70 : 20, TALL ? 280 : 230);
+    rMeter = label(head, TALL ? 300 : 650, TALL ? 86 : 38, f16, DIM);
+    button(head, W - (TALL ? 110 : 124), 12, TALL ? 100 : 114, 48, "A / B", onVfoSwap);
 
     // tuning
-    int y = 80;                                       // rows 46 / 42 high: room below for the levels and the meters
+    int y = headH + 8;                                // rows 46 / 42 high: room below for the levels and the meters
     lv_obj_t* lb;
-    lv_obj_t* dn = button(scrRadio, 10, y, 120, 46, LV_SYMBOL_MINUS, onTuneDown, &lb);
-    lv_obj_add_event_cb(dn, onTuneDown, LV_EVENT_LONG_PRESSED_REPEAT, nullptr);
-    mxStep = matrix(scrRadio, 140, y, 612, 46, kStepMap, onStepSel);
+    if (TALL) {
+        const int kw = (W - 20 - 12) / 3;
+        lv_obj_t* dn = button(scrRadio, 10, y, kw, 46, LV_SYMBOL_MINUS, onTuneDown, &lb);
+        lv_obj_add_event_cb(dn, onTuneDown, LV_EVENT_LONG_PRESSED_REPEAT, nullptr);
+        lv_obj_t* up = button(scrRadio, 10 + kw + 6, y, kw, 46, LV_SYMBOL_PLUS, onTuneUp, &lb);
+        lv_obj_add_event_cb(up, onTuneUp, LV_EVENT_LONG_PRESSED_REPEAT, nullptr);
+        button(scrRadio, 10 + 2 * (kw + 6), y, W - 20 - 2 * (kw + 6), 46, "Enter", onOpenKeypad);
+        y += 52;
+        mxStep = matrix(scrRadio, 10, y, W - 20, 46, kStepMap, onStepSel);
+    } else {
+        lv_obj_t* dn = button(scrRadio, 10, y, 120, 46, LV_SYMBOL_MINUS, onTuneDown, &lb);
+        lv_obj_add_event_cb(dn, onTuneDown, LV_EVENT_LONG_PRESSED_REPEAT, nullptr);
+        mxStep = matrix(scrRadio, 140, y, 612, 46, kStepMap, onStepSel);
+        lv_obj_t* up = button(scrRadio, 762, y, 120, 46, LV_SYMBOL_PLUS, onTuneUp, &lb);
+        lv_obj_add_event_cb(up, onTuneUp, LV_EVENT_LONG_PRESSED_REPEAT, nullptr);
+        button(scrRadio, 892, y, 122, 46, "Enter", onOpenKeypad);
+    }
     matrixCheck(mxStep, 6, stepIdx);
-    lv_obj_t* up = button(scrRadio, 762, y, 120, 46, LV_SYMBOL_PLUS, onTuneUp, &lb);
-    lv_obj_add_event_cb(up, onTuneUp, LV_EVENT_LONG_PRESSED_REPEAT, nullptr);
-    button(scrRadio, 892, y, 122, 46, "Enter", onOpenKeypad);
 
     // bands
     y += 52;
-    for (int i = 0; i < kNumRBands; i++) kRBandMap[i] = kRBands[i].name;
-    kRBandMap[kNumRBands] = "";
-    mxRBand = matrix(scrRadio, 10, y, W - 20, 42, kRBandMap, onRBand);
+    {
+        int n = 0, half = (kNumRBands + 1) / 2;
+        for (int i = 0; i < kNumRBands; i++) {
+            if (TALL && i == half) kRBandMap[n++] = "\n";
+            kRBandMap[n++] = kRBands[i].name;
+        }
+        kRBandMap[n] = "";
+    }
+    mxRBand = matrix(scrRadio, 10, y, W - 20, TALL ? 88 : 42, kRBandMap, onRBand);
+    if (TALL) y += 46;
 
     // mode, data, filter
     y += 48;
     for (int i = 0; i < kNumRModes; i++) kRModeMap[i] = kRModes[i].name;
     kRModeMap[kNumRModes] = "";
-    mxRMode = matrix(scrRadio, 10, y, 590, 42, kRModeMap, onRMode);
-    bData = button(scrRadio, 610, y, 110, 42, "DATA", onData, &lData);
-    mxFil = matrix(scrRadio, 730, y, W - 740, 42, kFilMap, onFil);
+    if (TALL) {
+        mxRMode = matrix(scrRadio, 10, y, W - 20, 42, kRModeMap, onRMode);
+        y += 48;
+        bData = button(scrRadio, 10, y, 140, 42, "DATA", onData, &lData);
+        mxFil = matrix(scrRadio, 160, y, W - 170, 42, kFilMap, onFil);
+    } else {
+        mxRMode = matrix(scrRadio, 10, y, 590, 42, kRModeMap, onRMode);
+        bData = button(scrRadio, 610, y, 110, 42, "DATA", onData, &lData);
+        mxFil = matrix(scrRadio, 730, y, W - 740, 42, kFilMap, onFil);
+    }
 
     // functions
     y += 48;
-    const int nf = sizeof rFunc / sizeof rFunc[0], fw = (W - 20 - 7 * 6) / 8;
+    const int nf = sizeof rFunc / sizeof rFunc[0], perRow = TALL ? 4 : 8, fw = (W - 20 - (perRow - 1) * 6) / perRow;
     bAtt = button(scrRadio, 10, y, fw, 42, "ATT", onAtt, &lAtt);
     for (int i = 0; i < nf; i++) {
         rFunc[i].btn = lv_button_create(scrRadio);
-        lv_obj_set_pos(rFunc[i].btn, 10 + (i + 1) * (fw + 6), y);
+        lv_obj_set_pos(rFunc[i].btn, 10 + ((i + 1) % perRow) * (fw + 6), y + ((i + 1) / perRow) * 48);
         lv_obj_set_size(rFunc[i].btn, fw, 42);
         lv_obj_set_style_bg_color(rFunc[i].btn, C(PAN2), 0);
         lv_obj_set_style_radius(rFunc[i].btn, 8, 0);
@@ -759,14 +817,15 @@ void buildRadioScreen() {
     }
 
     // levels (sliders or knobs) and the radio's meters: ui_style.inc
-    radioPanelBuild(scrRadio, y + 52);
+    radioPanelBuild(scrRadio, y + (TALL ? 100 : 52));
     // keypad overlay
     kbBox = box(scrRadio, 0, 0, W, H, 0x000000);
     lv_obj_set_style_bg_opa(kbBox, LV_OPA_80, 0);
     lv_obj_add_flag(kbBox, LV_OBJ_FLAG_CLICKABLE);
-    label(kbBox, 232, 40, f20, TXT, "Frequency in MHz (14.250), or kHz without a point (7150)");
+    lv_obj_t* kbL = label(kbBox, TALL ? 20 : 232, 40, f20, TXT, "Frequency in MHz (14.250), or kHz without a point (7150)");
+    if (TALL) { lv_obj_set_width(kbL, W - 40); lv_label_set_long_mode(kbL, LV_LABEL_LONG_MODE_WRAP); }
     kbText = lv_textarea_create(kbBox);
-    lv_obj_set_pos(kbText, 312, 80);
+    lv_obj_set_pos(kbText, (W - 400) / 2, TALL ? 110 : 80);
     lv_obj_set_size(kbText, 400, 64);
     lv_textarea_set_one_line(kbText, true);
     lv_textarea_set_max_length(kbText, 10);
@@ -1253,7 +1312,8 @@ constexpr int kSetN = sizeof kSet / sizeof kSet[0];
 lv_obj_t *scrSettings, *sTabs, *sKb, *sStatus, *sWifi, *sWidget[kSetN], *sMacroLbl[kSetN];
 lv_obj_t *sBright, *sBrightL, *sContrast, *sContrastL, *sStor, *sConsole, *sBetaN, *sLogin, *sLoginL;
 std::map<std::string, std::string> sLoaded;
-const int SET_HEAD = 64, SET_KB = 270;
+int SET_HEAD = 64;                                     // upright: 112, the status on a second row
+const int SET_KB = 270;
 
 std::string dropValue(const SField& f, uint32_t idx) {
     std::string v = f.vals;
@@ -1456,22 +1516,26 @@ void buildSettingsScreen() {
     lv_obj_set_style_bg_opa(scrSettings, LV_OPA_COVER, 0);
     lv_obj_remove_flag(scrSettings, LV_OBJ_FLAG_SCROLLABLE);
 
+    // Upright (TALL): the status on a second header row; a narrower tab column; each field's name above its box.
+    SET_HEAD = TALL ? 112 : 64;
+    const int tabW = TALL ? 124 : 170, pw = TALL ? W - tabW - 32 : 800;   // pw: a page's usable width
+    const int step = TALL ? 92 : 62;                    // one field
     lv_obj_t* head = box(scrSettings, 0, 0, W, SET_HEAD, PAN);
     button(head, 10, 8, 104, 48, LV_SYMBOL_LEFT " Back", onCloseSettings);
     label(head, 130, 4, f28, TXT, "Settings");
     label(head, 132, 38, &lv_font_montserrat_16, DIM, ("RigDeck " + g_app->fwVersion).c_str());
-    sStatus = label(head, 270, 22, f16, DIM);
-    lv_obj_set_width(sStatus, 440);
+    sStatus = label(head, TALL ? 14 : 270, TALL ? 76 : 22, f16, DIM);
+    lv_obj_set_width(sStatus, TALL ? W - 28 : 440);
     lv_label_set_long_mode(sStatus, LV_LABEL_LONG_MODE_DOTS);
-    button(head, 724, 8, 140, 48, "Restart", onSettingsRestart);
+    button(head, W - 300, 8, 140, 48, "Restart", onSettingsRestart);
     lv_obj_t* lSave;
-    button(head, 874, 8, 140, 48, LV_SYMBOL_SAVE " Save", onSettingsSave, &lSave, 0x1f6b45);
+    button(head, W - 150, 8, 140, 48, LV_SYMBOL_SAVE " Save", onSettingsSave, &lSave, 0x1f6b45);
 
     sTabs = lv_tabview_create(scrSettings);
     lv_obj_set_pos(sTabs, 0, SET_HEAD);
     lv_obj_set_size(sTabs, W, H - SET_HEAD);
     lv_tabview_set_tab_bar_position(sTabs, LV_DIR_LEFT);
-    lv_tabview_set_tab_bar_size(sTabs, 170);
+    lv_tabview_set_tab_bar_size(sTabs, tabW);
     lv_obj_set_style_bg_color(sTabs, C(BG), 0);
     lv_obj_t* bar = lv_tabview_get_tab_bar(sTabs);
     lv_obj_set_style_bg_color(bar, C(PAN), 0);
@@ -1484,7 +1548,7 @@ void buildSettingsScreen() {
         lv_obj_set_style_bg_opa(pages[t], LV_OPA_COVER, 0);
         lv_obj_set_style_pad_all(pages[t], 16, 0);
         lv_obj_t* tb = lv_obj_get_child(bar, t);
-        lv_obj_set_style_text_font(tb, f20, 0);
+        lv_obj_set_style_text_font(tb, TALL ? f16 : f20, 0);
         lv_obj_set_style_text_color(tb, C(TXT), 0);
         lv_obj_set_style_text_color(tb, C(0x1a1300), LV_STATE_CHECKED);
         lv_obj_set_style_bg_color(tb, C(AMB), LV_STATE_CHECKED);
@@ -1496,14 +1560,15 @@ void buildSettingsScreen() {
     for (int i = 0; i < kSetN; i++) {
         const SField& f = kSet[i];
         lv_obj_t* pg = pages[f.tab];
-        int y = row[f.tab]++ * 62;
-        lv_obj_t* l = label(pg, 0, y + 14, f20, DIM, f.label);
-        lv_obj_set_width(l, 320);
+        int y = row[f.tab]++ * step;
+        lv_obj_t* l = label(pg, 0, TALL ? y : y + 14, f20, DIM, f.label);
+        lv_obj_set_width(l, TALL ? pw : 320);
+        const int wx = TALL ? 0 : 330, wy = TALL ? y + 28 : y, ww = TALL ? pw : 470;   // the box
         lv_label_set_long_mode(l, LV_LABEL_LONG_MODE_DOTS);
         if (f.kind == SK_DROP) {
             lv_obj_t* dd = lv_dropdown_create(pg);
-            lv_obj_set_pos(dd, 330, y);
-            lv_obj_set_size(dd, 470, 52);
+            lv_obj_set_pos(dd, wx, wy);
+            lv_obj_set_size(dd, ww, 52);
             lv_dropdown_set_options(dd, f.opts);
             lv_obj_set_style_text_font(dd, f20, 0);
             lv_obj_set_style_bg_color(dd, C(0x0b1014), 0);
@@ -1518,13 +1583,12 @@ void buildSettingsScreen() {
             lv_obj_add_event_cb(dd, onSettingsTab, LV_EVENT_CLICKED, nullptr);
             sWidget[i] = dd;
         } else {
-            int x = 330, w = 470;
             if (f.kind == SK_MACRO) {                                 // label box, then the text
-                lv_obj_set_width(l, 100);
+                if (!TALL) lv_obj_set_width(l, 100);
                 for (int part = 0; part < 2; part++) {
                     lv_obj_t* ta = lv_textarea_create(pg);
-                    lv_obj_set_pos(ta, part ? 270 : 110, y);
-                    lv_obj_set_size(ta, part ? 530 : 150, 52);
+                    if (TALL) { lv_obj_set_pos(ta, part ? 128 : 0, wy); lv_obj_set_size(ta, part ? pw - 128 : 120, 52); }
+                    else { lv_obj_set_pos(ta, part ? 270 : 110, y); lv_obj_set_size(ta, part ? 530 : 150, 52); }
                     lv_textarea_set_one_line(ta, true);
                     lv_textarea_set_max_length(ta, part ? 80 : 10);
                     lv_textarea_set_accepted_chars(ta, part ? "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 /?.,=+-@{}"
@@ -1544,8 +1608,8 @@ void buildSettingsScreen() {
                 continue;
             }
             lv_obj_t* ta = lv_textarea_create(pg);
-            lv_obj_set_pos(ta, x, y);
-            lv_obj_set_size(ta, w, 52);
+            lv_obj_set_pos(ta, wx, wy);
+            lv_obj_set_size(ta, ww, 52);
             lv_textarea_set_one_line(ta, true);
             lv_textarea_set_max_length(ta, (uint32_t)f.maxLen);
             if (f.kind == SK_NUM) lv_textarea_set_accepted_chars(ta, "-0123456789");
@@ -1565,24 +1629,31 @@ void buildSettingsScreen() {
             sWidget[i] = ta;
         }
     }
-    label(pages[2], 0, row[2] * 62 + 6, f16, DIM, "The radio is found automatically on USB; pick one only if the search settles on the wrong one.\nBaud rate changes take effect after a restart.");
-    label(pages[7], 0, row[7] * 62 + 6, f16, DIM, "The clock is kept through restarts. A GPS module (e.g. u-blox NEO-6M/M8N) with PPS sets it to\nwithin a few ms anywhere, no internet needed. GPS changes take effect after a restart.");
-    label(pages[4], 0, row[4] * 62 + 6, f16, DIM, "For APRS mode, and for APRS on the FTX-1's SUB while FT runs (APRS on 2nd receiver).\nBeacons need the call-SSID and a position: GPS, the fixed position, or else the grid square.");
-    label(pages[3], 0, row[3] * 62 + 6, f16, DIM, "Label = button name. In the text: {CALL} callsign box, {RST} Sent box (599 is sent as 5NN),\n{MYCALL}, {GRID}, {REF}. The { } keys are on the 1# keyboard.");
-    sWifi = label(pages[6], 0, row[6] * 62 + 8, f20, TXT, "");
-    lv_obj_set_width(sWifi, 800);
+    auto note = [&](lv_obj_t* pg, int y, const char* t) {   // help text under a page's fields; wraps when upright
+        lv_obj_t* l = label(pg, 0, y, f16, DIM, t);
+        if (TALL) { lv_obj_set_width(l, pw); lv_label_set_long_mode(l, LV_LABEL_LONG_MODE_WRAP); }
+        return l;
+    };
+    note(pages[2], row[2] * step + 6, "The radio is found automatically on USB; pick one only if the search settles on the wrong one.\nBaud rate changes take effect after a restart.");
+    note(pages[7], row[7] * step + 6, "The clock is kept through restarts. A GPS module (e.g. u-blox NEO-6M/M8N) with PPS sets it to\nwithin a few ms anywhere, no internet needed. GPS changes take effect after a restart.");
+    note(pages[4], row[4] * step + 6, "For APRS mode, and for APRS on the FTX-1's SUB while FT runs (APRS on 2nd receiver).\nBeacons need the call-SSID and a position: GPS, the fixed position, or else the grid square.");
+    note(pages[3], row[3] * step + 6, "Label = button name. In the text: {CALL} callsign box, {RST} Sent box (599 is sent as 5NN),\n{MYCALL}, {GRID}, {REF}. The { } keys are on the 1# keyboard.");
+    const int wy0 = row[6] * step;                      // Wi-Fi: the connection, then its buttons
+    sWifi = label(pages[6], 0, wy0 + 8, f20, TXT, "");
+    lv_obj_set_width(sWifi, pw);
     lv_label_set_long_mode(sWifi, LV_LABEL_LONG_MODE_WRAP);
-    button(pages[6], 0, row[6] * 62 + 64, 230, 52, LV_SYMBOL_WIFI " Save + connect", onWifiConnect, nullptr, 0x1f6b45);
-    button(pages[6], 244, row[6] * 62 + 64, 180, 52, "Disconnect", onWifiDisconnect);
-    label(pages[6], 0, row[6] * 62 + 130, f16, DIM, "Leave a password box empty to keep the current password. The home network must be 2.4 GHz.\nHotspot name/password changes take effect after a restart; the home network is joined right away.");
+    const int wb = wy0 + (TALL ? 130 : 64);
+    button(pages[6], 0, wb, 230, 52, LV_SYMBOL_WIFI " Save + connect", onWifiConnect, nullptr, 0x1f6b45);
+    button(pages[6], TALL ? 0 : 244, TALL ? wb + 62 : wb, 180, 52, "Disconnect", onWifiDisconnect);
+    note(pages[6], wb + (TALL ? 128 : 66), "Leave a password box empty to keep the current password. The home network must be 2.4 GHz.\nHotspot name/password changes take effect after a restart; the home network is joined right away.");
 
     {   // Device
         lv_obj_t* pg = pages[8];
         auto slider = [&](int y, const char* name, int lo, int hi, lv_event_cb_t cb, lv_obj_t** val) {
             label(pg, 0, y + 10, f20, DIM, name);
             lv_obj_t* sl = lv_slider_create(pg);
-            lv_obj_set_pos(sl, 200, y + 14);
-            lv_obj_set_size(sl, 480, 24);
+            if (TALL) { lv_obj_set_pos(sl, 10, y + 44); lv_obj_set_size(sl, pw - 100, 24); }
+            else { lv_obj_set_pos(sl, 200, y + 14); lv_obj_set_size(sl, 480, 24); }
             lv_slider_set_range(sl, lo, hi);
             lv_obj_set_style_bg_color(sl, C(LINE), LV_PART_MAIN);
             lv_obj_set_style_bg_color(sl, C(AMB), LV_PART_INDICATOR);
@@ -1590,42 +1661,47 @@ void buildSettingsScreen() {
             lv_obj_set_style_pad_all(sl, 8, LV_PART_KNOB);
             lv_obj_add_event_cb(sl, cb, LV_EVENT_VALUE_CHANGED, nullptr);
             lv_obj_add_event_cb(sl, cb, LV_EVENT_RELEASED, nullptr);
-            *val = label(pg, 710, y + 10, f20, TXT, "");
+            *val = label(pg, TALL ? pw - 70 : 710, TALL ? y + 40 : y + 10, f20, TXT, "");
             return sl;
         };
+        // y positions: wide / upright (one column, the page scrolls)
+        auto Y = [](int wide, int tall) { return TALL ? tall : wide; };
         sBright = slider(0, "Brightness", 5, 100, onBright, &sBrightL);
-        sContrast = slider(62, "Contrast", 50, 150, onContrast, &sContrastL);
-        label(pg, 0, 116, f16, DIM, "Brightness changes at once. Contrast (100 % = normal) applies after a restart.\nColour themes, meter styles and knobs: Display style (below).");
-        sStor = label(pg, 0, 160, f20, TXT, "");
-        lv_obj_set_width(sStor, 800);
+        sContrast = slider(Y(62, 84), "Contrast", 50, 150, onContrast, &sContrastL);
+        note(pg, Y(116, 172), "Brightness changes at once. Contrast (100 % = normal) applies after a restart.\nColour themes, meter styles and knobs: Display style (below).");
+        sStor = label(pg, 0, Y(160, 250), f20, TXT, "");
+        lv_obj_set_width(sStor, pw);
         lv_label_set_long_mode(sStor, LV_LABEL_LONG_MODE_WRAP);
-        label(pg, 0, 300, f16, DIM, "Logs go on a microSD card (FAT32) when one is in at start-up; anything logged in the board's\n"
-                                    "memory moves onto the card then. Files are named after the station callsign.");
-        button(pg, 0, 356, 260, 52, LV_SYMBOL_TRASH " Erase contact logs", onNuke, nullptr, 0x9a2a2a);
-        button(pg, 280, 356, 300, 52, LV_SYMBOL_SD_CARD " Format microSD card", onSdFormat, nullptr, 0x9a2a2a);
-        button(pg, 600, 356, 250, 52, LV_SYMBOL_IMAGE " Display style", onOpenStyle, nullptr);   // themes, meters, knobs
+        note(pg, Y(300, 440), "Logs go on a microSD card (FAT32) when one is in at start-up; anything logged in the board's\n"
+                              "memory moves onto the card then. Files are named after the station callsign.");
+        const int bw2 = TALL ? pw : 0;
+        button(pg, 0, Y(356, 530), TALL ? bw2 : 260, 52, LV_SYMBOL_TRASH " Erase contact logs", onNuke, nullptr, 0x9a2a2a);
+        button(pg, Y(280, 0), Y(356, 592), TALL ? bw2 : 300, 52, LV_SYMBOL_SD_CARD " Format microSD card", onSdFormat, nullptr, 0x9a2a2a);
+        button(pg, Y(600, 0), Y(356, 654), TALL ? bw2 : 250, 52, LV_SYMBOL_IMAGE " Display style", onOpenStyle, nullptr);   // themes, meters, knobs
+        button(pg, 0, Y(580, 716), TALL ? bw2 : 250, 52, LV_SYMBOL_LOOP " Orientation", onOpenOrient, nullptr);   // which way the board stands
+        auto swLabel = [&](lv_obj_t* l) { if (TALL) { lv_obj_set_width(l, pw - 86); lv_label_set_long_mode(l, LV_LABEL_LONG_MODE_WRAP); } };
         sConsole = lv_switch_create(pg);
-        lv_obj_set_pos(sConsole, 0, 428);
+        lv_obj_set_pos(sConsole, 0, Y(428, 792));
         lv_obj_set_size(sConsole, 70, 36);
         lv_obj_set_style_bg_color(sConsole, C(LINE), LV_PART_MAIN);
         lv_obj_set_style_bg_color(sConsole, C(AMB), (lv_style_selector_t)LV_PART_INDICATOR | LV_STATE_CHECKED);
         lv_obj_add_event_cb(sConsole, onConsoleLog, LV_EVENT_VALUE_CHANGED, nullptr);
-        label(pg, 86, 434, f20, TXT, "Console log (troubleshooting) to the card, kept 7 days");
+        swLabel(label(pg, 86, Y(434, 792), f20, TXT, "Console log (troubleshooting) to the card, kept 7 days"));
         sBetaN = lv_switch_create(pg);
-        lv_obj_set_pos(sBetaN, 0, 476);
+        lv_obj_set_pos(sBetaN, 0, Y(476, 862));
         lv_obj_set_size(sBetaN, 70, 36);
         lv_obj_set_style_bg_color(sBetaN, C(LINE), LV_PART_MAIN);
         lv_obj_set_style_bg_color(sBetaN, C(AMB), (lv_style_selector_t)LV_PART_INDICATOR | LV_STATE_CHECKED);
         lv_obj_add_event_cb(sBetaN, onBetaNotice, LV_EVENT_VALUE_CHANGED, nullptr);
-        label(pg, 86, 482, f20, TXT, "Beta release notice (new Betas too, not only Stable)");
+        swLabel(label(pg, 86, Y(482, 862), f20, TXT, "Beta release notice (new Betas too, not only Stable)"));
         sLogin = lv_switch_create(pg);
-        lv_obj_set_pos(sLogin, 0, 524);
+        lv_obj_set_pos(sLogin, 0, Y(524, 932));
         lv_obj_set_size(sLogin, 70, 36);
         lv_obj_set_style_bg_color(sLogin, C(LINE), LV_PART_MAIN);
         lv_obj_set_style_bg_color(sLogin, C(AMB), (lv_style_selector_t)LV_PART_INDICATOR | LV_STATE_CHECKED);
         lv_obj_add_event_cb(sLogin, onLogin, LV_EVENT_VALUE_CHANGED, nullptr);
-        sLoginL = label(pg, 86, 530, f20, TXT, "Secure login (web page)");
-        button(pg, 0, 580, 250, 52, LV_SYMBOL_LOOP " Orientation", onOpenOrient, nullptr);   // cables at the bottom / top
+        sLoginL = label(pg, 86, Y(530, 932), f20, TXT, "Secure login (web page)");
+        swLabel(sLoginL);
     }
 
     sKb = lv_keyboard_create(scrSettings);
@@ -2480,9 +2556,9 @@ void refresh(lv_timer_t*) {
             shownRig = s.rigName; shownModel = model; shownBadge = badge;
             lv_point_t sz;
             lv_text_get_size(&sz, model.c_str(), &lv_font_montserrat_16, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
-            int x = 262 + sz.x + (model.empty() ? 0 : 12);
+            int x = SUB_X + sz.x + (model.empty() ? 0 : 12);
             lv_obj_set_x(lRig, x);
-            lv_obj_set_width(lRig, std::max(0, (badge ? 386 : 432) - x));
+            lv_obj_set_width(lRig, std::max(0, (badge ? SUB_END - 46 : SUB_END) - x));
             setText(lRig, s.rigName);
         }
     }
@@ -2737,8 +2813,25 @@ void ui_set_map(uint8_t* data, size_t len) {
 }
 
 void ui_bind(App* app) { g_app = app; }
-extern "C" int ui_rotation(void) { return g_app && g_app->cfg.uiRotate == 180 ? 180 : 0; }
-void ui_open_orientation() { onOpenOrient(nullptr); }        // the simulator's screenshot
+extern "C" int ui_rotation(void) {
+    int r = g_app ? g_app->cfg.uiRotate : 0;
+    return r == 90 || r == 180 || r == 270 ? r : 0;
+}
+void ui_open(const char* what) {                       // the simulator's screenshots: open a screen by name
+    std::string w = what;
+    if (w == "orient") onOpenOrient(nullptr);
+    else if (w == "radio") onOpenRadio(nullptr);
+    else if (w == "settings") onOpenSettings(nullptr);
+    else if (w == "device") { onOpenSettings(nullptr); lv_tabview_set_active(sTabs, 8, LV_ANIM_OFF); }
+    else if (w == "keyboard") { onOpenSettings(nullptr); lv_obj_send_event(sWidget[1], LV_EVENT_CLICKED, nullptr); }
+    else if (w == "aprs") onOpenAprs(nullptr);
+    else if (w == "log") onOpenLog(nullptr);
+    else if (w == "logger") onOpenLogger(nullptr);
+    else if (w == "trainer") onOpenTrainer(nullptr);
+    else if (w == "gps") onOpenGps(nullptr);
+    else if (w == "style") onOpenStyle(nullptr);
+    else lv_screen_load(scrMain);
+}
 void (*ui_brightness_fn)(int percent) = nullptr;
 
 // Start-up screen: the station's callsign, large, in polished gold (Audiowide font), with
@@ -2924,6 +3017,7 @@ static void showSplash() {
 }
 
 extern "C" void ui_create(void) {
+    layoutInit();
     gContrast = g_app->cfg.contrast;
     gTheme = g_app->cfg.uiTheme;
     lv_obj_t* scr = lv_screen_active();
@@ -2939,16 +3033,17 @@ extern "C" void ui_create(void) {
     lFreq = label(head, 14, 8, f36, AMB, "--.---.---");
     lv_obj_add_flag(lFreq, LV_OBJ_FLAG_CLICKABLE);                   // the radio screen: bands, modes, typed frequency
     lv_obj_add_event_cb(lFreq, onOpenRadio, LV_EVENT_CLICKED, nullptr);
-    lSub = label(head, 262, 9, f16, DIM);
-    lv_obj_t* sigL = label(head, 440, 8, f16, DIM, "Sig");
-    barS = meter(head, 484, 13, 150);
-    lS = label(head, 644, 8, f16, TXT);
-    lv_obj_t* audL = label(head, 440, 32, f16, DIM, "Aud");
-    barLvl = meter(head, 484, 37, 150);
+    lSub = label(head, SUB_X, 9, f16, DIM);
+    const int mX = TALL ? 14 : 440, mY = TALL ? 54 : 8, dX = TALL ? 300 : 728;   // upright: meters and dots on row 2
+    lv_obj_t* sigL = label(head, mX, mY, f16, DIM, "Sig");
+    barS = meter(head, mX + 44, mY + 5, 150);
+    lS = label(head, mX + 204, mY, f16, TXT);
+    lv_obj_t* audL = label(head, mX, mY + 24, f16, DIM, "Aud");
+    barLvl = meter(head, mX + 44, mY + 29, 150);
     headMeterBuild(head, sigL, barS, audL, barLvl);                  // another meter style in their place (Settings, Device)
-    lLvl = label(head, 644, 32, f16, TXT);
+    lLvl = label(head, mX + 204, mY + 24, f16, TXT);
     static const char* dotNames[4] = {"USB", "CI-V", "Audio", "Clock"};
-    for (int i = 0; i < 4; i++) lDot[i] = label(head, 728 + (i % 2) * 62, i < 2 ? 8 : 32, f16, TXC, dotNames[i]);
+    for (int i = 0; i < 4; i++) lDot[i] = label(head, dX + (i % 2) * 62, mY + (i < 2 ? 0 : 24), f16, TXC, dotNames[i]);
     lv_obj_add_flag(lDot[3], LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_event_cb(lDot[3], onOpenGps, LV_EVENT_CLICKED, nullptr);
     lClock = label(head, 0, 4, f28, TXT, "--:--:--");
@@ -2957,9 +3052,9 @@ extern "C" void ui_create(void) {
     lv_obj_add_event_cb(lClock, onOpenGps, LV_EVENT_CLICKED, nullptr);
     lCall = label(head, 0, 0, f16, DIM);
     lv_obj_align(lCall, LV_ALIGN_BOTTOM_RIGHT, -14, -4);
-    lRig = label(head, 262, 32, f16, AMB, "");          // RigDeck name (Settings), in gold after the radio model
+    lRig = label(head, SUB_X, 32, f16, AMB, "");          // RigDeck name (Settings), in gold after the radio model
     lv_label_set_long_mode(lRig, LV_LABEL_LONG_MODE_CLIP);
-    gDxBadge = box(head, 392, 31, 40, 22, NXC);         // DX hours window: green, amber when it cannot work
+    gDxBadge = box(head, SUB_END - 40, 31, 40, 22, NXC);         // DX hours window: green, amber when it cannot work
     lv_obj_set_style_radius(gDxBadge, 11, 0);
     gDxBadgeLbl = label(gDxBadge, 0, 0, f16, 0x0d1317, "DX");
     lv_obj_center(gDxBadgeLbl);
@@ -2968,7 +3063,7 @@ extern "C" void ui_create(void) {
     lv_obj_set_ext_click_area(gDxBadge, 8);
     lv_obj_add_event_cb(gDxBadge, onDxBadge, LV_EVENT_CLICKED, nullptr);
     lv_obj_t* lGear;
-    button(head, 848, 8, 46, 46, LV_SYMBOL_SETTINGS, onOpenSettings, &lGear);
+    button(head, TALL ? 406 : 848, 8, 46, 46, LV_SYMBOL_SETTINGS, onOpenSettings, &lGear);
     lv_obj_center(lGear);
 
     // slot progress
@@ -2999,7 +3094,7 @@ extern "C" void ui_create(void) {
     lv_obj_t* line = box(scr, 0, LINE_Y, W, LINE_H, PAN);
     lTx = label(line, 14, 6, f20, DIM, "Receiving");
     lStatus = label(line, 0, 0, f16, DIM);
-    lv_obj_set_width(lStatus, 470);
+    lv_obj_set_width(lStatus, TALL ? W - 170 : 470);
     lv_label_set_long_mode(lStatus, LV_LABEL_LONG_MODE_DOTS);
     lv_obj_set_style_text_align(lStatus, LV_TEXT_ALIGN_RIGHT, 0);
     lv_obj_align(lStatus, LV_ALIGN_RIGHT_MID, -14, 0);
@@ -3045,7 +3140,7 @@ extern "C" void ui_create(void) {
 
     // control panel
     const int PW = W - PANEL_X - 10;
-    lv_obj_t* pan = box(scr, PANEL_X, MAIN_Y, W - PANEL_X, MAIN_H, BG);
+    lv_obj_t* pan = box(scr, PANEL_X, PANEL_Y, W - PANEL_X, PANEL_H, BG);
     bTxEn = button(pan, 0, 8, PW / 2 - 4, 64, "Enable TX", onTxEn, &lTxEn);
     lv_obj_t* lHalt;
     button(pan, PW / 2 + 4, 8, PW / 2 - 4, 64, "HALT TX", onHalt, &lHalt, 0x7a2020);
@@ -3081,10 +3176,21 @@ extern "C" void ui_create(void) {
 
     // bottom bar: mode and band
     lv_obj_t* bot = box(scr, 0, H - BOT_H, W, BOT_H, PAN);
-    mxMode = matrix(bot, 10, 8, 296, BOT_H - 16, kModeMap, onMode);
-    for (int i = 0; i < kNumBands; i++) kBandMap[i] = kBands[i].name;
-    kBandMap[kNumBands] = "";
-    mxBand = matrix(bot, 316, 8, W - 316 - 10, BOT_H - 16, kBandMap, onBand);
+    if (TALL) {                                         // upright: the modes, then the bands in two rows
+        mxMode = matrix(bot, 10, 6, W - 20, 50, kModeMap, onMode);
+        int n = 0, half = (kNumBands + 1) / 2;
+        for (int i = 0; i < kNumBands; i++) {
+            if (i == half) kBandMap[n++] = "\n";
+            kBandMap[n++] = kBands[i].name;
+        }
+        kBandMap[n] = "";
+        mxBand = matrix(bot, 10, 60, W - 20, BOT_H - 64, kBandMap, onBand);
+    } else {
+        mxMode = matrix(bot, 10, 8, 296, BOT_H - 16, kModeMap, onMode);
+        for (int i = 0; i < kNumBands; i++) kBandMap[i] = kBands[i].name;
+        kBandMap[kNumBands] = "";
+        mxBand = matrix(bot, 316, 8, W - 316 - 10, BOT_H - 16, kBandMap, onBand);
+    }
 
     buildLogScreen();
     buildLogEditScreen();
@@ -3095,6 +3201,7 @@ extern "C" void ui_create(void) {
     buildTrainerScreen();
     buildGpsScreen();
     buildLogMapScreen();
+    for (lv_obj_t* sc : {scrLog, scrLogEdit, scrLogger, scrAprs, scrTrainer, scrGps, scrLogMap}) tallScroll(sc);
     lv_timer_create(refresh, 200, nullptr);
     lv_timer_create(refreshWaterfall, 125, nullptr);
     lv_timer_create([](lv_timer_t*) { stallwd_beat(STALL_UI); }, 1000, nullptr);   // the stall detector (stallwd.cpp)

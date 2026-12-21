@@ -202,7 +202,7 @@ bool Settings::set(const std::string& k, const std::string& v) {
     if (k == "contrast") return toInt(v, 50, 150, contrast);
     if (k == "uiTheme") return toInt(v, 0, 8, uiTheme);
     if (k == "uiMeter") return toInt(v, 0, 6, uiMeter);
-    if (k == "uiRotate") { if (v != "0" && v != "180") return false; uiRotate = atoi(v.c_str()); return true; }
+    if (k == "uiRotate") { if (v != "0" && v != "90" && v != "180" && v != "270") return false; uiRotate = atoi(v.c_str()); return true; }
     if (k == "uiCtl") return toInt(v, 0, 3, uiCtl);
     if (k == "consoleLog") return toInt(v, -1, 1, consoleLog);
     if (k == "betaNotice") return toInt(v, -1, 1, betaNotice);

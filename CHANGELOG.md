@@ -9,8 +9,11 @@
   COMP and Id likewise. The page's button rows are smaller to make room.
 - **Knobs on the Radio page:** Display style, Knobs: the six level controls (AF and RF gain, squelch, RF power, mic
   gain, NR level) as sliders or as one of the three knob styles.
-- **Orientation (touch screen, Settings, Device, Orientation):** cables at the bottom (as delivered) or at the top,
-  with the picture and touch turned over; applies after a restart.
+- **Orientation (touch screen, Settings, Device, Orientation):** which way the board stands: wide with the USB
+  cables on the left (as delivered) or on the right, or upright with the cables at the top or the bottom; the picture
+  and touch turn with it after a restart. Upright, the main screen, the Radio page, Settings and Orientation have
+  their own tall layout; the other screens scroll sideways for now.
+- Transmit meters (Po, ALC, COMP, Id) read zero while receiving instead of holding the last transmit reading.
 
 ## 1.1.85-beta
 - **Faster answers on the home network:** Wi-Fi power saving (modem sleep) is switched off when the board joins the

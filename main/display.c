@@ -58,17 +58,18 @@ static void free_screenshot(screenshot_t* s)
 
 void display_start(void)
 {
-    // Settings, Device, Orientation: 180 = the board turned over, USB cables at the top. The adapter turns the picture
-    // (a copy into the frame buffer); the touch panel's points are not turned with it, so its mirroring flips too.
-    const bool flip = ui_rotation() == 180;
+    // 0 / 180: wide (cables at the bottom / top); 90 / 270: upright, 600 x 1024 (270: the panel's left edge at the top).
+    // Touch: the panel reports its own corner as 0,0 (mirror x and y at 0 degrees); turned a quarter, x and y swap.
+    const int rot = ui_rotation();
     bsp_display_cfg_t cfg = {
         .lv_adapter_cfg = ESP_LV_ADAPTER_DEFAULT_CONFIG(),
-        .rotation = flip ? ESP_LV_ADAPTER_ROTATE_180 : ESP_LV_ADAPTER_ROTATE_0,
+        .rotation = rot == 90 ? ESP_LV_ADAPTER_ROTATE_90 : rot == 180 ? ESP_LV_ADAPTER_ROTATE_180
+                  : rot == 270 ? ESP_LV_ADAPTER_ROTATE_270 : ESP_LV_ADAPTER_ROTATE_0,
         .tear_avoid_mode = ESP_LV_ADAPTER_TEAR_AVOID_MODE_TRIPLE_PARTIAL,
         .touch_flags = {
-            .swap_xy = 0,
-            .mirror_x = flip ? 0 : 1,
-            .mirror_y = flip ? 0 : 1,
+            .swap_xy = rot == 90 || rot == 270,
+            .mirror_x = rot == 0 || rot == 270,
+            .mirror_y = rot == 0 || rot == 90,
         },
     };
     lv_display_t *display = bsp_display_start_with_config(&cfg);
@@ -86,5 +87,5 @@ void display_start(void)
     }
     ui_create();
     bsp_display_unlock();
-    ESP_LOGI(TAG, "touch interface started (%dx%d%s)", BSP_LCD_H_RES, BSP_LCD_V_RES, flip ? ", turned 180 degrees" : "");
+    ESP_LOGI(TAG, "touch interface started (%dx%d, turned %d degrees)", BSP_LCD_H_RES, BSP_LCD_V_RES, rot);
 }

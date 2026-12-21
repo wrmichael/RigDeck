@@ -105,7 +105,7 @@ struct Settings {
     int contrast = 100;                  // display colour contrast, % (50 - 150; 100 = as designed)
     int uiTheme = 0;                     // touch screen colour theme (0 = original; applies after a restart)
     int uiMeter = 0;                     // touch screen meter style in the header (0 = original bars)
-    int uiRotate = 0;                    // touch screen turned: 0 = cables at the bottom, 180 = at the top (after a restart)
+    int uiRotate = 0;   // touch screen turned: 0 / 180 wide (cables at the bottom / top), 90 / 270 upright (after a restart)
     int uiCtl = 0;                       // Radio page level controls: 0 = sliders, 1..3 = knob style + 1
     int confirmQso = 0;
     std::string dnw;                     // do-not-work list: "W1ABC,K2XYZ,XX9*" (never worked automatically)

@@ -85,6 +85,7 @@ void meterVals(const App::UiState& s) {
     gMv.comp = std::min(1.0f, s.comp / 241.0f);
     gMv.id = std::min(1.0f, s.idd / 241.0f);
     gMv.vd = std::min(1.0f, s.vd / 241.0f);
+    if (!gMv.tx) gMv.po = gMv.alc = gMv.comp = gMv.id = 0;   // the radio's last TX readings are held: not live while receiving
 }
 
 struct Scale { float at; const char* txt; };
@@ -548,7 +549,7 @@ int gHeadStyle = -1;
 void onOpenStyle(lv_event_t*);
 void headMeterBuild(lv_obj_t* head, lv_obj_t* sigLbl, lv_obj_t* sigBar, lv_obj_t* audLbl, lv_obj_t* audBar) {
     gHeadOrig[0] = sigLbl; gHeadOrig[1] = sigBar; gHeadOrig[2] = audLbl; gHeadOrig[3] = audBar;
-    gHeadGauge = gauge(head, 436, 3, 202, 52, MS_LED, MK_SIG, true);
+    gHeadGauge = gauge(head, lv_obj_get_style_x(sigLbl, LV_PART_MAIN) - 4, lv_obj_get_style_y(sigLbl, LV_PART_MAIN) - 5, 202, TALL ? 46 : 52, MS_LED, MK_SIG, true);
     lv_obj_add_flag(gHeadGauge, LV_OBJ_FLAG_CLICKABLE);                      // a tap: the Display style screen
     lv_obj_add_event_cb(gHeadGauge, onOpenStyle, LV_EVENT_CLICKED, nullptr);
     lv_obj_add_flag(gHeadGauge, LV_OBJ_FLAG_HIDDEN);
@@ -756,6 +757,7 @@ void buildStyleScreen() {
     }
     stMarkUse();
     stTimer = lv_timer_create(stTick, 100, nullptr);
+    tallScroll(scrStyle);
 }
 void onOpenStyle(lv_event_t*) {
     if (!scrStyle) buildStyleScreen();
@@ -763,49 +765,57 @@ void onOpenStyle(lv_event_t*) {
     lv_screen_load(scrStyle);
 }
 
-// ---- Orientation (Settings, Device): the board's USB cables at the bottom (as delivered) or at the top ----------------
-// The picture is turned 180 degrees in software at start-up (display.c); upright (portrait) is not offered, because every
-// screen is laid out for the wide 1024 x 600 picture.
-lv_obj_t *scrOrient = nullptr, *orDot[2] = {};
+// ---- Orientation (Settings, Device): which way the board stands -----------------------------------------------------
+// The board's USB cables leave from one short edge (the panel's left edge as delivered). Four choices: wide with the
+// cables on the left (as delivered) or the right (turned over), upright with the cables at the top or the bottom. The
+// picture is turned in software at start-up (display.c); upright, the screens use their tall layout (600 x 1024).
+lv_obj_t *scrOrient = nullptr, *orDot[4] = {};
+const int kOrRot[4] = {0, 180, 270, 90};
+const char* kOrName[4] = {"Wide, cables left", "Wide, cables right", "Upright, cables up", "Upright, cables down"};
+const char* kOrSub[4] = {"as delivered", "turned over", "standing, cables at the top", "standing, cables at the bottom"};
 void orMark() {
-    int sel = g_app->cfg.uiRotate == 180 ? 1 : 0;
-    for (int i = 0; i < 2; i++)
-        if (orDot[i]) { if (i == sel) lv_obj_remove_flag(orDot[i], LV_OBJ_FLAG_HIDDEN); else lv_obj_add_flag(orDot[i], LV_OBJ_FLAG_HIDDEN); }
+    for (int i = 0; i < 4; i++)
+        if (orDot[i]) { if (kOrRot[i] == g_app->cfg.uiRotate) lv_obj_remove_flag(orDot[i], LV_OBJ_FLAG_HIDDEN); else lv_obj_add_flag(orDot[i], LV_OBJ_FLAG_HIDDEN); }
 }
 void onOrPick(lv_event_t* e) {
     int i = (int)(intptr_t)lv_event_get_user_data(e);
-    int want = i == 1 ? 180 : 0;
+    int want = kOrRot[i];
     if (want == g_app->cfg.uiRotate) return;
     if (!cmd("set", {{"uiRotate", num(want)}})) return;
     orMark();
-    confirm("Orientation", want == 180 ? "Cables at the top: the picture turns over after a restart.\nRestart now?"
-                                       : "Cables at the bottom: the picture turns back after a restart.\nRestart now?",
-            "Restart", "reboot");
+    confirm("Orientation", (std::string(kOrName[i]) + ": the picture turns after a restart.\nRestart now?").c_str(), "Restart", "reboot");
 }
 void onCloseOrient(lv_event_t*) { lv_screen_load(scrSettings ? scrSettings : scrMain); }
-// The board as it sits on the desk: bezel, the screen with RigDeck's header on it (always upright: that is the point),
-// and the two USB cables leaving at the bottom or at the top edge.
-void orBoard(lv_obj_t* p, int x, int y, bool cablesTop) {
-    const int bw = 300, bh = 186;
+// The board as it stands: bezel, the screen with RigDeck on it (always upright: that is the point), and the two USB
+// cables leaving from one edge (side: 0 left, 1 right, 2 top, 3 bottom). x, y, w, h: the bezel.
+void orBoard(lv_obj_t* p, int x, int y, int w, int h, int side) {
     for (int c = 0; c < 2; c++) {                       // cables first: the bezel covers their ends
-        int cx = x + (c == 0 ? 96 : 176);
-        lv_obj_t* cable = box(p, cx + 7, cablesTop ? y - 58 : y + bh - 4, 10, 62, 0x2b2f33);
+        bool vert = side >= 2;                          // cables leave upwards / downwards
+        int along = vert ? x + w * (c == 0 ? 35 : 65) / 100 : y + h * (c == 0 ? 35 : 65) / 100;
+        lv_obj_t *cable, *plug;
+        if (vert) {
+            cable = box(p, along - 4, side == 2 ? y - 44 : y + h - 4, 8, 48, 0x2b2f33);
+            plug = box(p, along - 10, side == 2 ? y - 16 : y + h - 2, 20, 18, 0x8d969c);
+        } else {
+            cable = box(p, side == 0 ? x - 44 : x + w - 4, along - 4, 48, 8, 0x2b2f33);
+            plug = box(p, side == 0 ? x - 16 : x + w - 2, along - 10, 18, 20, 0x8d969c);
+        }
         lv_obj_set_style_radius(cable, 4, 0);
-        lv_obj_t* plug = box(p, cx, cablesTop ? y - 20 : y + bh - 2, 24, 22, 0x8d969c);
         lv_obj_set_style_radius(plug, 3, 0);
     }
-    lv_obj_t* bez = box(p, x, y, bw, bh, 0x101315);
-    lv_obj_set_style_radius(bez, 10, 0);
+    lv_obj_t* bez = box(p, x, y, w, h, 0x101315);
+    lv_obj_set_style_radius(bez, 8, 0);
     lv_obj_set_style_border_width(bez, 2, 0);
     lv_obj_set_style_border_color(bez, lv_color_hex(0x3a4247), 0);
-    lv_obj_t* scr = box(bez, 10, 10, bw - 24, bh - 24, BG);
+    const int sw = w - 16, sh = h - 16;
+    lv_obj_t* scr = box(bez, 6, 6, sw, sh, BG);
     lv_obj_set_style_radius(scr, 2, 0);
-    lv_obj_t* hd = box(scr, 0, 0, bw - 24, 22, PAN);
-    label(hd, 6, 2, &lv_font_montserrat_16, AMB, "14.074.000");
-    lv_obj_t* wf = box(scr, 0, 24, bw - 24, 30, 0x10304a);
-    for (int i = 0; i < 6; i++) box(wf, 20 + i * 41, 0, 3, 30, i % 2 ? 0xd8c25a : 0x5fb7d8);
-    for (int i = 0; i < 4; i++) box(scr, 8, 62 + i * 18, 120 - i * 14, 10, LINE);
-    for (int i = 0; i < 3; i++) box(scr, 150 + i * 40, 66, 34, 24, PAN2);
+    lv_obj_t* hd = box(scr, 0, 0, sw, 18, PAN);
+    label(hd, 4, 1, &lv_font_montserrat_14, AMB, "14.074");
+    lv_obj_t* wf = box(scr, 0, 20, sw, sh > sw ? 34 : 22, 0x10304a);
+    for (int i = 0; i < 5; i++) box(wf, 8 + i * (sw - 16) / 5, 0, 3, sh > sw ? 34 : 22, i % 2 ? 0xd8c25a : 0x5fb7d8);
+    int ly = (sh > sw ? 60 : 48), rows = (sh - ly - 6) / 14;
+    for (int i = 0; i < rows && i < 12; i++) box(scr, 6, ly + i * 14, (sw - 12) * (90 - (i % 4) * 15) / 100, 8, LINE);
 }
 void orPassTaps(lv_obj_t* o) {                         // the drawing's parts let a tap through to the card
     for (uint32_t i = 0; i < lv_obj_get_child_count(o); i++) {
@@ -823,28 +833,37 @@ void buildOrientScreen() {
     lv_obj_t* head = box(scrOrient, 0, 0, W, 64, PAN);
     button(head, 10, 8, 104, 48, LV_SYMBOL_LEFT " Back", onCloseOrient);
     label(head, 128, 18, f20, AMB, "Orientation");
-    label(head, 300, 20, f16, DIM, "Which way the board stands: tap the picture that matches.");
-    static const char* name[2] = {"Cables at the bottom", "Cables at the top"};
-    static const char* sub[2] = {"as delivered", "the picture is turned over"};
-    for (int i = 0; i < 2; i++) {
-        lv_obj_t* card = box(scrOrient, 20 + i * 502, 80, 482, 440, PAN);
+    if (!TALL) label(head, 300, 20, f16, DIM, "Which way the board stands: tap the picture that matches.");
+    // four cards: in a row when wide, two by two when upright
+    const int cols = TALL ? 2 : 4, gap = 12, cw = (W - 20 - gap * (cols - 1)) / cols, ch = TALL ? 400 : 430;
+    for (int i = 0; i < 4; i++) {
+        int cx = 10 + (i % cols) * (cw + gap), cy = 76 + (i / cols) * (ch + gap);
+        lv_obj_t* card = box(scrOrient, cx, cy, cw, ch, PAN);
         lv_obj_set_style_radius(card, 12, 0);
         lv_obj_add_flag(card, LV_OBJ_FLAG_CLICKABLE);
         lv_obj_add_event_cb(card, onOrPick, LV_EVENT_CLICKED, (void*)(intptr_t)i);
-        orBoard(card, 91, i == 1 ? 112 : 50, i == 1);
-        lv_obj_t* ring = box(card, 40, 350, 40, 40, PAN);
+        bool up = i >= 2;
+        int bw = up ? 130 : 190, bh = up ? 200 : 118;  // the board drawn wide or standing
+        int side = i == 0 ? 0 : i == 1 ? 1 : i == 2 ? 2 : 3;
+        int bx = (cw - bw) / 2, by = up ? (i == 2 ? 70 : 30) : 90;
+        orBoard(card, bx, by, bw, bh, side);
+        lv_obj_t* ring = box(card, 14, ch - 96, 34, 34, PAN);
         lv_obj_set_style_radius(ring, LV_RADIUS_CIRCLE, 0);
         lv_obj_set_style_border_width(ring, 3, 0);
         lv_obj_set_style_border_color(ring, C(AMB), 0);
-        lv_obj_remove_flag(ring, LV_OBJ_FLAG_CLICKABLE);
-        orDot[i] = box(ring, 7, 7, 20, 20, AMB);
+        orDot[i] = box(ring, 6, 6, 16, 16, AMB);
         lv_obj_set_style_radius(orDot[i], LV_RADIUS_CIRCLE, 0);
-        label(card, 98, 346, f20, TXT, name[i]);
-        label(card, 98, 374, f16, DIM, sub[i]);
+        lv_obj_t* n = label(card, 56, ch - 100, f16, TXT, kOrName[i]);
+        lv_obj_set_width(n, cw - 62);
+        lv_label_set_long_mode(n, LV_LABEL_LONG_MODE_WRAP);
+        lv_obj_t* sub = label(card, 14, ch - 52, f16, DIM, kOrSub[i]);
+        lv_obj_set_width(sub, cw - 24);
+        lv_label_set_long_mode(sub, LV_LABEL_LONG_MODE_WRAP);
         orPassTaps(card);
     }
-    label(scrOrient, 24, 540, f16, DIM, "A new orientation applies after a restart; the touch screen follows the picture.\n"
-                                        "Upright (portrait) is not offered: every screen is laid out for the wide picture.");
+    lv_obj_t* note = label(scrOrient, 14, TALL ? 76 + 2 * (ch + gap) + 4 : 520, f16, DIM,
+                           "Applies after a restart; touch follows the picture.\nUpright, the screens are laid out tall.");
+    lv_obj_set_width(note, W - 28);
     orMark();
 }
 void onOpenOrient(lv_event_t*) {
@@ -907,7 +926,7 @@ void rpCellSet(RpCell& c, int m) {
 void radioPanelBuild(lv_obj_t* scr, int y) {
     const lv_font_t *f16 = &lv_font_montserrat_16, *f20 = &lv_font_montserrat_20;
     // levels, left: sliders (two columns of three) and knobs (three columns of two); one set is shown
-    const int lw = 500, sw = lw / 2;
+    const int lw = TALL ? W - 20 : 500, sw = lw / 2;   // upright: the levels across the page, the meters below
     for (int i = 0; i < 6; i++) {
         int x = 10 + (i % 2) * sw, yy = y + (i / 2) * 102;
         rLevel[i].lbl = label(scr, x + 6, yy, f20, DIM, rLevel[i].name);
@@ -930,11 +949,13 @@ void radioPanelBuild(lv_obj_t* scr, int y) {
         rpKnob[i] = knob(scr, kx + (lw / 3 - 6 - 104) / 2, ky + 22, 104, KS_SKIRT, 0, kRpKnobCb[i]);
     }
     // meters, right: three rows of two
-    const int mx = 524, mw = (W - 10 - mx - 10) / 2, mh = (H - 4 - y) / 3;
-    for (int i = 0; i < 6; i++) rpCellBuild(rpCell[i], scr, mx + (i % 2) * (mw + 10), y + (i / 2) * mh, mw, mh - 8, f16, true);
-    rpMore = button(scr, mx + mw + 10, y + 2 * mh + 6, mw, mh - 20, "All meters", onRpAllOpen, &rpMoreL);
+    const int cols = TALL ? 3 : 2, rows = 6 / cols, my = TALL ? y + 312 : y, mx = TALL ? 10 : 524;
+    const int mw = (W - 10 - mx - 10 * (cols - 1)) / cols, mh = (H - 4 - my) / rows;
+    for (int i = 0; i < 6; i++)
+        rpCellBuild(rpCell[i], scr, mx + (i % cols) * (mw + 10), my + (i / cols) * mh, mw, mh - 8, f16, true);
+    rpMore = button(scr, mx + (cols - 1) * (mw + 10), my + (rows - 1) * mh + 12, mw, mh - 24, "All meters", onRpAllOpen, &rpMoreL);
     lv_obj_add_flag(rpMore, LV_OBJ_FLAG_HIDDEN);
-    rpNone = label(scr, mx, y + 10, f16, DIM, "This radio gives no meter readings over its\nconnection (or none has come in yet).");
+    rpNone = label(scr, mx, my + 10, f16, DIM, "This radio gives no meter readings over its\nconnection (or none has come in yet).");
     lv_obj_add_flag(rpNone, LV_OBJ_FLAG_HIDDEN);
     // all meters, large, over the whole page
     rpAllBox = box(scr, 0, 0, W, H, BG);
@@ -942,9 +963,9 @@ void radioPanelBuild(lv_obj_t* scr, int y) {
     lv_obj_t* hd = box(rpAllBox, 0, 0, W, 64, PAN);
     button(hd, 10, 8, 104, 48, LV_SYMBOL_LEFT " Back", onRpAllClose);
     label(hd, 128, 18, f20, AMB, "Meters");
-    label(hd, 300, 20, f16, DIM, "Backlight: green good, amber getting high, red too high.");
-    const int aw = (W - 50) / 4, ah = (H - 64 - 30) / 2;
-    for (int i = 0; i < 8; i++) rpCellBuild(rpAll[i], rpAllBox, 10 + (i % 4) * (aw + 10), 78 + (i / 4) * (ah + 10), aw, ah, f20, false);
+    if (!TALL) label(hd, 300, 20, f16, DIM, "Backlight: green good, amber getting high, red too high.");
+    const int ac = TALL ? 2 : 4, ar = 8 / ac, aw = (W - 20 - 10 * (ac - 1)) / ac, ah = (H - 64 - 14 - 10 * ar) / ar;
+    for (int i = 0; i < 8; i++) rpCellBuild(rpAll[i], rpAllBox, 10 + (i % ac) * (aw + 10), 78 + (i / ac) * (ah + 10), aw, ah, f20, false);
     rpAllNone = label(rpAllBox, 24, 90, f20, DIM, "No meter readings from this radio.");
     lv_obj_add_flag(rpAllNone, LV_OBJ_FLAG_HIDDEN);
     lv_obj_add_flag(rpAllBox, LV_OBJ_FLAG_HIDDEN);

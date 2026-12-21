@@ -98,8 +98,8 @@ struct BandSim {
 };
 
 // ---- LVGL display + scripted pointer --------------------------------------------------------------
-static const int W = 1024, H = 600;
-static uint16_t fb[W * H];
+static int W = 1024, H = 600;                         // SIM_TALL=1: 600 x 1024, the board standing upright
+static uint16_t fb[1024 * 1024];
 static void flush(lv_display_t* d, const lv_area_t* a, uint8_t* px) {
     int w = a->x2 - a->x1 + 1;
     for (int y = a->y1; y <= a->y2; y++) memcpy(&fb[y * W + a->x1], px + (size_t)(y - a->y1) * w * 2, (size_t)w * 2);
@@ -195,10 +195,12 @@ int main() {
     app.command("set", {{"call", "AC9HP"}, {"grid", "EM69"}, {"rigName", "Shack"}});
     clk::setUtcMs(T0 + 1000, "browser");
 
+    const bool tall = getenv("SIM_TALL") != nullptr;
+    if (tall) { W = 600; H = 1024; }
     lv_init();
     lv_tick_set_cb(tickCb);
     lv_display_t* disp = lv_display_create(W, H);
-    static uint8_t drawBuf[W * 120 * 2];
+    static uint8_t drawBuf[1024 * 120 * 2];
     lv_display_set_buffers(disp, drawBuf, nullptr, sizeof drawBuf, LV_DISPLAY_RENDER_MODE_PARTIAL);
     lv_display_set_flush_cb(disp, flush);
     lv_indev_t* in = lv_indev_create();
@@ -207,6 +209,22 @@ int main() {
 
     ui_bind(&app);
     ui_create();
+    if (tall) {                                       // upright: screenshots of each screen, no tapping script
+        tap(300, 512);                                // the start screen away
+        run(8);
+        tap(438, 578);                                // "Plain CQ" (the POTA question, centred when tall)
+        run(39);
+        savePpm("test/out/ui/t1_main.ppm");
+        static const char* scr[] = {"radio", "settings", "device", "keyboard", "orient", "style", "aprs", "log", "logger", "trainer", "gps"};
+        for (const char* n : scr) {
+            ui_open(n);
+            run(2);
+            char path[64];
+            snprintf(path, sizeof path, "test/out/ui/t_%s.ppm", n);
+            savePpm(path);
+        }
+        return 0;
+    }
     run(1);
     savePpm("test/out/ui/1_start.ppm");
     run(6);                                           // after the start screen: still CQ POTA with a park?
@@ -745,7 +763,7 @@ int main() {
         app.command("set", {{"uiTheme", "0"}, {"uiMeter", "0"}});
     }
 
-    ui_open_orientation();                            // Settings, Device, Orientation
+    ui_open("orient");                                // Settings, Device, Orientation
     run(0.5);
     savePpm("test/out/ui/59_orientation.ppm");
 
