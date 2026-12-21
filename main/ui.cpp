@@ -2250,6 +2250,10 @@ void buildAprsScreen() {
     aTrailKey = label(aPane[0], A_MAP_W - 172, 192, f16, DIM, "own beacons:\ngreen = repeated\nred = not heard");
     lv_obj_set_width(aTrailKey, 162);
     lv_obj_set_style_text_align(aTrailKey, LV_TEXT_ALIGN_RIGHT, 0);
+    lv_obj_set_style_bg_color(aTrailKey, C(PAN), 0);                // on a backing, so station names under it stay apart
+    lv_obj_set_style_bg_opa(aTrailKey, LV_OPA_80, 0);
+    lv_obj_set_style_pad_all(aTrailKey, 4, 0);
+    lv_obj_set_style_radius(aTrailKey, 6, 0);
     aTrailShow();
     aMapNote = label(aPane[0], 8, A_MAP_H - 46, f16, DIM, aMapExt ? "Rings: quarters of the range. Map: Natural Earth 1:10m." : "No map yet: tap Get map (needs Wi-Fi with internet), or copy rigdeck-map.rdm into the RigDeck folder on the card.");
     lv_obj_set_width(aMapNote, A_MAP_W - 16);

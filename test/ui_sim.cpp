@@ -10,6 +10,8 @@
 #include "clock.h"
 #include "../main/ui.h"
 #include "lvgl.h"
+#include "../main/stallwd.h"
+extern "C" void stallwd_beat(int) {}              // the board's stall detector: nothing to watch here
 #include <cstdio>
 #include <cstring>
 #include <random>

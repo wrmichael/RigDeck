@@ -6,20 +6,84 @@
 // ---- the speaker switch (radio audio on the board's speaker)
 std::vector<lv_obj_t*> spkLbls;
 int spkShown = -1;
-void onSpk(lv_event_t*) {
-    if (!spk_present()) { note("No speaker codec found on this board"); return; }
-    cmd("set", {{"spkRadio", g_app->cfg.spkRadio ? "0" : "1"}});
+
+// Speaker volume pop-up: shown when the speaker is switched on (and on a long press of a speaker button), on the
+// top layer so it works on every screen; it hides itself after 3 s without a touch. The level is heard at once
+// while the slider moves and saved (spkVol) when it is let go.
+lv_obj_t *spkPop = nullptr, *spkPopSl = nullptr, *spkPopL = nullptr;
+lv_timer_t* spkPopT = nullptr;
+void spkPopText() {
+    char b[32];
+    snprintf(b, sizeof b, LV_SYMBOL_VOLUME_MAX "  Speaker volume  %d", (int)lv_slider_get_value(spkPopSl));
+    setText(spkPopL, b);
+}
+void spkPopHide(lv_timer_t*) {
+    if (spkPop) lv_obj_add_flag(spkPop, LV_OBJ_FLAG_HIDDEN);
+    if (spkPopT) lv_timer_pause(spkPopT);
+}
+void spkPopTouched() {                                              // any use: 3 s more
+    if (spkPopT) { lv_timer_reset(spkPopT); lv_timer_resume(spkPopT); }
+}
+void onSpkPopSl(lv_event_t* e) {
+    lv_event_code_t c = lv_event_get_code(e);
+    int v = (int)lv_slider_get_value(spkPopSl);
+    if (c == LV_EVENT_VALUE_CHANGED) {
+        spk_config(g_app->cfg.spkRadio != 0, v, false);              // heard right away (refreshSpk mutes it again while transmitting)
+        spkPopText();
+    } else if (c == LV_EVENT_RELEASED) cmd("set", {{"spkVol", num(v)}});
+    spkPopTouched();
+}
+void spkPopShow() {
+    if (!spkPop) {
+        spkPop = box(lv_layer_top(), (W - 520) / 2, 70, 520, 100, PAN);
+        lv_obj_set_style_border_width(spkPop, 2, 0);
+        lv_obj_set_style_border_color(spkPop, C(LINE), 0);
+        lv_obj_set_style_radius(spkPop, 10, 0);
+        lv_obj_add_flag(spkPop, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_add_event_cb(spkPop, [](lv_event_t*) { spkPopTouched(); }, LV_EVENT_PRESSED, nullptr);
+        spkPopL = label(spkPop, 20, 12, &lv_font_montserrat_20, TXT, "");
+        spkPopSl = lv_slider_create(spkPop);
+        lv_obj_set_pos(spkPopSl, 30, 60);
+        lv_obj_set_size(spkPopSl, 460, 18);
+        lv_slider_set_range(spkPopSl, 0, 100);
+        lv_obj_set_ext_click_area(spkPopSl, 20);
+        lv_obj_add_event_cb(spkPopSl, onSpkPopSl, LV_EVENT_VALUE_CHANGED, nullptr);
+        lv_obj_add_event_cb(spkPopSl, onSpkPopSl, LV_EVENT_PRESSING, nullptr);
+        lv_obj_add_event_cb(spkPopSl, onSpkPopSl, LV_EVENT_RELEASED, nullptr);
+        spkPopT = lv_timer_create(spkPopHide, 3000, nullptr);
+    }
+    lv_slider_set_value(spkPopSl, g_app->cfg.spkVol, LV_ANIM_OFF);
+    spkPopText();
+    lv_obj_remove_flag(spkPop, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_move_foreground(spkPop);
+    spkPopTouched();
+}
+
+bool spkLong = false;                                               // the long press already handled this touch
+void onSpk(lv_event_t* e) {
+    lv_event_code_t c = lv_event_get_code(e);
+    if (c == LV_EVENT_PRESSED) { spkLong = false; return; }
+    if (!spk_present()) { if (c == LV_EVENT_CLICKED) note("No speaker codec found on this board"); return; }
+    if (c == LV_EVENT_LONG_PRESSED) { spkLong = true; spkPopShow(); return; }   // volume without switching
+    if (c != LV_EVENT_CLICKED || spkLong) return;
+    bool on = !g_app->cfg.spkRadio;
+    cmd("set", {{"spkRadio", on ? "1" : "0"}});
     spkShown = -1;
+    if (on) spkPopShow();
+    else spkPopHide(nullptr);
 }
 lv_obj_t* spkButton(lv_obj_t* parent, int x, int y, int w, int h) {
     lv_obj_t* l;
     lv_obj_t* b = button(parent, x, y, w, h, "", onSpk, &l);
+    lv_obj_add_event_cb(b, onSpk, LV_EVENT_PRESSED, nullptr);
+    lv_obj_add_event_cb(b, onSpk, LV_EVENT_LONG_PRESSED, nullptr);
     lv_obj_set_style_text_font(l, &lv_font_montserrat_16, 0);
     spkLbls.push_back(l);
     return b;
 }
 void refreshSpk(const App::UiState& s) {
-    spk_config(g_app->cfg.spkRadio != 0, g_app->cfg.spkVol, s.txOn);
+    bool pop = spkPop && !lv_obj_has_flag(spkPop, LV_OBJ_FLAG_HIDDEN);   // the pop-up's slider leads while it is up
+    spk_config(g_app->cfg.spkRadio != 0, pop ? (int)lv_slider_get_value(spkPopSl) : g_app->cfg.spkVol, s.txOn);
     int on = g_app->cfg.spkRadio ? 1 : 0;
     if (on == spkShown) return;
     spkShown = on;

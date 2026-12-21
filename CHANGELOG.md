@@ -1,5 +1,12 @@
 # Changes
 
+## 1.1.83-beta
+- **Speaker volume on the touch screen** (Wayne): switching the speaker on shows a volume slider; it hides itself
+  after 3 s without a touch, and the level is heard while sliding (saved when let go). A long press on a speaker
+  switch shows the slider without switching. Settings, Speaker volume still sets it too.
+- APRS map: the "own beacons: green = repeated, red = not heard" key has a backing, so a station name under it
+  stays readable (Wayne's photo, 2026-12-21: N9BA-1 under the key).
+
 ## 1.1.82-beta
 - **Share when short of memory** (Wayne): the secure page needs about 12 kB of internal DMA-capable RAM, and the
   mobile unit had 2-6 kB on its trips on 2026-12-20, so Share was refused. Now Share stops any transmission
