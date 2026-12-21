@@ -50,6 +50,15 @@ roadmap) and Claude Code on Wayne's PC (builds, flashing, crash lookups). Both p
   separate archive; email the messages. (4) Share: one button with the share icon (box with an up arrow) that
   starts the secure page (HTTPS) when needed and opens the phone's share menu, on both screens (Wayne: "if it's
   wrong we can change it later").
+- **For the PC session (cloud session, 2026-12-21): look up a stall on the mobile unit, 1.1.86-beta, upright
+  (turned 90).** Restart at about 20:54 UTC; stall report at 655786 ms: "the touch screen did not run for 30 s (other:
+  5 ms ago)". The control loop was still running. The screen stopped at about 625.8 s, right after "TX end FTX-1 20m"
+  (625587, the 73 to VE2OPC, an FT8 QSO, not SSB/CW); Wi-Fi was lost later (649980), so it was not the cause. Both
+  swdraw threads were idle (B 4ff2e386 401e9610 / 401e9610 4012a65a 4011312e 4012a440); no text was being drawn.
+  To look up in the ELF of the build on the mobile unit: lvgl B 4ff2e384 401e787e / 4ff2dda6 401e787e 40159c0a 4015ae14
+  400fbfd0 40106cf0. Guess, not checked: the flush path of esp_lvgl_adapter (software rotation 90 + TEAR_AVOID_MODE_TRIPLE_PARTIAL,
+  display.c) waiting for a buffer or transfer that never finished. The upright setting is new today and this is
+  its first trip. Full report: the mobile unit's console log 20261221_2054 on its card.
 - **For the cloud session, from Wayne (2026-12-21), on Display style (1.1.83):** "wow those meters look great. good
   job" - and he asked that you be told so.
 - **Radio page (Wayne, 2026-12-21; PC session working on it, ui.cpp Radio page + ui_style.inc):** the touch screen's
