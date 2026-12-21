@@ -200,6 +200,8 @@ bool Settings::set(const std::string& k, const std::string& v) {
     if (k == "gpsPpsPin") return toInt(v, -1, 54, gpsPpsPin);
     if (k == "bright") return toInt(v, 5, 100, bright);
     if (k == "contrast") return toInt(v, 50, 150, contrast);
+    if (k == "uiTheme") return toInt(v, 0, 8, uiTheme);
+    if (k == "uiMeter") return toInt(v, 0, 6, uiMeter);
     if (k == "consoleLog") return toInt(v, -1, 1, consoleLog);
     if (k == "betaNotice") return toInt(v, -1, 1, betaNotice);
     if (k == "updSeen") { if (v.size() > 20) return false; for (char c : v) if (!isalnum((unsigned char)c) && c != '.' && c != '-') return false; updSeen = v; return true; }
@@ -316,7 +318,7 @@ std::string Settings::serialize(bool secrets) const {
     I("watchdogMin", watchdogMin); I("rfPower", rfPower); I("logProto", logProto); I("logPort", logPort);
     I("cwWpm", cwWpm); I("cwDecFreq", cwDecFreq); I("usbFullSpeed", usbFullSpeed); I("tuneRadio", tuneRadio); I("gpsClock", gpsClock); I("gpsBaud", gpsBaud); I("gpsDelayMs", gpsDelayMs);
     I("gpsModule", gpsModule); I("gpsModBaud", gpsModBaud); I("gpsRxPin", gpsRxPin); I("gpsPpsPin", gpsPpsPin);
-    I("bright", bright); I("contrast", contrast); I("consoleLog", consoleLog); I("betaNotice", betaNotice); S("updSeen", updSeen); I("confirmQso", confirmQso); I("deadman", deadman); S("dnw", dnw); I("prioOn", prioOn); S("prio", prio); I("dxKm", dxKm);
+    I("bright", bright); I("contrast", contrast); I("uiTheme", uiTheme); I("uiMeter", uiMeter); I("consoleLog", consoleLog); I("betaNotice", betaNotice); S("updSeen", updSeen); I("confirmQso", confirmQso); I("deadman", deadman); S("dnw", dnw); I("prioOn", prioOn); S("prio", prio); I("dxKm", dxKm);
     I("dxOn", dxOn); S("dxWin", dxWin); I("dxGrey", dxGrey); I("dxGreyMin", dxGreyMin);
     S("pktCall", pktCall); s += "pktFreq=" + std::to_string(pktFreq) + "\n"; I("pktAccept", pktAccept); I("pktTxDelay", pktTxDelay); I("kissPort", kissPort); I("bbsOn", bbsOn); S("bbsCall", bbsCall);
     S("aprsCall", aprsCall); s += "aprsFreq=" + std::to_string(aprsFreq) + "\n"; I("aprsBeaconMin", aprsBeaconMin); I("aprsSmart", aprsSmart); I("aprsSbFast", aprsSbFast); I("aprsSbSlow", aprsSbSlow);

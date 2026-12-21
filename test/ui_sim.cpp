@@ -691,6 +691,43 @@ int main() {
         app.fwVersion = keep;
     }
 
+    {   // Display style: header meter styles on the main screen, the Display style screen, the themes
+        app.radio.smeter = 150;                       // S9+15
+        for (int st = 1; st <= 6; st++) {
+            app.command("set", {{"uiMeter", std::to_string(st)}});
+            run(1.2);
+            char n[64];
+            snprintf(n, sizeof n, "test/out/ui/50_meter_%d.ppm", st);
+            savePpm(n);
+        }
+        CHECK(app.cfg.uiMeter == 6);
+        tap(530, 28);                                 // the header meter: the Display style screen
+        run(1.5);
+        savePpm("test/out/ui/51_style_meters.ppm");
+        tap(300 + 80, 32);                            // Themes tab
+        run(0.5);
+        savePpm("test/out/ui/52_style_themes.ppm");
+        tap(300 + 400, 32);                           // Knobs tab
+        run(0.5);
+        savePpm("test/out/ui/53_style_knobs.ppm");
+        tap(300 + 240, 32);                           // back to Meters, then "Use the original bars"
+        run(0.3);
+        tap(150, 64 + 6 + 6 * 78 + 22);
+        run(0.3);
+        CHECK(app.cfg.uiMeter == 0);
+        tap(60, 32);                                  // Back
+        run(0.5);
+        for (int t = 1; t <= 8; t++) {                // each theme as it looks after the restart
+            app.command("set", {{"uiTheme", std::to_string(t)}, {"uiMeter", std::to_string(t % 6 + 1)}});
+            ui_create();
+            run(4.5);                                 // past the start-up splash
+            char n[64];
+            snprintf(n, sizeof n, "test/out/ui/54_theme_%d.ppm", t);
+            savePpm(n);
+        }
+        app.command("set", {{"uiTheme", "0"}, {"uiMeter", "0"}});
+    }
+
     printf(fails ? "ui_sim: %d of %d FAILED\n" : "ui_sim: all %d checks passed\n", fails ? fails : checks, checks);
     return fails ? 1 : 0;
 }

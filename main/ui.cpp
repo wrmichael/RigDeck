@@ -41,7 +41,13 @@ const int MAIN_Y = LINE_Y + LINE_H, BOT_H = 64, MAIN_H = H - MAIN_Y - BOT_H, TAB
 // and text and dim labels much brighter; lower contrast greys everything towards the panels.
 // Read once at start-up.
 int gContrast = 100;
+uint32_t themed(uint32_t rgb);                       // ui_style.inc: the colour theme (0 = original: unchanged)
+void headMeterRefresh();                             // ui_style.inc: the header meter (uiMeter > 0)
+void meterVals(const App::UiState& s);
+bool themeMono();                                    // ui_style.inc: a one-colour theme (night red, amber, green)
+int gTheme = 0;
 inline lv_color_t C(uint32_t rgb) {
+    if (gTheme) rgb = themed(rgb);
     if (gContrast != 100) {
         auto f = [](int v) { v = 60 + (v - 60) * gContrast / 100; return v < 0 ? 0 : v > 255 ? 255 : v; };
         rgb = (uint32_t)(f((rgb >> 16) & 255) << 16 | f((rgb >> 8) & 255) << 8 | f(rgb & 255));
@@ -87,6 +93,7 @@ void refreshLogger(const App::UiState& s);
 void buildTrainerScreen();                        // CW trainer (ui_trainer.inc)
 void refreshTrainer();
 void onOpenTrainer(lv_event_t*);
+void onOpenStyle(lv_event_t*);                       // ui_style.inc: the Display style screen
 lv_obj_t* spkButton(lv_obj_t* parent, int x, int y, int w, int h);   // speaker switch (radio audio on the board's speaker)
 void refreshSpk(const App::UiState& s);
 void buildGpsScreen();                            // GPS and clock status (ui_gps.inc)
@@ -1609,7 +1616,7 @@ void buildSettingsScreen() {
         };
         sBright = slider(0, "Brightness", 5, 100, onBright, &sBrightL);
         sContrast = slider(62, "Contrast", 50, 150, onContrast, &sContrastL);
-        label(pg, 0, 116, f16, DIM, "Brightness changes at once. Contrast (100 % = normal) applies after a restart.");
+        label(pg, 0, 116, f16, DIM, "Brightness changes at once. Contrast (100 % = normal) applies after a restart.\nColour themes, meter styles and knobs: Display style (below).");
         sStor = label(pg, 0, 160, f20, TXT, "");
         lv_obj_set_width(sStor, 800);
         lv_label_set_long_mode(sStor, LV_LABEL_LONG_MODE_WRAP);
@@ -1617,6 +1624,7 @@ void buildSettingsScreen() {
                                     "memory moves onto the card then. Files are named after the station callsign.");
         button(pg, 0, 356, 260, 52, LV_SYMBOL_TRASH " Erase contact logs", onNuke, nullptr, 0x9a2a2a);
         button(pg, 280, 356, 300, 52, LV_SYMBOL_SD_CARD " Format microSD card", onSdFormat, nullptr, 0x9a2a2a);
+        button(pg, 600, 356, 250, 52, LV_SYMBOL_IMAGE " Display style", onOpenStyle, nullptr);   // themes, meters, knobs
         sConsole = lv_switch_create(pg);
         lv_obj_set_pos(sConsole, 0, 428);
         lv_obj_set_size(sConsole, 70, 36);
@@ -2499,6 +2507,8 @@ void refresh(lv_timer_t*) {
         }
     }
     bool tx = s.txOn || s.ptt;
+    meterVals(s);
+    headMeterRefresh();
     if (tx) {
         int po = std::min(100, s.po * 100 / 213);
         lv_bar_set_value(barS, po, LV_ANIM_OFF);
@@ -2715,6 +2725,10 @@ void buildLut() {                                    // black, blue, cyan, yello
         float f = x - k;
         int rgb[3];
         for (int c = 0; c < 3; c++) rgb[c] = (int)(stops[k][c] + (stops[k + 1][c] - stops[k][c]) * f);
+        if (themeMono()) {                           // a one-colour theme: the waterfall in that colour too
+            uint32_t t = themed((uint32_t)rgb[0] << 16 | (uint32_t)rgb[1] << 8 | (uint32_t)rgb[2]);
+            rgb[0] = (t >> 16) & 255; rgb[1] = (t >> 8) & 255; rgb[2] = t & 255;
+        }
         lut[i] = (uint16_t)(((rgb[0] >> 3) << 11) | ((rgb[1] >> 2) << 5) | (rgb[2] >> 3));
     }
 }
@@ -2722,6 +2736,7 @@ void buildLut() {                                    // black, blue, cyan, yello
 #include "ui_trainer.inc"
 #include "ui_gps.inc"
 #include "ui_logmap.inc"
+#include "ui_style.inc"
 
 }  // namespace
 
@@ -2928,6 +2943,7 @@ static void showSplash() {
 
 extern "C" void ui_create(void) {
     gContrast = g_app->cfg.contrast;
+    gTheme = g_app->cfg.uiTheme;
     lv_obj_t* scr = lv_screen_active();
     scrMain = scr;
     lv_obj_clean(scr);
@@ -2942,11 +2958,12 @@ extern "C" void ui_create(void) {
     lv_obj_add_flag(lFreq, LV_OBJ_FLAG_CLICKABLE);                   // the radio screen: bands, modes, typed frequency
     lv_obj_add_event_cb(lFreq, onOpenRadio, LV_EVENT_CLICKED, nullptr);
     lSub = label(head, 262, 9, f16, DIM);
-    label(head, 440, 8, f16, DIM, "Sig");
+    lv_obj_t* sigL = label(head, 440, 8, f16, DIM, "Sig");
     barS = meter(head, 484, 13, 150);
     lS = label(head, 644, 8, f16, TXT);
-    label(head, 440, 32, f16, DIM, "Aud");
+    lv_obj_t* audL = label(head, 440, 32, f16, DIM, "Aud");
     barLvl = meter(head, 484, 37, 150);
+    headMeterBuild(head, sigL, barS, audL, barLvl);                  // another meter style in their place (Settings, Device)
     lLvl = label(head, 644, 32, f16, TXT);
     static const char* dotNames[4] = {"USB", "CI-V", "Audio", "Clock"};
     for (int i = 0; i < 4; i++) lDot[i] = label(head, 728 + (i % 2) * 62, i < 2 ? 8 : 32, f16, TXC, dotNames[i]);

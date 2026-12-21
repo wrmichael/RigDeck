@@ -1,6 +1,17 @@
 # Changes
 
 ## 1.1.83-beta
+- **Display style (touch screen; Settings, Device, Display style, or tap the header meter):** all optional; the
+  original look stays the default and is unchanged (Wayne).
+  - **Colour themes:** Original, Night red, Amber terminal, Green phosphor, Ocean, Walnut & brass, High contrast,
+    Daylight, Colour-blind safe (blue / orange in place of green / red). A theme applies after a restart, like
+    Contrast; the one-colour themes also tint the waterfall and the meter faces.
+  - **Meter styles** for the main screen's header (signal, Po while transmitting, with a thin audio / ALC bar):
+    Original bars, LED bargraph with peak hold, Vintage amber needle, Black-face needle, Arc dial, LCD segments,
+    Nixie readout. The needles move with a little inertia.
+  - **The Display style screen** shows them off: every meter style live (signal, SWR, ALC) or with a demo sweep,
+    "Use" for the header; theme swatches; three knobs (aluminium skirt, chicken-head, LED-ring encoder), the first
+    one the real speaker volume. The web page's styles come next.
 - **Speaker volume on the touch screen** (Wayne): switching the speaker on shows a volume slider; it hides itself
   after 3 s without a touch, and the level is heard while sliding (saved when let go). A long press on a speaker
   switch shows the slider without switching. Settings, Speaker volume still sets it too.
