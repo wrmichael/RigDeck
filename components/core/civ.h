@@ -114,6 +114,19 @@ public:
     std::atomic<uint64_t> freq{0};
     std::atomic<int> mode{-1}, dataMode{-1}, smeter{0}, po{0}, swr{0}, alc{0};
     std::atomic<uint32_t> alcSeq{0};                   // +1 for every ALC reading received
+    // Front-panel meters besides S / Po / SWR / ALC, raw on the radio's own 0..241 scale: speech compression, supply
+    // voltage and drain current (CI-V 15 14 / 15 15 / 15 16; the text protocols do not read them).
+    std::atomic<int> comp{0}, vd{0}, idd{0};
+    enum { MT_S = 1, MT_PO = 2, MT_SWR = 4, MT_ALC = 8, MT_COMP = 16, MT_VD = 32, MT_ID = 64 };
+    // Meters answered since the radio connected, and meters asked for long enough (about 5 s transmitting, 8 s
+    // receiving, while the radio answered other polls) that no answer means the radio does not have them.
+    std::atomic<uint32_t> meterSeen{0}, meterTried{0};
+    // The meters to show (Radio page): what this protocol reads, less those tried without an answer.
+    uint32_t metersShown() const {
+        int p = proto.load();
+        uint32_t can = p == RP_CIV ? 127u : p == RP_YAESU ? (uint32_t)(MT_S | MT_PO | MT_SWR | MT_ALC) : p == RP_QMX ? (uint32_t)(MT_S | MT_PO | MT_SWR) : 0u;
+        return can & ~(meterTried.load() & ~meterSeen.load());
+    }
     std::atomic<bool> pttState{false};                 // what the radio last reported
     // While RigDeck transmits: how often the radio's own TX state was read back as transmitting / receiving
     // (CI-V 1C 00, Yaesu / Kenwood TX, IF, QMX TQ). Shows a radio that stays in receive (wrong PTT method).
@@ -196,7 +209,8 @@ private:
     CivParser parser_;
     std::deque<std::vector<uint8_t>> q_;
     int64_t lastSend_ = 0, lastPoll_ = 0;
-    int pollStep_ = 0, extStep_ = 0;
+    int pollStep_ = 0, extStep_ = 0, txPolls_ = 0, rxPolls_ = 0;
+    void meterPollCount(int64_t now);                 // counts polls toward meterTried
     int64_t gpsAskMono_ = 0, gpsMono_ = 0;
     int gpsUnanswered_ = 0;
     int64_t clkNext_ = 0, clkUntil_ = 0, clkUtc_ = 0, clkMono_ = 0, clkDays_ = -1;

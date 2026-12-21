@@ -324,28 +324,45 @@ int main() {
     tap(628 + 312 + 37, 190 + 288 + 22);              // "Radio" button
     run(4);                                           // let the front-panel values be polled
     savePpm("test/out/ui/12_radio.ppm");
-    tap(50, 243);                                     // LSB
+    tap(50, 201);                                     // LSB
     run(0.5);
     CHECK(radio.mode == 0);
     uint64_t f0 = radio.freq;
-    tap(822, 112);                                    // + one step (1 kHz)
+    tap(822, 103);                                    // + one step (1 kHz)
     run(0.5);
     CHECK(radio.freq == f0 + 1000);
-    tap(70, 112);                                     // - one step
-    tap(279, 179);                                    // 40 m
+    tap(70, 103);                                     // - one step
+    tap(279, 153);                                    // 40 m
     run(0.5);
     CHECK(radio.freq == 7150000);
-    tap(322, 307);                                    // NB on
+    tap(322, 249);                                    // NB on
     run(0.5);
     CHECK(radio.func[0x22] == 1);
-    tap(70, 307);                                     // ATT on (12 dB on the simulated IC-7100)
+    tap(70, 249);                                     // ATT on (12 dB on the simulated IC-7100)
     run(0.5);
     CHECK(radio.att == 0x12);
-    tap(26 + 145, 489);                               // RF power slider to the middle
+    tap(276 + 103, 431);                              // RF power slider to the middle
     run(0.5);
     CHECK(radio.level[0x0A] > 110 && radio.level[0x0A] < 145);
     run(4);
     savePpm("test/out/ui/13_radio_changed.ppm");
+    {   // the Radio page with knobs and other meter styles; transmitting (the meters' backlight); all meters
+        app.command("set", {{"uiCtl", "1"}, {"uiMeter", "2"}});
+        run(1.5);
+        savePpm("test/out/ui/56_radio_knobs_vintage.ppm");
+        app.command("set", {{"uiCtl", "3"}, {"uiMeter", "5"}});
+        radio.ptt = true;                             // the simulated radio says it transmits
+        run(1.5);
+        savePpm("test/out/ui/57_radio_lcd_tx.ppm");
+        tap(640, 330);                                // a meter: all of them
+        run(1.5);
+        savePpm("test/out/ui/58_radio_all_meters.ppm");
+        tap(60, 32);                                  // Back
+        run(0.3);
+        radio.ptt = false;
+        app.command("set", {{"uiCtl", "0"}, {"uiMeter", "0"}});
+        run(1);
+    }
     tap(953, 112);                                    // Enter: keypad
     run(0.5);
     savePpm("test/out/ui/14_keypad.ppm");
@@ -727,6 +744,10 @@ int main() {
         }
         app.command("set", {{"uiTheme", "0"}, {"uiMeter", "0"}});
     }
+
+    ui_open_orientation();                            // Settings, Device, Orientation
+    run(0.5);
+    savePpm("test/out/ui/59_orientation.ppm");
 
     printf(fails ? "ui_sim: %d of %d FAILED\n" : "ui_sim: all %d checks passed\n", fails ? fails : checks, checks);
     return fails ? 1 : 0;

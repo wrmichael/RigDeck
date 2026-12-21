@@ -57,6 +57,15 @@ roadmap) and Claude Code on Wayne's PC (builds, flashing, crash lookups). Both p
   the level sliders drawn per the Display style choice; more meters (COMP, Vd, Id where the radio has them); if
   they don't all fit, a pop-up page with all the meters. Meter backlight by value: SWR good green, 2-3 amber, high
   red, "stuff like that".
+  Built in 1.1.86-beta (PC session, 2026-12-21, not released; on .53): ui_style.inc radioPanelBuild / Refresh,
+  Reading.zone backlight; civ.cpp polls COMP (15 14) and Id (15 16) while transmitting, Vd (15 15) receiving;
+  Radio::meterSeen / meterTried / metersShown hide meters a radio does not answer (Wayne: "if a radio ... does not
+  support the meters they can be hidden"); setting uiCtl (sliders / knob style). COMP / Id / Vd shown as % of the
+  radio's 0..241 scale: volts / amps per model not checked. Not yet seen with a real radio transmitting.
+- **Orientation (Wayne, 2026-12-21, 1.1.86-beta):** Settings, Device, Orientation: cables at the bottom / top
+  (setting uiRotate 0 / 180, after a restart; display.c turns the picture with the LVGL adapter's software rotation
+  and flips the touch mirror). Wayne also offered a build-time choice; told him a setting is better (no extra
+  binaries). Portrait (90 / 270) not offered: every screen is laid out for 1024x600. Touch at 180 not yet tried.
 - 1.1.85-beta (PC session, released as Beta 2026-12-21): Wi-Fi power saving off (the boards were in modem sleep:
   ping 70-100 ms, 13 ms after); /api/recentlog?from=N + X-Log-End (the PC watcher fetches only new lines, every
   3 min). On .53 .94 .103 .68; the mobile unit stays on 1.1.84 until its Wi-Fi link is better (an upload stalled).

@@ -60,11 +60,13 @@ lv_color_t faceC(uint32_t rgb) { return lv_color_hex(themeMono() ? themed(rgb) :
 // ---- meters -------------------------------------------------------------------------------------------------------
 enum { MS_ORIGINAL, MS_LED, MS_VINTAGE, MS_BLACKFACE, MS_ARC, MS_LCD, MS_NIXIE, MS_COUNT };
 const char* kMeterNames[MS_COUNT] = {"Original bars", "LED bargraph", "Vintage amber", "Black-face", "Arc dial", "LCD segments", "Nixie readout"};
-enum { MK_SIG, MK_PO, MK_SWR, MK_ALC, MK_AUD };       // what a meter shows (MK_SIG: S, or Po while transmitting)
+enum { MK_SIG, MK_PO, MK_SWR, MK_ALC, MK_AUD, MK_S, MK_COMP, MK_ID, MK_VD };   // what a meter shows (MK_SIG: S, or Po while
+                                                       // transmitting; MK_S: S only; COMP / Id / Vd: the Radio page)
 
 struct MeterVals {                                     // the radio's readings, as the meters use them
     bool tx = false;
     float s = 0, po = 0, swr = 1, alc = 0, aud = 0;    // s: raw 0..241 (S9 = 120); po, alc, aud: 0..1; swr: ratio
+    float comp = 0, id = 0, vd = 0;                    // fractions of the radio's own full scale (raw 0..241)
     int lvlDb = -99;
 };
 MeterVals gMv;                                         // live, from refresh()
@@ -80,11 +82,16 @@ void meterVals(const App::UiState& s) {
     gMv.alc = std::min(1.0f, s.alc / 120.0f);
     gMv.aud = std::max(0.0f, std::min(1.0f, (s.lvlDb + 60) / 60.0f));
     gMv.lvlDb = s.lvlDb;
+    gMv.comp = std::min(1.0f, s.comp / 241.0f);
+    gMv.id = std::min(1.0f, s.idd / 241.0f);
+    gMv.vd = std::min(1.0f, s.vd / 241.0f);
 }
 
 struct Scale { float at; const char* txt; };
 // Fraction of full scale, the ticks, where the red part starts (> 1: none) and the reading as text.
-struct Reading { float frac; const Scale* ticks; int nt; float red; char text[24]; bool tx; };
+// zone: the backlight colour by value (0 none, 1 green, 2 amber, 3 red), e.g. SWR under 2 green, 2-3 amber, over 3 red.
+struct Reading { float frac; const Scale* ticks; int nt; float red; char text[24]; bool tx; int zone; };
+int zoneBy(float v, float amber, float red) { return v >= red ? 3 : (v >= amber ? 2 : 1); }
 const Scale kSTicks[] = {{6.7f / 241, "1"}, {33.3f / 241, "3"}, {60.0f / 241, "5"}, {86.7f / 241, "7"}, {113.3f / 241, "9"}, {160.0f / 241, "+20"}, {200.0f / 241, "+40"}, {240.0f / 241, "+60"}};
 const Scale kPctTicks[] = {{0, "0"}, {0.25f, "25"}, {0.5f, "50"}, {0.75f, "75"}, {1, "100"}};
 const Scale kSwrTicks[] = {{0, "1"}, {0.4f, "1.5"}, {0.667f, "2"}, {1, "3"}};
@@ -108,10 +115,31 @@ Reading reading(const MeterVals& v, int kind) {
     case MK_SWR:
         r.frac = swrFrac(v.swr); r.ticks = kSwrTicks; r.nt = 4; r.red = 0.667f;
         snprintf(r.text, sizeof r.text, "SWR %.1f", v.swr);
+        if (v.tx) r.zone = zoneBy(v.swr, 2.0f, 3.0f);
         break;
     case MK_ALC:
         r.frac = v.alc; r.ticks = kPctTicks; r.nt = 5; r.red = 0.75f;
         snprintf(r.text, sizeof r.text, "ALC %d%%", (int)(v.alc * 100 + 0.5f));
+        if (v.tx) r.zone = zoneBy(v.alc, 0.6f, 0.75f);
+        break;
+    case MK_S:
+        r.frac = v.s / 241.0f; r.ticks = kSTicks; r.nt = 8; r.red = 2;
+        if (v.s <= 120) snprintf(r.text, sizeof r.text, "S%d", ((int)v.s * 9 + 60) / 120);
+        else snprintf(r.text, sizeof r.text, "S9+%d", ((int)v.s - 120) / 2);
+        break;
+    case MK_COMP:                                       // the radio's COMP scale; over two thirds: compressing hard
+        r.frac = v.comp; r.ticks = kPctTicks; r.nt = 5; r.red = 0.85f; r.tx = true;
+        snprintf(r.text, sizeof r.text, "COMP %d%%", (int)(v.comp * 100 + 0.5f));
+        if (v.tx) r.zone = zoneBy(v.comp, 0.67f, 0.85f);
+        break;
+    case MK_ID:
+        r.frac = v.id; r.ticks = kPctTicks; r.nt = 5; r.red = 0.9f; r.tx = true;
+        snprintf(r.text, sizeof r.text, "Id %d%%", (int)(v.id * 100 + 0.5f));
+        if (v.tx) r.zone = zoneBy(v.id, 0.75f, 0.9f);
+        break;
+    case MK_VD:
+        r.frac = v.vd; r.ticks = kPctTicks; r.nt = 5; r.red = 2;
+        snprintf(r.text, sizeof r.text, "Vd %d%%", (int)(v.vd * 100 + 0.5f));
         break;
     default:
         r.frac = v.aud; r.ticks = kAudTicks; r.nt = 4; r.red = 0.95f;
@@ -186,6 +214,7 @@ void dText(lv_layer_t* L, int x1, int y1, int x2, int y2, const char* txt, const
     lv_area_t a = {x1, y1, x2, y2};
     lv_draw_label(L, &d, &a);
 }
+uint32_t zoneRgb(int zone) { return zone == 3 ? 0xff3a30 : zone == 2 ? 0xffb020 : 0x30d070; }   // lit colours
 uint32_t zoneCol(float frac, float red, bool tx) {     // green / amber / red for bars
     if (frac >= red) return TXC;
     if (red < 1.5f && frac >= red * 0.8f) return AMB;
@@ -209,10 +238,14 @@ void dArcLines(lv_layer_t* L, float cx, float cy, float r, float a1, float a2, l
 void drawNeedle(lv_layer_t* L, const lv_area_t& a, const Reading& r, float pos, bool vintage) {
     int w = lv_area_get_width(&a), h = lv_area_get_height(&a);
     uint32_t face = vintage ? 0xf1c46a : 0x101214, ink = vintage ? 0x2a1a08 : 0xe8e8e8, needle = vintage ? 0x1a0d04 : 0xff7a1a;
+    // The backlight by value: the amber face turns green / red (amber stays amber); the black face gets a lit bezel.
+    if (vintage && r.zone == 1) face = 0xa6dc9a;
+    if (vintage && r.zone == 3) face = 0xf2917c;
     uint32_t redc = vintage ? 0xb0201a : 0xff4040;
-    dRectRaw(L, a.x1, a.y1, a.x2, a.y2, vintage ? 0x6b4a1e : 0x2a2a2a, 6);                 // bezel
+    dRectRaw(L, a.x1, a.y1, a.x2, a.y2, !vintage && r.zone ? zoneRgb(r.zone) : (vintage ? 0x6b4a1e : 0x2a2a2a), 6);   // bezel
     dRectRaw(L, a.x1 + 3, a.y1 + 3, a.x2 - 3, a.y2 - 3, face, 4);
-    if (vintage) dRectRaw(L, a.x1 + 3, a.y1 + 3, a.x2 - 3, a.y1 + 3 + (h - 6) / 3, 0xf7d690, 4);   // the backlight's glow at the top
+    if (vintage) dRectRaw(L, a.x1 + 3, a.y1 + 3, a.x2 - 3, a.y1 + 3 + (h - 6) / 3,
+                          r.zone == 1 ? 0xc4ecb8 : r.zone == 3 ? 0xf8b6a6 : 0xf7d690, 4);   // the backlight's glow at the top
     // A flat arc, like an edgewise meter: its ends stay inside the face, with room for the numbers above them.
     bool big = h >= 66;
     float c = w * 0.40f;                                // half the arc's width
@@ -253,7 +286,7 @@ void drawLed(lv_layer_t* L, const lv_area_t& a, const Reading& r, float peak) {
     int lit = (int)(r.frac * n + 0.5f), pk = (int)(peak * n + 0.5f) - 1;
     for (int i = 0; i < n; i++) {
         float f = (i + 0.5f) / n;
-        uint32_t col = f >= r.red ? 0xff3030 : (r.red < 1.5f && f >= r.red * 0.8f) ? 0xffc020 : (r.tx ? 0xffa020 : 0x30e070);
+        uint32_t col = r.zone ? zoneRgb(r.zone) : f >= r.red ? 0xff3030 : (r.red < 1.5f && f >= r.red * 0.8f) ? 0xffc020 : (r.tx ? 0xffa020 : 0x30e070);
         int x1 = a.x1 + (int)(i * (sw + gap));
         bool on = i < lit || i == pk;
         dRect(L, x1, y1, x1 + (int)sw - 1, y1 + barH - 1, col, 2, on ? LV_OPA_COVER : LV_OPA_20);
@@ -276,7 +309,8 @@ void drawArcDial(lv_layer_t* L, const lv_area_t& a, const Reading& r, float pos)
     int tw = std::max(4, rad / 6);
     dArc(L, cx, cy, rad, a1, a2, C(LINE), tw, true);
     uint32_t col = zoneCol(pos, r.red, r.tx);
-    dArc(L, cx, cy, rad, a1, a1 + span * pos, C(col), tw, true);
+    if (r.zone) dArc(L, cx, cy, rad, a1, a1 + span * pos, lv_color_hex(zoneRgb(r.zone)), tw, true);
+    else dArc(L, cx, cy, rad, a1, a1 + span * pos, C(col), tw, true);
     if (r.red <= 1) dArc(L, cx, cy, rad + tw / 2 + 3, a1 + span * r.red, a2, C(TXC), 2);
     const lv_font_t* f = rad > 70 ? &lv_font_montserrat_28 : (rad > 34 ? &lv_font_montserrat_20 : &lv_font_montserrat_16);
     int fh = lv_font_get_line_height(f);
@@ -292,7 +326,9 @@ void drawArcDial(lv_layer_t* L, const lv_area_t& a, const Reading& r, float pos)
 
 void drawLcd(lv_layer_t* L, const lv_area_t& a, const Reading& r) {
     int w = lv_area_get_width(&a), h = lv_area_get_height(&a);
-    const uint32_t bg = 0xa9b99b, seg = 0x1b2618, off = 0x9aab8c;
+    // The LCD's backlight by value: green-grey as usual, amber or red when the reading calls for it.
+    const uint32_t bg = r.zone == 2 ? 0xd9c27e : r.zone == 3 ? 0xe39a86 : 0xa9b99b, seg = 0x1b2618,
+                   off = r.zone == 2 ? 0xc9b06c : r.zone == 3 ? 0xd38876 : 0x9aab8c;
     dRectRaw(L, a.x1, a.y1, a.x2, a.y2, 0x3a4436, 6);
     dRectRaw(L, a.x1 + 3, a.y1 + 3, a.x2 - 3, a.y2 - 3, bg, 4);
     bool big = h >= 60;
@@ -330,7 +366,7 @@ void drawNixie(lv_layer_t* L, const lv_area_t& a, const Reading& r) {
     }
     int bw = (int)((w - 16) * r.frac);
     dRectRaw(L, a.x1 + 8, a.y2 - bar - 3, a.x2 - 8, a.y2 - 3, 0x2a1a10, 2);
-    if (bw > 0) dRectRaw(L, a.x1 + 8, a.y2 - bar - 3, a.x1 + 8 + bw, a.y2 - 3, r.frac >= r.red ? 0xff4020 : 0xff9030, 2);
+    if (bw > 0) dRectRaw(L, a.x1 + 8, a.y2 - bar - 3, a.x1 + 8 + bw, a.y2 - 3, r.zone ? zoneRgb(r.zone) : (r.frac >= r.red ? 0xff4020 : 0xff9030), 2);
 }
 
 void gaugeDraw(lv_event_t* e) {
@@ -350,9 +386,24 @@ void gaugeDraw(lv_event_t* e) {
     case MS_LCD: drawLcd(L, a, r); break;
     case MS_NIXIE: drawNixie(L, a, r); break;
     default: {                                          // the original bar, larger
+        if (lv_area_get_height(&a) > 50 && r.ticks) {    // a tall cell (Radio page): a bar with its scale under it
+            int w = lv_area_get_width(&a) - 24, ty = a.y1 + lv_area_get_height(&a) / 2 + 8;
+            for (int i = 0; i < r.nt; i++) {
+                int tx = a.x1 + 12 + (int)(w * r.ticks[i].at);
+                dRectRaw(L, tx, ty - 6, tx + 1, ty - 1, 0x6a7780, 0);
+                dText(L, tx - 20, ty, tx + 20, ty + 18, r.ticks[i].txt, &lv_font_montserrat_14, lv_color_hex(0x8a98a2), LV_TEXT_ALIGN_CENTER);
+            }
+            a.y2 = ty - 8;
+            a.y1 = a.y2 - 22;
+            a.x1 += 12 - 2;
+            a.x2 -= 12 - 2;
+        }
         dRect(L, a.x1, a.y1, a.x2, a.y2, 0x0b1014, 3);
         int x2 = a.x1 + (int)((lv_area_get_width(&a) - 1) * r.frac);
-        if (x2 > a.x1) dRect(L, a.x1, a.y1, x2, a.y2, r.tx ? TXC : RXC, 3);
+        if (x2 > a.x1) {
+            if (r.zone) dRectRaw(L, a.x1, a.y1, x2, a.y2, zoneRgb(r.zone), 3);
+            else dRect(L, a.x1, a.y1, x2, a.y2, r.tx ? TXC : RXC, 3);
+        }
         break;
     }
     }
@@ -523,11 +574,19 @@ lv_timer_t* stTimer = nullptr;
 bool stDemo = true;
 const char* kStTabs[] = {"Themes", "Meters", "Knobs", ""};
 
+std::vector<lv_obj_t*> stCtlBtns;                      // Knobs page: the Radio page's level controls
 void stMarkUse() {
+    for (size_t i = 0; i < stCtlBtns.size(); i++)
+        setBg(stCtlBtns[i], (int)i == g_app->cfg.uiCtl ? 0x1f6b45 : PAN2);
     for (size_t i = 0; i < stUseBtns.size(); i++)
         setBg(stUseBtns[i], (int)i == g_app->cfg.uiMeter ? 0x1f6b45 : PAN2);
     for (size_t i = 0; i < stThemeBtns.size(); i++)
         lv_obj_set_style_border_width(stThemeBtns[i], (int)i == g_app->cfg.uiTheme ? 4 : 1, 0);
+}
+void onStCtl(lv_event_t* e) {
+    int i = (int)(intptr_t)lv_event_get_user_data(e);
+    if (cmd("set", {{"uiCtl", num(i)}})) note(i == 0 ? std::string("Radio page: sliders") : std::string("Radio page: knobs, ") + kKnobNames[i - 1]);
+    stMarkUse();
 }
 void onStUse(lv_event_t* e) {
     int i = (int)(intptr_t)lv_event_get_user_data(e);
@@ -684,7 +743,16 @@ void buildStyleScreen() {
             label(pg, x, 20, f20, TXT, kKnobNames[i]);
             label(pg, x, 60 + ks + 30, f16, DIM, i == 0 ? "Speaker volume (real)" : "Demo: turns, does nothing");
         }
-        label(pg, 40, 400, f16, DIM, "Drag up or to the right to turn a knob up, down or to the left to turn it down.");
+        label(pg, 40, 340, f16, DIM, "Drag up or to the right to turn a knob up, down or to the left to turn it down.");
+        label(pg, 40, 392, f20, TXT, "Radio page level controls (AF gain, RF gain, squelch, RF power, mic gain, NR):");
+        static const char* ctl[4] = {"Sliders", kKnobNames[0], kKnobNames[1], kKnobNames[2]};
+        for (int i = 0; i < 4; i++) {
+            lv_obj_t* b = button(pg, 40 + i * 240, 430, 224, 52, ctl[i], onStCtl, nullptr);
+            lv_obj_set_user_data(b, nullptr);
+            lv_obj_remove_event_cb(b, onStCtl);
+            lv_obj_add_event_cb(b, onStCtl, LV_EVENT_CLICKED, (void*)(intptr_t)i);
+            stCtlBtns.push_back(b);
+        }
     }
     stMarkUse();
     stTimer = lv_timer_create(stTick, 100, nullptr);
@@ -693,4 +761,246 @@ void onOpenStyle(lv_event_t*) {
     if (!scrStyle) buildStyleScreen();
     stMarkUse();
     lv_screen_load(scrStyle);
+}
+
+// ---- Orientation (Settings, Device): the board's USB cables at the bottom (as delivered) or at the top ----------------
+// The picture is turned 180 degrees in software at start-up (display.c); upright (portrait) is not offered, because every
+// screen is laid out for the wide 1024 x 600 picture.
+lv_obj_t *scrOrient = nullptr, *orDot[2] = {};
+void orMark() {
+    int sel = g_app->cfg.uiRotate == 180 ? 1 : 0;
+    for (int i = 0; i < 2; i++)
+        if (orDot[i]) { if (i == sel) lv_obj_remove_flag(orDot[i], LV_OBJ_FLAG_HIDDEN); else lv_obj_add_flag(orDot[i], LV_OBJ_FLAG_HIDDEN); }
+}
+void onOrPick(lv_event_t* e) {
+    int i = (int)(intptr_t)lv_event_get_user_data(e);
+    int want = i == 1 ? 180 : 0;
+    if (want == g_app->cfg.uiRotate) return;
+    if (!cmd("set", {{"uiRotate", num(want)}})) return;
+    orMark();
+    confirm("Orientation", want == 180 ? "Cables at the top: the picture turns over after a restart.\nRestart now?"
+                                       : "Cables at the bottom: the picture turns back after a restart.\nRestart now?",
+            "Restart", "reboot");
+}
+void onCloseOrient(lv_event_t*) { lv_screen_load(scrSettings ? scrSettings : scrMain); }
+// The board as it sits on the desk: bezel, the screen with RigDeck's header on it (always upright: that is the point),
+// and the two USB cables leaving at the bottom or at the top edge.
+void orBoard(lv_obj_t* p, int x, int y, bool cablesTop) {
+    const int bw = 300, bh = 186;
+    for (int c = 0; c < 2; c++) {                       // cables first: the bezel covers their ends
+        int cx = x + (c == 0 ? 96 : 176);
+        lv_obj_t* cable = box(p, cx + 7, cablesTop ? y - 58 : y + bh - 4, 10, 62, 0x2b2f33);
+        lv_obj_set_style_radius(cable, 4, 0);
+        lv_obj_t* plug = box(p, cx, cablesTop ? y - 20 : y + bh - 2, 24, 22, 0x8d969c);
+        lv_obj_set_style_radius(plug, 3, 0);
+    }
+    lv_obj_t* bez = box(p, x, y, bw, bh, 0x101315);
+    lv_obj_set_style_radius(bez, 10, 0);
+    lv_obj_set_style_border_width(bez, 2, 0);
+    lv_obj_set_style_border_color(bez, lv_color_hex(0x3a4247), 0);
+    lv_obj_t* scr = box(bez, 10, 10, bw - 24, bh - 24, BG);
+    lv_obj_set_style_radius(scr, 2, 0);
+    lv_obj_t* hd = box(scr, 0, 0, bw - 24, 22, PAN);
+    label(hd, 6, 2, &lv_font_montserrat_16, AMB, "14.074.000");
+    lv_obj_t* wf = box(scr, 0, 24, bw - 24, 30, 0x10304a);
+    for (int i = 0; i < 6; i++) box(wf, 20 + i * 41, 0, 3, 30, i % 2 ? 0xd8c25a : 0x5fb7d8);
+    for (int i = 0; i < 4; i++) box(scr, 8, 62 + i * 18, 120 - i * 14, 10, LINE);
+    for (int i = 0; i < 3; i++) box(scr, 150 + i * 40, 66, 34, 24, PAN2);
+}
+void orPassTaps(lv_obj_t* o) {                         // the drawing's parts let a tap through to the card
+    for (uint32_t i = 0; i < lv_obj_get_child_count(o); i++) {
+        lv_obj_t* c = lv_obj_get_child(o, i);
+        lv_obj_remove_flag(c, LV_OBJ_FLAG_CLICKABLE);
+        orPassTaps(c);
+    }
+}
+void buildOrientScreen() {
+    const lv_font_t *f16 = &lv_font_montserrat_16, *f20 = &lv_font_montserrat_20;
+    scrOrient = lv_obj_create(nullptr);
+    lv_obj_set_style_bg_color(scrOrient, C(BG), 0);
+    lv_obj_set_style_bg_opa(scrOrient, LV_OPA_COVER, 0);
+    lv_obj_remove_flag(scrOrient, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_t* head = box(scrOrient, 0, 0, W, 64, PAN);
+    button(head, 10, 8, 104, 48, LV_SYMBOL_LEFT " Back", onCloseOrient);
+    label(head, 128, 18, f20, AMB, "Orientation");
+    label(head, 300, 20, f16, DIM, "Which way the board stands: tap the picture that matches.");
+    static const char* name[2] = {"Cables at the bottom", "Cables at the top"};
+    static const char* sub[2] = {"as delivered", "the picture is turned over"};
+    for (int i = 0; i < 2; i++) {
+        lv_obj_t* card = box(scrOrient, 20 + i * 502, 80, 482, 440, PAN);
+        lv_obj_set_style_radius(card, 12, 0);
+        lv_obj_add_flag(card, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_add_event_cb(card, onOrPick, LV_EVENT_CLICKED, (void*)(intptr_t)i);
+        orBoard(card, 91, i == 1 ? 112 : 50, i == 1);
+        lv_obj_t* ring = box(card, 40, 350, 40, 40, PAN);
+        lv_obj_set_style_radius(ring, LV_RADIUS_CIRCLE, 0);
+        lv_obj_set_style_border_width(ring, 3, 0);
+        lv_obj_set_style_border_color(ring, C(AMB), 0);
+        lv_obj_remove_flag(ring, LV_OBJ_FLAG_CLICKABLE);
+        orDot[i] = box(ring, 7, 7, 20, 20, AMB);
+        lv_obj_set_style_radius(orDot[i], LV_RADIUS_CIRCLE, 0);
+        label(card, 98, 346, f20, TXT, name[i]);
+        label(card, 98, 374, f16, DIM, sub[i]);
+        orPassTaps(card);
+    }
+    label(scrOrient, 24, 540, f16, DIM, "A new orientation applies after a restart; the touch screen follows the picture.\n"
+                                        "Upright (portrait) is not offered: every screen is laid out for the wide picture.");
+    orMark();
+}
+void onOpenOrient(lv_event_t*) {
+    if (!scrOrient) buildOrientScreen();
+    orMark();
+    lv_screen_load(scrOrient);
+}
+
+// ---- Radio page: the level controls (sliders or knobs, Display style) and the radio's front-panel meters ------------
+// Meters shown: what the radio gives (Radio::metersShown); up to six on the page, all of them on the "All meters" page.
+// Each meter's backlight follows its value (SWR green under 2, amber 2-3, red above; ALC, COMP and Id likewise).
+struct RpMeter { int bit, kind; const char* name; };
+const RpMeter kRpMeters[] = {{1, MK_S, "S"}, {2, MK_PO, "Po"}, {4, MK_SWR, "SWR"}, {8, MK_ALC, "ALC"},
+                             {16, MK_COMP, "COMP"}, {64, MK_ID, "Id"}, {32, MK_VD, "Vd"}};
+const int kRpN = sizeof kRpMeters / sizeof kRpMeters[0];
+struct RpCell { lv_obj_t *box = nullptr, *cap = nullptr, *g = nullptr; int m = -1; };
+RpCell rpCell[6], rpAll[8];
+lv_obj_t *rpMore = nullptr, *rpMoreL = nullptr, *rpNone = nullptr, *rpAllBox = nullptr, *rpAllNone = nullptr;
+lv_obj_t *rpKnob[6] = {}, *rpKnobL[6] = {};
+uint32_t rpShownMask = 0xFFFFFFFF;
+int rpShownStyle = -1, rpShownCtl = -1;
+
+int rpStyle() { int st = g_app->cfg.uiMeter; return st > 0 && st < MS_COUNT ? st : MS_ORIGINAL; }
+void rpLevelSet(int i, int v, bool done) {
+    if (!done) { setText(rpKnobL[i], std::string(rLevel[i].name)); return; }
+    cmd("rlevel", {{"sub", hex(rLevel[i].sub)}, {"v", num(v)}});
+    rLevel[i].shown = -2;
+}
+void (*const kRpKnobCb[6])(int, bool) = {
+    [](int v, bool d) { rpLevelSet(0, v, d); }, [](int v, bool d) { rpLevelSet(1, v, d); }, [](int v, bool d) { rpLevelSet(2, v, d); },
+    [](int v, bool d) { rpLevelSet(3, v, d); }, [](int v, bool d) { rpLevelSet(4, v, d); }, [](int v, bool d) { rpLevelSet(5, v, d); }};
+
+void onRpAllClose(lv_event_t*) { lv_obj_add_flag(rpAllBox, LV_OBJ_FLAG_HIDDEN); }
+void onRpAllOpen(lv_event_t*) {
+    lv_obj_remove_flag(rpAllBox, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_move_foreground(rpAllBox);
+    rpShownMask = 0xFFFFFFFF;                           // lay it out again with the current meters
+}
+// One meter: a caption (name and reading) over the meter itself, in the chosen meter style.
+void rpCellBuild(RpCell& c, lv_obj_t* parent, int x, int y, int w, int h, const lv_font_t* f, bool tap) {
+    c.box = box(parent, x, y, w, h, BG);
+    c.cap = label(c.box, 2, 0, f, DIM, "");
+    int ch = lv_font_get_line_height(f) + 4;
+    c.g = gauge(c.box, 0, ch, w, h - ch, rpStyle(), MK_S, false);
+    if (tap) {                                          // a tap on a meter: all of them, large
+        lv_obj_add_flag(c.box, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_add_event_cb(c.box, onRpAllOpen, LV_EVENT_CLICKED, nullptr);
+        lv_obj_remove_flag(c.g, LV_OBJ_FLAG_CLICKABLE);
+    }
+    lv_obj_add_flag(c.box, LV_OBJ_FLAG_HIDDEN);
+}
+void rpCellSet(RpCell& c, int m) {
+    c.m = m;
+    if (m < 0) { lv_obj_add_flag(c.box, LV_OBJ_FLAG_HIDDEN); return; }
+    Gauge* g = (Gauge*)lv_obj_get_user_data(c.g);
+    if (g) { g->kind = kRpMeters[m].kind; g->shown = g->peak = 0; }
+    lv_obj_remove_flag(c.box, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_invalidate(c.g);
+}
+void radioPanelBuild(lv_obj_t* scr, int y) {
+    const lv_font_t *f16 = &lv_font_montserrat_16, *f20 = &lv_font_montserrat_20;
+    // levels, left: sliders (two columns of three) and knobs (three columns of two); one set is shown
+    const int lw = 500, sw = lw / 2;
+    for (int i = 0; i < 6; i++) {
+        int x = 10 + (i % 2) * sw, yy = y + (i / 2) * 102;
+        rLevel[i].lbl = label(scr, x + 6, yy, f20, DIM, rLevel[i].name);
+        lv_obj_t* sl = lv_slider_create(scr);
+        rLevel[i].slider = sl;
+        lv_obj_set_pos(sl, x + 16, yy + 40);
+        lv_obj_set_size(sl, sw - 44, 18);
+        lv_slider_set_range(sl, 0, 100);
+        lv_obj_set_style_bg_color(sl, C(PAN2), LV_PART_MAIN);
+        lv_obj_set_style_bg_opa(sl, LV_OPA_COVER, LV_PART_MAIN);
+        lv_obj_set_style_bg_color(sl, C(RXC), LV_PART_INDICATOR);
+        lv_obj_set_style_bg_color(sl, C(TXT), LV_PART_KNOB);
+        lv_obj_set_style_pad_all(sl, 8, LV_PART_KNOB);
+        lv_obj_set_ext_click_area(sl, 16);
+        lv_obj_add_event_cb(sl, onLevel, LV_EVENT_RELEASED, &rLevel[i]);
+        int kx = 10 + (i % 3) * (lw / 3), ky = y + (i / 3) * 154;
+        rpKnobL[i] = label(scr, kx, ky, f16, DIM, rLevel[i].name);
+        lv_obj_set_width(rpKnobL[i], lw / 3 - 6);
+        lv_obj_set_style_text_align(rpKnobL[i], LV_TEXT_ALIGN_CENTER, 0);
+        rpKnob[i] = knob(scr, kx + (lw / 3 - 6 - 104) / 2, ky + 22, 104, KS_SKIRT, 0, kRpKnobCb[i]);
+    }
+    // meters, right: three rows of two
+    const int mx = 524, mw = (W - 10 - mx - 10) / 2, mh = (H - 4 - y) / 3;
+    for (int i = 0; i < 6; i++) rpCellBuild(rpCell[i], scr, mx + (i % 2) * (mw + 10), y + (i / 2) * mh, mw, mh - 8, f16, true);
+    rpMore = button(scr, mx + mw + 10, y + 2 * mh + 6, mw, mh - 20, "All meters", onRpAllOpen, &rpMoreL);
+    lv_obj_add_flag(rpMore, LV_OBJ_FLAG_HIDDEN);
+    rpNone = label(scr, mx, y + 10, f16, DIM, "This radio gives no meter readings over its\nconnection (or none has come in yet).");
+    lv_obj_add_flag(rpNone, LV_OBJ_FLAG_HIDDEN);
+    // all meters, large, over the whole page
+    rpAllBox = box(scr, 0, 0, W, H, BG);
+    lv_obj_add_flag(rpAllBox, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_t* hd = box(rpAllBox, 0, 0, W, 64, PAN);
+    button(hd, 10, 8, 104, 48, LV_SYMBOL_LEFT " Back", onRpAllClose);
+    label(hd, 128, 18, f20, AMB, "Meters");
+    label(hd, 300, 20, f16, DIM, "Backlight: green good, amber getting high, red too high.");
+    const int aw = (W - 50) / 4, ah = (H - 64 - 30) / 2;
+    for (int i = 0; i < 8; i++) rpCellBuild(rpAll[i], rpAllBox, 10 + (i % 4) * (aw + 10), 78 + (i / 4) * (ah + 10), aw, ah, f20, false);
+    rpAllNone = label(rpAllBox, 24, 90, f20, DIM, "No meter readings from this radio.");
+    lv_obj_add_flag(rpAllNone, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_add_flag(rpAllBox, LV_OBJ_FLAG_HIDDEN);
+}
+void radioPanelRefresh(const App::UiState& s) {
+    Radio& r = g_app->radio;
+    // level controls: sliders, or knobs in the chosen style (Display style, Knobs)
+    int ctl = g_app->cfg.uiCtl;
+    if (ctl != rpShownCtl) {
+        rpShownCtl = ctl;
+        for (int i = 0; i < 6; i++) {
+            bool k = ctl > 0;
+            lv_obj_t* sl[] = {rLevel[i].slider, rLevel[i].lbl};
+            for (lv_obj_t* o : sl) { if (k) lv_obj_add_flag(o, LV_OBJ_FLAG_HIDDEN); else lv_obj_remove_flag(o, LV_OBJ_FLAG_HIDDEN); }
+            lv_obj_t* kn[] = {rpKnob[i], rpKnobL[i]};
+            for (lv_obj_t* o : kn) { if (k) lv_obj_remove_flag(o, LV_OBJ_FLAG_HIDDEN); else lv_obj_add_flag(o, LV_OBJ_FLAG_HIDDEN); }
+            Knob* kb = (Knob*)lv_obj_get_user_data(rpKnob[i]);
+            if (kb && k) { kb->style = ctl - 1; lv_obj_invalidate(rpKnob[i]); }
+            rLevel[i].shown = -2;
+        }
+    }
+    for (int i = 0; i < 6; i++) {
+        LevelCtl& l = rLevel[i];
+        int v = r.level[l.sub].load();
+        if (v == l.shown || lv_obj_has_state(l.slider, LV_STATE_PRESSED) || lv_obj_has_state(rpKnob[i], LV_STATE_PRESSED)) continue;
+        l.shown = v;
+        if (v >= 0) { lv_slider_set_value(l.slider, v, LV_ANIM_OFF); knobSet(rpKnob[i], v); }
+        setText(l.lbl, v >= 0 ? std::string(l.name) + "  " + num(v) + "%" : std::string(l.name) + "  --");
+        setText(rpKnobL[i], v >= 0 ? std::string(l.name) : std::string(l.name) + "  --");
+    }
+    if (lv_screen_active() != scrRadio) return;           // the meters only while the page is in view
+    // meters: lay out again when the radio's meters or the style change
+    int st = rpStyle();
+    uint32_t mask = s.civ ? s.meters : 0;
+    bool all = !lv_obj_has_flag(rpAllBox, LV_OBJ_FLAG_HIDDEN);
+    if (mask != rpShownMask || st != rpShownStyle) {
+        rpShownMask = mask;
+        rpShownStyle = st;
+        int list[kRpN], n = 0;
+        for (int m = 0; m < kRpN; m++) if (mask & kRpMeters[m].bit) list[n++] = m;
+        int onPage = n > 6 ? 5 : n;                     // seven: five here and the "All meters" button
+        for (int i = 0; i < 6; i++) { gaugeSetStyle(rpCell[i].g, st); rpCellSet(rpCell[i], i < onPage ? list[i] : -1); }
+        for (int i = 0; i < 8; i++) { gaugeSetStyle(rpAll[i].g, st); rpCellSet(rpAll[i], i < n ? list[i] : -1); }
+        if (n > 6) { setText(rpMoreL, "All meters (" + num(n) + ")"); lv_obj_remove_flag(rpMore, LV_OBJ_FLAG_HIDDEN); }
+        else lv_obj_add_flag(rpMore, LV_OBJ_FLAG_HIDDEN);
+        if (n == 0) { lv_obj_remove_flag(rpNone, LV_OBJ_FLAG_HIDDEN); lv_obj_remove_flag(rpAllNone, LV_OBJ_FLAG_HIDDEN); }
+        else { lv_obj_add_flag(rpNone, LV_OBJ_FLAG_HIDDEN); lv_obj_add_flag(rpAllNone, LV_OBJ_FLAG_HIDDEN); }
+    }
+    RpCell* cells = all ? rpAll : rpCell;
+    int nc = all ? 8 : 6;
+    for (int i = 0; i < nc; i++) {
+        RpCell& c = cells[i];
+        if (c.m < 0) continue;
+        Reading rd = reading(gMv, kRpMeters[c.m].kind);
+        setText(c.cap, rd.text);                        // the reading, e.g. "SWR 1.4" (its name is in it)
+        setTextColor(c.cap, rd.zone == 3 ? 0xff5a4a : rd.zone == 2 ? AMB : DIM);
+        gaugeUpdate(c.g);
+    }
 }

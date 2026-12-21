@@ -94,6 +94,9 @@ void buildTrainerScreen();                        // CW trainer (ui_trainer.inc)
 void refreshTrainer();
 void onOpenTrainer(lv_event_t*);
 void onOpenStyle(lv_event_t*);                       // ui_style.inc: the Display style screen
+void onOpenOrient(lv_event_t*);                      // ui_style.inc: Settings, Device, Orientation
+void radioPanelBuild(lv_obj_t* scr, int y);         // ui_style.inc: Radio page levels and meters
+void radioPanelRefresh(const App::UiState& s);
 lv_obj_t* spkButton(lv_obj_t* parent, int x, int y, int w, int h);   // speaker switch (radio audio on the board's speaker)
 void refreshSpk(const App::UiState& s);
 void buildGpsScreen();                            // GPS and clock status (ui_gps.inc)
@@ -710,38 +713,38 @@ void buildRadioScreen() {
     button(head, W - 124, 12, 114, 48, "A / B", onVfoSwap);
 
     // tuning
-    int y = 82;
+    int y = 80;                                       // rows 46 / 42 high: room below for the levels and the meters
     lv_obj_t* lb;
-    lv_obj_t* dn = button(scrRadio, 10, y, 120, 60, LV_SYMBOL_MINUS, onTuneDown, &lb);
+    lv_obj_t* dn = button(scrRadio, 10, y, 120, 46, LV_SYMBOL_MINUS, onTuneDown, &lb);
     lv_obj_add_event_cb(dn, onTuneDown, LV_EVENT_LONG_PRESSED_REPEAT, nullptr);
-    mxStep = matrix(scrRadio, 140, y, 612, 60, kStepMap, onStepSel);
+    mxStep = matrix(scrRadio, 140, y, 612, 46, kStepMap, onStepSel);
     matrixCheck(mxStep, 6, stepIdx);
-    lv_obj_t* up = button(scrRadio, 762, y, 120, 60, LV_SYMBOL_PLUS, onTuneUp, &lb);
+    lv_obj_t* up = button(scrRadio, 762, y, 120, 46, LV_SYMBOL_PLUS, onTuneUp, &lb);
     lv_obj_add_event_cb(up, onTuneUp, LV_EVENT_LONG_PRESSED_REPEAT, nullptr);
-    button(scrRadio, 892, y, 122, 60, "Enter", onOpenKeypad);
+    button(scrRadio, 892, y, 122, 46, "Enter", onOpenKeypad);
 
     // bands
-    y += 70;
+    y += 52;
     for (int i = 0; i < kNumRBands; i++) kRBandMap[i] = kRBands[i].name;
     kRBandMap[kNumRBands] = "";
-    mxRBand = matrix(scrRadio, 10, y, W - 20, 54, kRBandMap, onRBand);
+    mxRBand = matrix(scrRadio, 10, y, W - 20, 42, kRBandMap, onRBand);
 
     // mode, data, filter
-    y += 64;
+    y += 48;
     for (int i = 0; i < kNumRModes; i++) kRModeMap[i] = kRModes[i].name;
     kRModeMap[kNumRModes] = "";
-    mxRMode = matrix(scrRadio, 10, y, 590, 54, kRModeMap, onRMode);
-    bData = button(scrRadio, 610, y, 110, 54, "DATA", onData, &lData);
-    mxFil = matrix(scrRadio, 730, y, W - 740, 54, kFilMap, onFil);
+    mxRMode = matrix(scrRadio, 10, y, 590, 42, kRModeMap, onRMode);
+    bData = button(scrRadio, 610, y, 110, 42, "DATA", onData, &lData);
+    mxFil = matrix(scrRadio, 730, y, W - 740, 42, kFilMap, onFil);
 
     // functions
-    y += 64;
+    y += 48;
     const int nf = sizeof rFunc / sizeof rFunc[0], fw = (W - 20 - 7 * 6) / 8;
-    bAtt = button(scrRadio, 10, y, fw, 54, "ATT", onAtt, &lAtt);
+    bAtt = button(scrRadio, 10, y, fw, 42, "ATT", onAtt, &lAtt);
     for (int i = 0; i < nf; i++) {
         rFunc[i].btn = lv_button_create(scrRadio);
         lv_obj_set_pos(rFunc[i].btn, 10 + (i + 1) * (fw + 6), y);
-        lv_obj_set_size(rFunc[i].btn, fw, 54);
+        lv_obj_set_size(rFunc[i].btn, fw, 42);
         lv_obj_set_style_bg_color(rFunc[i].btn, C(PAN2), 0);
         lv_obj_set_style_radius(rFunc[i].btn, 8, 0);
         lv_obj_set_style_shadow_width(rFunc[i].btn, 0, 0);
@@ -755,26 +758,8 @@ void buildRadioScreen() {
         lv_obj_center(rFunc[i].lbl);
     }
 
-    // levels: two rows of three sliders
-    y += 74;
-    const int nl = sizeof rLevel / sizeof rLevel[0], cw = (W - 20) / 3;
-    for (int i = 0; i < nl; i++) {
-        int x = 10 + (i % 3) * cw, yy = y + (i / 3) * 86;
-        rLevel[i].lbl = label(scrRadio, x + 6, yy, f20, DIM, rLevel[i].name);
-        lv_obj_t* sl = lv_slider_create(scrRadio);
-        rLevel[i].slider = sl;
-        lv_obj_set_pos(sl, x + 16, yy + 40);
-        lv_obj_set_size(sl, cw - 44, 18);
-        lv_slider_set_range(sl, 0, 100);
-        lv_obj_set_style_bg_color(sl, C(PAN2), LV_PART_MAIN);
-        lv_obj_set_style_bg_opa(sl, LV_OPA_COVER, LV_PART_MAIN);
-        lv_obj_set_style_bg_color(sl, C(RXC), LV_PART_INDICATOR);
-        lv_obj_set_style_bg_color(sl, C(TXT), LV_PART_KNOB);
-        lv_obj_set_style_pad_all(sl, 8, LV_PART_KNOB);
-        lv_obj_set_ext_click_area(sl, 16);
-        lv_obj_add_event_cb(sl, onLevel, LV_EVENT_RELEASED, &rLevel[i]);
-    }
-
+    // levels (sliders or knobs) and the radio's meters: ui_style.inc
+    radioPanelBuild(scrRadio, y + 52);
     // keypad overlay
     kbBox = box(scrRadio, 0, 0, W, H, 0x000000);
     lv_obj_set_style_bg_opa(kbBox, LV_OPA_80, 0);
@@ -846,13 +831,7 @@ void refreshRadioScreen(const App::UiState& s) {
         setBg(bAtt, att > 0 ? AMB : PAN2);
         setTextColor(lAtt, att > 0 ? 0x1a1300 : (att < 0 ? DIM : TXT));
     }
-    for (auto& l : rLevel) {
-        int v = r.level[l.sub].load();
-        if (v == l.shown || lv_obj_has_state(l.slider, LV_STATE_PRESSED)) continue;
-        l.shown = v;
-        if (v >= 0) lv_slider_set_value(l.slider, v, LV_ANIM_OFF);
-        setText(l.lbl, v >= 0 ? std::string(l.name) + "  " + num(v) + "%" : std::string(l.name) + "  --");
-    }
+    radioPanelRefresh(s);
 }
 
 // ---- logger screen: hand-entered SSB / CW contacts and CW macros ---------------------------------
@@ -1646,6 +1625,7 @@ void buildSettingsScreen() {
         lv_obj_set_style_bg_color(sLogin, C(AMB), (lv_style_selector_t)LV_PART_INDICATOR | LV_STATE_CHECKED);
         lv_obj_add_event_cb(sLogin, onLogin, LV_EVENT_VALUE_CHANGED, nullptr);
         sLoginL = label(pg, 86, 530, f20, TXT, "Secure login (web page)");
+        button(pg, 0, 580, 250, 52, LV_SYMBOL_LOOP " Orientation", onOpenOrient, nullptr);   // cables at the bottom / top
     }
 
     sKb = lv_keyboard_create(scrSettings);
@@ -2757,6 +2737,8 @@ void ui_set_map(uint8_t* data, size_t len) {
 }
 
 void ui_bind(App* app) { g_app = app; }
+extern "C" int ui_rotation(void) { return g_app && g_app->cfg.uiRotate == 180 ? 180 : 0; }
+void ui_open_orientation() { onOpenOrient(nullptr); }        // the simulator's screenshot
 void (*ui_brightness_fn)(int percent) = nullptr;
 
 // Start-up screen: the station's callsign, large, in polished gold (Audiowide font), with

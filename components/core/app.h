@@ -101,7 +101,8 @@ public:
         bool askCq = false, askLog = false;                    // power-up questions: plain CQ again? new log?
         std::string askTag, askRef;
         int rptN = 0, rptOf = 0;                                 // a CW macro repeating: sent so far / in all
-        int mode = 0, op = 0, rmode = -1, data = -1, wpm = -1, smeter = 0, po = 0, swr = 0, alc = 0;
+        int mode = 0, op = 0, rmode = -1, data = -1, wpm = -1, smeter = 0, po = 0, swr = 0, alc = 0, comp = 0, vd = 0, idd = 0;
+        uint32_t meters = 0;                         // Radio::metersShown(): the Radio page's meters
         int slotLen = 15000, slotT = 0, txMsg = 0, txPar = 0, txFreq = 1500, tries = 0;
         int rptSent = -99, rptRcvd = -99, lvlDb = -99, decodeMs = 0, logN = 0, logAll = 0, netOk = 0, netFail = 0, unsent = 0;
         uint64_t freq = 0;

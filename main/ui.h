@@ -20,9 +20,11 @@ extern void (*ui_https_start_fn)();
 extern int (*ui_https_state_fn)(std::string* err);
 extern std::string (*ui_mail_status_fn)(bool* busy);
 extern std::string (*ui_map_status_fn)();
+void ui_open_orientation();                     // Settings, Device, Orientation (for the simulator)
 extern "C" {
 #endif
 void ui_create(void);
+int ui_rotation(void);                       // 0 or 180 (Settings, Device, Orientation; read at start-up)
 extern void (*ui_brightness_fn)(int percent);   // set by the display code: backlight, %
 #ifdef __cplusplus
 }

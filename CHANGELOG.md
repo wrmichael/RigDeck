@@ -1,5 +1,17 @@
 # Changes
 
+## 1.1.86-beta
+- **Radio page with the radio's meters (touch screen):** next to the level controls the page shows every meter the
+  radio reports: S, Po, SWR, ALC, and on CI-V radios also COMP, Id and Vd (read as a share of the radio's own scale),
+  in the meter style chosen under Display style. Meters the radio does not answer are hidden; with no meters at all
+  the page says so. A tap on a meter (or "All meters" when there are seven) opens a page with all of them, large.
+  While transmitting a meter's backlight follows its value: SWR green below 2, amber from 2 to 3, red above 3; ALC,
+  COMP and Id likewise. The page's button rows are smaller to make room.
+- **Knobs on the Radio page:** Display style, Knobs: the six level controls (AF and RF gain, squelch, RF power, mic
+  gain, NR level) as sliders or as one of the three knob styles.
+- **Orientation (touch screen, Settings, Device, Orientation):** cables at the bottom (as delivered) or at the top,
+  with the picture and touch turned over; applies after a restart.
+
 ## 1.1.85-beta
 - **Faster answers on the home network:** Wi-Fi power saving (modem sleep) is switched off when the board joins the
   home network. With it on, the boards answered in 70-100 ms on average (the router: 4 ms), which slowed the multi

@@ -273,9 +273,12 @@ void Radio::poll() {
             textPoll();
         } else if (q_.empty() && now - lastPoll_ >= 200) {
             lastPoll_ = now;
-            static const uint8_t rxPoll[][2] = {{0x03, 0xFF}, {0x15, 0x02}, {0x04, 0xFF}, {0x15, 0x02}, {0x1A, 0x06}, {0x1C, 0x00}, {0x16, 0x47}};
-            static const uint8_t txPoll[][2] = {{0x15, 0x13}, {0x15, 0x11}, {0x15, 0x13}, {0x15, 0x12}, {0x15, 0x13}, {0x1C, 0x00}};
-            const uint8_t* p = pttWanted ? txPoll[pollStep_ % 6] : rxPoll[pollStep_ % 7];   // ALC every 0.4 s while transmitting
+            static const uint8_t rxPoll[][2] = {{0x03, 0xFF}, {0x15, 0x02}, {0x04, 0xFF}, {0x15, 0x02}, {0x1A, 0x06}, {0x1C, 0x00}, {0x16, 0x47}, {0x15, 0x15}};
+            // ALC every 0.4 s while transmitting; Po, SWR and the PTT state every 1.6 s; COMP and Id every 3.2 s.
+            static const uint8_t txPoll[][2] = {{0x15, 0x13}, {0x15, 0x11}, {0x15, 0x13}, {0x15, 0x12}, {0x15, 0x13}, {0x1C, 0x00}, {0x15, 0x13}, {0x15, 0x14},
+                                                {0x15, 0x13}, {0x15, 0x11}, {0x15, 0x13}, {0x15, 0x12}, {0x15, 0x13}, {0x1C, 0x00}, {0x15, 0x13}, {0x15, 0x16}};
+            const uint8_t* p = pttWanted ? txPoll[pollStep_ % 16] : rxPoll[pollStep_ % 8];
+            meterPollCount(now);
             pollStep_++;
             std::vector<uint8_t> d;
             if (p[1] != 0xFF) d.push_back(p[1]);
@@ -349,10 +352,13 @@ void Radio::handle(const CivFrame& f) {
     case 0x15:
         if (d.size() >= 3) {
             int v = civBcdToInt(d.data() + 1, 2);
-            if (d[0] == 0x02) smeter = v;
-            else if (d[0] == 0x11) po = v;
-            else if (d[0] == 0x12) swr = v;
-            else if (d[0] == 0x13) { alc = v; alcSeq++; }
+            if (d[0] == 0x02) { smeter = v; meterSeen |= MT_S; }
+            else if (d[0] == 0x11) { po = v; meterSeen |= MT_PO; }
+            else if (d[0] == 0x12) { swr = v; meterSeen |= MT_SWR; }
+            else if (d[0] == 0x13) { alc = v; alcSeq++; meterSeen |= MT_ALC; }
+            else if (d[0] == 0x14) { comp = v; meterSeen |= MT_COMP; }
+            else if (d[0] == 0x15) { vd = v; meterSeen |= MT_VD; }
+            else if (d[0] == 0x16) { idd = v; meterSeen |= MT_ID; }
         }
         break;
     case 0x23:
@@ -383,7 +389,8 @@ void Radio::setProto(int p) {
     clkNote_.clear(); menuDump_.clear(); menuAsked_ = 0; menuNext_ = 0; clkDt0Raw_.clear(); clkDt1Raw_.clear(); exRefused_.clear(); lastOut_.clear(); clkStuck_ = 0;
     pcHead_ = 0; yMode_ = 0; textId_ = 0; ecModel_ = -1; omAsked_ = false; vnAsked_ = false; fw_.clear(); pollStep_ = 0; extStep_ = 0;
     freq = 0; mode = -1; dataMode = -1; filter = -1; att = -1; keySpeed = -1; widthHz = -1; pitchHz = -1; ritHz = 0; ritOn = -1;
-    smeter = 0; po = 0; swr = 0; alc = 0; pttState = false;
+    smeter = 0; po = 0; swr = 0; alc = 0; comp = 0; vd = 0; idd = 0; pttState = false;
+    meterSeen = 0; meterTried = 0; txPolls_ = 0; rxPolls_ = 0;
     for (auto& l : level) l = -1;
     for (auto& f : func) f = -1;
 }
@@ -479,4 +486,12 @@ void Radio::setKeySpeed(int wpm) {
         send(0x14, {0x0C});
     }
     keySpeed = wpm;
+}
+
+// A poll went out: after about 5 s of transmitting / 8 s of receiving with the radio answering, a meter it was asked for
+// and never gave is taken as missing (the Radio page hides it). Called with mtx_ held.
+void Radio::meterPollCount(int64_t now) {
+    if (now - lastRxMono.load() > 2000) return;                  // the radio is not answering at all
+    if (pttWanted) { if (++txPolls_ == 25) meterTried |= MT_PO | MT_SWR | MT_ALC | MT_COMP | MT_ID; }
+    else if (++rxPolls_ == 40) meterTried |= MT_S | MT_VD;
 }

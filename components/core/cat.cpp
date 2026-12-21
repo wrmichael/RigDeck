@@ -208,6 +208,7 @@ const char* const Radio::kPosItems[3][3] = {{"050108", "050109", "050110"}, {"05
 void Radio::textPoll() {                                                 // mtx_ is held
     auto push = [this](const char* s) { q_.emplace_back(s, s + strlen(s)); };
     int step = pollStep_++;
+    meterPollCount(clk::monoMs());
     if (proto == RP_YAESU && clockWanted && !pttWanted && clockState >= 0) {
         int64_t now = clk::monoMs();
         if (clkUntil_ || clkCoarseUntil_ || clkFineFrom_ || now >= clkNext_) { clockPoll(now); if (!q_.empty()) return; }
@@ -546,10 +547,11 @@ void Radio::textAnswer(const std::string& a) {
         else if (c == "MD" && a.size() >= 4 && a[2] == '1') fromYaesuMode(a[3], subMode, subData);
         else if (c == "FB" && a.size() >= 5) subFreq = strtoull(a.c_str() + 2, nullptr, 10);
         else if (c == "TX") { pttState = a[2] != '0'; txReport(a[2] != '0'); }
-        else if (c == "SM" && a[2] == '0') smeter = num(a, 3, 3);
+        else if (c == "SM" && a[2] == '0') { smeter = num(a, 3, 3); meterSeen |= MT_S; }
         else if (c == "RM" && a.size() >= 6) {
             int v = num(a, 3, 3);
-            if (a[2] == '1') smeter = v; else if (a[2] == '5') po = v; else if (a[2] == '6') swr = v; else if (a[2] == '4') { alc = v; alcSeq++; }
+            if (a[2] == '1') { smeter = v; meterSeen |= MT_S; } else if (a[2] == '5') { po = v; meterSeen |= MT_PO; }
+            else if (a[2] == '6') { swr = v; meterSeen |= MT_SWR; } else if (a[2] == '4') { alc = v; alcSeq++; meterSeen |= MT_ALC; }
         }
         else if (c == "AG" && a[2] == '0') level[0x01] = pct255(num(a, 3, 3));
         else if (c == "RG" && a[2] == '0') level[0x02] = pct255(num(a, 3, 3));
@@ -590,10 +592,11 @@ void Radio::textAnswer(const std::string& a) {
     else if (ken && ecModel_ >= 0 && c == "PC" && a.size() >= 5) level[0x0A] = num(a, 2, 3) * 100 / ecMaxW();
     else if (ken) return;                                                // the rest is the QMX's
     else if (c == "TQ") { pttState = a[2] == '1'; txReport(a[2] == '1'); }
-    else if (c == "SM") { int v = num(a, 2) * 120 / 54; smeter = v < 0 ? 0 : v > 255 ? 255 : v; }   // dB -> Icom scale, S9 = 120
-    else if (c == "PC") { int v = num(a, 2) * 213 / 50; po = v > 255 ? 255 : v; }                    // tenths of a watt; 5 W = full scale
+    else if (c == "SM") { int v = num(a, 2) * 120 / 54; smeter = v < 0 ? 0 : v > 255 ? 255 : v; meterSeen |= MT_S; }   // dB -> Icom scale, S9 = 120
+    else if (c == "PC") { int v = num(a, 2) * 213 / 50; po = v > 255 ? 255 : v; meterSeen |= MT_PO; }                    // tenths of a watt; 5 W = full scale
     else if (c == "SW") {                                                                           // hundredths -> Icom's SWR scale
         int s = num(a, 2);
+        meterSeen |= MT_SWR;
         swr = s <= 100 ? 0 : s < 150 ? (s - 100) * 48 / 50 : s < 200 ? 48 + (s - 150) * 32 / 50 : s < 300 ? 80 + (s - 200) * 40 / 100 : 255 < 120 + (s - 300) / 4 ? 255 : 120 + (s - 300) / 4;
     }
     else if (c == "FR" && a.size() >= 3) {                               // answer to the A/B button's query: switch to the other VFO
