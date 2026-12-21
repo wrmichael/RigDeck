@@ -409,6 +409,7 @@ int main() {
     tap(628 + 156 + 36, 190 + 288 + 22);              // "SSB/CW" button
     run(1);
     CHECK(!app.seq.txEnabled);
+    CHECK(radio.mode == 3);                           // the page opens in CW
     tap(474, 32);                                     // CW
     run(1);
     CHECK(radio.mode == 3);
@@ -437,6 +438,21 @@ int main() {
     tap(10 + 65, 164);                                // POTA -> General
     run(1);
     CHECK(app.cfg.msetOn == 1);
+    // A band change keeps the mode chosen here (the radio loads the new band's last mode: USB here).
+    radio.mode = 1;
+    app.command("qsy", {{"hz", "7030000"}});
+    run(2);
+    CHECK(radio.mode == 3);
+    tap(376, 32);                                     // SSB: on 40 m, LSB
+    run(1);
+    CHECK(radio.mode == 0);
+    radio.mode = 3;
+    app.command("qsy", {{"hz", "14200000"}});
+    run(2);
+    CHECK(radio.mode == 1);                           // SSB on 20 m: USB
+    tap(474, 32);                                     // back to CW for the contact below
+    run(1);
+    CHECK(radio.mode == 3);
     tap(952, 101);                                    // LOG
     run(1);
     savePpm("test/out/ui/18_logged.ppm");

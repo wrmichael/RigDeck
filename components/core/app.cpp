@@ -2740,6 +2740,7 @@ std::string App::command(const std::string& c, const std::map<std::string, std::
         if (txState_ == ST_TX) return err("not while transmitting");
         seq.txEnabled = false;                                       // leaving the digital setup: no automatic transmissions
         seq.clearQso();
+        modeWant_ = 0;                                               // the operator's own mode: no USB-D / FM-D re-check
         if (c == "rmode") radio.setMode((uint8_t)strtol(arg(a, "m").c_str(), nullptr, 16), (uint8_t)atoi(arg(a, "fil", "1").c_str()));
         else if (c == "rdata") radio.setData(arg(a, "v") == "1");
         else radio.vfo((uint8_t)strtol(arg(a, "v").c_str(), nullptr, 16));

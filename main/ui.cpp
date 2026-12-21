@@ -985,19 +985,30 @@ void onCwStop(lv_event_t*) { cmd("cwstop"); }
 void onDxBadge(lv_event_t*) { if (!gDxDetail.empty()) note(gDxDetail); }
 // SSB / CW choose the mode that is logged, whatever the radio says, and switch the radio too when it
 // is connected (the CW macros need it in CW).
+// gLogSel: the mode last chosen here (CW when the page opens); a band change while on this page (or on the Radio page
+// opened from it, or with the radio's own band key) sets it again, as the radio loads that band's last mode.
+char gLogSel = 'C';
+int gLogBand = -2;                                    // the band the radio was on (loggerBand), -2: not known yet
+bool loggerLsb(uint64_t f) { return f < 10000000ULL && !(f >= 5000000ULL && f < 5600000ULL); }   // 60 m is upper sideband
+void loggerSendMode(uint64_t f) {
+    if (!g_app->radio.connected()) return;
+    if (gLogSel == 'C') cmd("rmode", {{"m", "03"}, {"fil", "1"}});
+    else cmd("rmode", {{"m", loggerLsb(f) ? "00" : "01"}, {"fil", "1"}});
+}
 void onLoggerSsb(lv_event_t*) {
     gLogMode = 'S';
+    gLogSel = 'S';
     gShownMode = -3;
     if (!g_app->radio.connected()) return;
     uint64_t f = gFreqManual ? parseDialFreq(fieldText(5)) : g_app->radio.freq.load();
     if (!f) f = g_app->radio.freq.load();
-    bool lsb = f < 10000000ULL && !(f >= 5000000ULL && f < 5600000ULL);      // 60 m is upper sideband
-    cmd("rmode", {{"m", lsb ? "00" : "01"}, {"fil", "1"}});
+    loggerSendMode(f);
 }
 void onLoggerCw(lv_event_t*) {
     gLogMode = 'C';
+    gLogSel = 'C';
     gShownMode = -3;
-    if (g_app->radio.connected()) cmd("rmode", {{"m", "03"}, {"fil", "1"}});
+    loggerSendMode(0);
 }
 void onWpm(lv_event_t* e) {
     int w = g_app->radio.keySpeed.load();
@@ -1010,6 +1021,8 @@ void onOpenLogger(lv_event_t*) {
     gShownLogN = -1; gShownRm = -2;
     loggerFocus(0);
     lv_screen_load(scrLogger);
+    onLoggerCw(nullptr);                              // opens in CW (button and radio); SSB is one tap away
+    gLogBand = -2;
 }
 void onCloseLogger(lv_event_t*) {
     cmd("rext", {{"v", "0"}});
@@ -1157,6 +1170,19 @@ void buildLoggerScreen() {
     loggerFocus(0);
 }
 
+// Band changes while SSB/CW is in use (this page, or the Radio page opened from it): the chosen mode again.
+void loggerBandWatch(const App::UiState& s) {
+    lv_obj_t* a = lv_screen_active();
+    if (!(a == scrLogger || (a == scrRadio && radioReturn == scrLogger)) || !s.civ || !s.freq) return;
+    int b = -1;
+    for (int i = 0; i < kNumRBands; i++) if (s.freq >= kRBands[i].lo && s.freq <= kRBands[i].hi) { b = i; break; }
+    if (b < 0) return;                                // between bands: wait
+    if (gLogBand != -2 && b != gLogBand) {
+        loggerSendMode(s.freq);
+        if (!gLogMode) { gLogMode = gLogSel; gShownMode = -3; }   // after a logged contact: show the mode again
+    }
+    gLogBand = b;
+}
 void refreshLogger(const App::UiState& s) {
     if (lv_screen_active() != scrLogger) return;
     char b[96];
@@ -2698,6 +2724,7 @@ void refresh(lv_timer_t*) {
     refreshRadioScreen(s);
     aRefresh();
     updNotice(s);
+    loggerBandWatch(s);
     refreshLogger(s);
     refreshSpk(s);
     refreshTrainer();

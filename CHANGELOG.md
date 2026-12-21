@@ -25,6 +25,12 @@
 - Orientation: "Upright, cables up" and "Upright, cables down" turned the picture the wrong way (each gave the
   other's); swapped. A board already set upright shows the other choice marked: pick the one that matches again.
 - The start-up screen fits the upright screen (the callsign was cut off at both sides).
+- **SSB/CW opens in CW:** opening the SSB/CW page sets the radio to CW and selects the CW button; SSB is one tap
+  away. A band change while on the page (from its Radio page, or with the radio's own band key) sets the chosen
+  mode again on the new band, as the radio loads that band's last mode: CW stays CW, SSB takes LSB below 10 MHz
+  (60 m excepted) and USB above.
+- A mode, DATA or VFO change made by hand (SSB/CW, Radio page) is no longer undone by the USB-D check that runs for
+  a few seconds after a band or mode switch.
 - Transmit meters (Po, ALC, COMP, Id) read zero while receiving instead of holding the last transmit reading.
 - ALC on Yaesu radios (FTX-1) is shown on the radio's whole 0-255 scale: FT8 read 149-155, about the middle of
   the FTX-1's own ALC bar, and showed as 100 % on the Icom scale (120 = full). Icom radios are shown as before.
