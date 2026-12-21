@@ -79,7 +79,7 @@ void meterVals(const App::UiState& s) {
     gMv.s = (float)std::max(0, std::min(241, s.smeter));
     gMv.po = std::min(1.0f, s.po / 213.0f);
     gMv.swr = gMv.tx ? swrOf(s.swr) : 1.0f;
-    gMv.alc = std::min(1.0f, s.alc / 120.0f);
+    gMv.alc = std::min(1.0f, s.alc / (float)s.alcFull);
     gMv.aud = std::max(0.0f, std::min(1.0f, (s.lvlDb + 60) / 60.0f));
     gMv.lvlDb = s.lvlDb;
     gMv.comp = std::min(1.0f, s.comp / 241.0f);

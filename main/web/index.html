@@ -861,7 +861,7 @@ function render(){
     $("mlabel").textContent="Po";$("m1").style.width=Math.min(100,r.po/2.13)+"%";$("m1").style.background="var(--tx)";
     $("mval").textContent="";
     const swr=r.swr<=48?1+r.swr/96:(r.swr<=80?1.5+(r.swr-48)/64:2+(r.swr-80)/40);
-    $("meters").textContent=`Power ${Math.round(Math.min(100,r.po/2.13))}%   ALC ${Math.round(Math.min(100,r.alc/1.2))}%   SWR about ${swr.toFixed(1)}${S.tx&&S.tx.txLvl!=null?`   audio ${S.tx.txLvl}%`:""}`;
+    $("meters").textContent=`Power ${Math.round(Math.min(100,r.po/2.13))}%   ALC ${Math.round(Math.min(100,r.alc*100/(r.alcFull||120)))}%   SWR about ${swr.toFixed(1)}${S.tx&&S.tx.txLvl!=null?`   audio ${S.tx.txLvl}%`:""}`;
   }else{
     $("mlabel").textContent="S";$("m1").style.width=Math.min(100,r.s/2.41)+"%";$("m1").style.background="var(--rx)";
     $("mval").textContent=r.s<=120?"S"+Math.round(r.s/120*9):"S9+"+Math.round((r.s-120)/2)+"dB";

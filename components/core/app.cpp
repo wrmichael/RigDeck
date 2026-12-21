@@ -3444,6 +3444,9 @@ void App::uiState(UiState& u) {
     u.staState = sta_.state; u.staIp = sta_.ip; u.staReason = sta_.reason; u.staRssi = sta_.rssi; u.wchipVer = wchipVer_;
     u.smeter = radio.smeter; u.po = radio.po; u.swr = radio.swr; u.alc = radio.alc;
     u.comp = radio.comp; u.vd = radio.vd; u.idd = radio.idd; u.meters = radio.metersShown();
+    // The FTX-1 reports ALC 0..255 over its whole meter: FT8 at 22 % audio read 149-155 (mobile unit log), about
+    // the middle of the radio's own ALC bar, which the CI-V scale (120 = top of the zone) showed as 100 % (2026-12-21).
+    u.alcFull = radio.proto.load() == RP_YAESU ? 255 : 120;
     u.slotLen = (int)L; u.slotT = (int)(u.utc % L);
     u.txEn = seq.txEnabled; u.txOn = txState_ == ST_TX; u.tune = tuneReq_; u.wd = watchdogTripped_; u.rf = rfTripped_;
     u.askCq = askCq_; u.askLog = askLog_ && logCount_ > 0; u.askTag = cfg.cqTag; u.askRef = cfg.mySigInfo;
@@ -3689,7 +3692,7 @@ std::string App::stateJson(uint32_t sinceDecode, uint32_t sincePsk, bool withCfg
     o += std::string(",\"radio\":{\"ser\":") + jbool(usbSerial) + ",\"aud\":" + jbool(usbAudio) + ",\"civ\":" + jbool(radio.connected());
     o += ",\"model\":" + jstr(radio.connected() ? radio.modelName() : "") + ",\"fw\":" + jstr(radio.connected() ? radioFw_ : "") + ",\"freq\":" + jnum((long long)f) + ",\"band\":" + jstr(bandName(f)) + ",\"rmode\":" + jnum(radio.mode.load()) + ",\"data\":" + jnum(radio.dataMode.load());
     o += std::string(",\"ptt\":") + jbool(radio.pttState) + ",\"s\":" + jnum(radio.smeter.load()) + ",\"po\":" + jnum(radio.po.load());
-    o += ",\"swr\":" + jnum(radio.swr.load()) + ",\"alc\":" + jnum(radio.alc.load()) + ",\"ng\":" + jnum(radio.ng.load());
+    o += ",\"swr\":" + jnum(radio.swr.load()) + ",\"alc\":" + jnum(radio.alc.load()) + ",\"alcFull\":" + jnum(radio.proto.load() == RP_YAESU ? 255 : 120) + ",\"ng\":" + jnum(radio.ng.load());
     o += ",\"proto\":" + jnum(radio.proto.load()) + ",\"wpm\":" + jnum(radio.keySpeed.load()) + ",\"bk\":" + jnum(radio.breakIn()) +
          ",\"cwp\":" + jnum(radio.canPracticeCw() ? 1 : 0);
     if (!rptText_.empty()) o += ",\"rpt\":{\"n\":" + jnum(rptDone_) + ",\"of\":" + jnum(rptN_) + ",\"t\":" + jstr(upperTrim(rptText_)) + "}";

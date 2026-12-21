@@ -858,7 +858,7 @@ void refreshRadioScreen(const App::UiState& s) {
     bool tx = s.txOn || s.ptt;
     lv_bar_set_value(rBarS, tx ? std::min(100, s.po * 100 / 213) : std::min(100, s.smeter * 100 / 241), LV_ANIM_OFF);
     setBg(rBarS, tx ? TXC : RXC, LV_PART_INDICATOR);
-    if (tx) snprintf(b, sizeof b, "TX  Po %d%%  ALC %d%%  audio %d%%", std::min(100, s.po * 100 / 213), std::min(100, s.alc * 100 / 120), s.txLvl);
+    if (tx) snprintf(b, sizeof b, "TX  Po %d%%  ALC %d%%  audio %d%%", std::min(100, s.po * 100 / 213), std::min(100, s.alc * 100 / s.alcFull), s.txLvl);
     else if (s.smeter <= 120) snprintf(b, sizeof b, "S%d", (s.smeter * 9 + 60) / 120);
     else snprintf(b, sizeof b, "S9+%d dB", (s.smeter - 120) / 2);
     setText(rMeter, b);
@@ -2656,7 +2656,7 @@ void refresh(lv_timer_t*) {
     }
     if (tx) {
         float swr = s.swr <= 48 ? 1 + s.swr / 96.0f : (s.swr <= 80 ? 1.5f + (s.swr - 48) / 64.0f : 2 + (s.swr - 80) / 40.0f);
-        snprintf(b, sizeof b, "ALC %d%%   SWR %.1f   TX %d Hz", std::min(100, s.alc * 100 / 120), swr, s.txFreq);
+        snprintf(b, sizeof b, "ALC %d%%   SWR %.1f   TX %d Hz", std::min(100, s.alc * 100 / s.alcFull), swr, s.txFreq);
     } else snprintf(b, sizeof b, "TX audio %d Hz   decode %d ms", s.txFreq, s.decodeMs);
     setText(lMeters, b);
     {   // APRS on the second receiver: the APRS screen while FT runs

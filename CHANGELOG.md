@@ -14,6 +14,8 @@
   and touch turn with it after a restart. Upright, the main screen, the Radio page, Settings and Orientation have
   their own tall layout; the other screens scroll sideways for now.
 - Transmit meters (Po, ALC, COMP, Id) read zero while receiving instead of holding the last transmit reading.
+- ALC on Yaesu radios (FTX-1) is shown on the radio's whole 0-255 scale: FT8 read 149-155, about the middle of
+  the FTX-1's own ALC bar, and showed as 100 % on the Icom scale (120 = full). Icom radios are shown as before.
 
 ## 1.1.85-beta
 - **Faster answers on the home network:** Wi-Fi power saving (modem sleep) is switched off when the board joins the
