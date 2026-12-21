@@ -403,7 +403,7 @@ private:
     int64_t aprsNextBeacon_ = 0, aprsClearSince_ = 0, aprsLastTx_ = 0;
     int aprsMsgId_ = 0;
     uint32_t aprsSeq_ = 0;                          // changes when stations or messages change (touch screen redraws)
-    void aprsFileLog(const char* dir, const std::string& tnc2);   // RigDeck/logs/aprs_YYYYMMDD.txt
+    void aprsFileLog(const char* dir, const std::string& tnc2);   // RigDeck/logs/aprs_YYYYMMDD.txt (card only)
     std::string textLogDir() const;
     void moveOldTextLogs();
     bool aprsTuneReq_ = false, aprsWasEnabled_ = false;

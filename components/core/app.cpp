@@ -2171,6 +2171,9 @@ std::string App::pktJson(uint32_t monSince, uint32_t termSince) {    // mtx_ hel
 
 // Every APRS packet heard and sent, one line each, in a daily file next to the logs (microSD card or the board).
 void App::aprsFileLog(const char* dir, const std::string& tnc2) {        // mtx_ held
+    // On the microSD card only (Wayne): without one, the last 30 packets stay in memory (aprsRaw_). It runs on the
+    // audio task, whose stack is in PSRAM, where a write to internal flash is not allowed.
+    if (!logOnSd_) return;
     int64_t u = clk::utcMs();
     if (!clk::valid()) return;
     time_t t = (time_t)(u / 1000);

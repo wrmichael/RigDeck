@@ -50,6 +50,11 @@ roadmap) and Claude Code on Wayne's PC (builds, flashing, crash lookups). Both p
   separate archive; email the messages. (4) Share: one button with the share icon (box with an up arrow) that
   starts the secure page (HTTPS) when needed and opens the phone's share menu, on both screens (Wayne: "if it's
   wrong we can change it later").
+- 1.1.83-beta released as Beta 2026-12-21 (PC session; Display style was asked for by another user, who will test it;
+  Wayne's boards stay on theme 0 / meter 0). 1.1.84-beta (PC session, 2026-12-21, not released): the audio task's 48 kB
+  stack in PSRAM (usb_radio.cpp, xTaskCreatePinnedToCoreWithCaps); APRS day log on the card only (Wayne), as
+  aprsFileLog runs on that task and a flash write asserts on a PSRAM stack. On .53: DMA-capable 10-14 kB -> 60-63 kB
+  (lowest 53 kB), decode times unchanged. Not yet seen: TX audio on the air (txAudio48k), APRS, the mobile unit.
 - **Wayne, 2026-12-21:** on the mobile unit (1.1.82-beta) Share said "short of memory for the secure page (4 kB of
   the 12 kB it needs)" **right after power-on**, not after hours of running: the shortage is there from the start,
   not only drift. Supports moving the audio task's 48 kB internal stack to PSRAM first.

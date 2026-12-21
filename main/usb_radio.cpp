@@ -1445,5 +1445,12 @@ void usbradio_start(App& app) {
     ESP_ERROR_CHECK(uac_host_install(&uac));
 
     xTaskCreatePinnedToCore(serialTask, "civ_port", 4096, nullptr, 4, nullptr, 0);
-    xTaskCreatePinnedToCore(audioTask, "audio", 49152, nullptr, 9, nullptr, 1);
+    // The audio task's 48 kB stack in PSRAM (it used at most ~32 kB): internal DMA-capable RAM was short from
+    // power-on on the 7B boards. Nothing it runs writes to internal flash (that asserts on a PSRAM stack):
+    // the APRS packet log (App::aprsFileLog) is written to the card only.
+    if (xTaskCreatePinnedToCoreWithCaps(audioTask, "audio", 49152, nullptr, 9, nullptr, 1,
+                                        MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT) != pdPASS) {
+        ESP_LOGW(TAG, "audio task: no PSRAM for its stack, using internal RAM");
+        xTaskCreatePinnedToCore(audioTask, "audio", 49152, nullptr, 9, nullptr, 1);
+    }
 }

@@ -1,5 +1,12 @@
 # Changes
 
+## 1.1.84-beta
+- **More internal memory from the start (7B and NANO):** the receive-audio task's 48 kB stack is now in PSRAM
+  instead of internal RAM. Internal DMA-capable RAM, which Share and the network need, was short right after
+  power-on on the mobile unit (Share: 4 kB of the 12 kB it needs).
+- **APRS packet log (aprs_YYYYMMDD.txt) on the microSD card only** (Wayne): without a card it is not written to the
+  board's internal flash any more; the last 30 packets heard and sent still show on the APRS page.
+
 ## 1.1.83-beta
 - **Display style (touch screen; Settings, Device, Display style, or tap the header meter):** all optional; the
   original look stays the default and is unchanged (Wayne).
