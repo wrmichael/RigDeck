@@ -499,8 +499,9 @@ int main() {
             CHECK(rec.find("<SUBMODE:3>LSB") != std::string::npos && rec.find("<RST_SENT:2>59") != std::string::npos);
         }
     }
-    tap(60, 32);                                      // Back
+    tap(60, 32);                                      // Back: the radio goes back to USB-D
     run(0.5);
+    CHECK(radio.mode == 1 && radio.dataMode == 1);
 
     // CW trainer screen: Characters, Start (no speaker in the simulator: the tone is silent, the timing runs),
     // answer the first character wrong by tapping the other key, then Groups and Send.

@@ -2746,6 +2746,16 @@ std::string App::command(const std::string& c, const std::map<std::string, std::
         else radio.vfo((uint8_t)strtol(arg(a, "v").c_str(), nullptr, 16));
         return ok();
     }
+    if (c == "rdigital") {                                           // back to the digital setup (leaving SSB/CW)
+        if (txState_ == ST_TX) return err("not while transmitting");
+        int want = mode_ == DM_APRS ? 5 : 1;                         // FM-D for APRS, USB-D for the rest
+        if (want == 5) { radio.setMode(5, 1); radio.setData(true); } else radio.setUsbData();
+        bool readBack = radio.proto.load() == RP_CIV || radio.proto.load() == RP_YAESU;
+        modeWant_ = readBack ? want : 0;                             // checked and sent again like after a band change
+        modeTries_ = 0;
+        modeCheckAt_ = clk::monoMs() + 2500;
+        return ok();
+    }
     if (c == "rlevel") {
         int sub = (int)strtol(arg(a, "sub").c_str(), nullptr, 16), v = atoi(arg(a, "v").c_str());
         if (sub < 1 || sub > 15 || v < 0 || v > 100) return err("bad level");

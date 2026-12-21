@@ -33,6 +33,8 @@
   away. A band change while on the page (from its Radio page, or with the radio's own band key) sets the chosen
   mode again on the new band, as the radio loads that band's last mode: CW stays CW, SSB takes LSB below 10 MHz
   (60 m excepted) and USB above.
+  Leaving the page puts the radio back in USB-D (FM-D in APRS) for the digital modes, with the same check and
+  repeat as after a band change.
 - A mode, DATA or VFO change made by hand (SSB/CW, Radio page) is no longer undone by the USB-D check that runs for
   a few seconds after a band or mode switch.
 - Transmit meters (Po, ALC, COMP, Id) read zero while receiving instead of holding the last transmit reading.

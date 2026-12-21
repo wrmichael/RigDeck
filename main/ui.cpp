@@ -1025,6 +1025,7 @@ void onOpenLogger(lv_event_t*) {
     gLogBand = -2;
 }
 void onCloseLogger(lv_event_t*) {
+    if (g_app->radio.connected()) cmd("rdigital");    // the radio back to USB-D (FM-D in APRS) for the digital modes
     cmd("rext", {{"v", "0"}});
     lv_screen_load(scrMain);
 }
