@@ -50,6 +50,9 @@ roadmap) and Claude Code on Wayne's PC (builds, flashing, crash lookups). Both p
   separate archive; email the messages. (4) Share: one button with the share icon (box with an up arrow) that
   starts the secure page (HTTPS) when needed and opens the phone's share menu, on both screens (Wayne: "if it's
   wrong we can change it later").
+- **Wayne, 2026-12-21:** on the mobile unit (1.1.82-beta) Share said "short of memory for the secure page (4 kB of
+  the 12 kB it needs)" **right after power-on**, not after hours of running: the shortage is there from the start,
+  not only drift. Supports moving the audio task's 48 kB internal stack to PSRAM first.
 - **After the next Stable (Wayne, 2026-12-20):** a "top"-like screen under Settings (RAM, storage, tasks, live) and a
   Wi-Fi screen (networks heard, signal levels, channels). Also asked: when Share finds too little internal DMA RAM, stop
   transmitting and free what it can so a reboot is not needed. Finding (PC session): FT8 buffers are in PSRAM (18-20 MB
