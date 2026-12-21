@@ -261,7 +261,7 @@ void drawLed(lv_layer_t* L, const lv_area_t& a, const Reading& r, float peak) {
     if (big) {
         for (int i = 0; i < r.nt; i++) {
             int x = a.x1 + (int)(r.ticks[i].at * (w - 1));
-            x = std::max(a.x1 + 14, std::min(a.x2 - 14, x));          // the end numbers stay inside
+            x = std::max((int)a.x1 + 14, std::min((int)a.x2 - 14, x));          // the end numbers stay inside
             dText(L, x - 24, y1 + barH + 4, x + 24, y1 + barH + 24, r.ticks[i].txt, &lv_font_montserrat_16, C(DIM));
         }
     }
@@ -462,7 +462,7 @@ void knobInput(lv_event_t* e) {                       // drag up / right to turn
     lv_indev_get_point(in, &p);
     lv_event_code_t c = lv_event_get_code(e);
     if (c == LV_EVENT_PRESSED) { k->dragFrom = p.x - p.y; k->valFrom = k->value; return; }
-    int v = std::max(0, std::min(100, k->valFrom + (p.x - p.y - k->dragFrom) / 2));
+    int v = std::max(0, std::min(100, k->valFrom + (int)(p.x - p.y - k->dragFrom) / 2));
     if (c == LV_EVENT_PRESSING && v != k->value) {
         k->value = v;
         lv_obj_invalidate(o);
