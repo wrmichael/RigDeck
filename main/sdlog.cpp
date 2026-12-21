@@ -10,6 +10,7 @@
 #include "adif.h"
 #include <cstdio>
 #include <cstring>
+#include <cstdlib>
 #include <cctype>
 #include <cstdarg>
 #include <ctime>
@@ -309,6 +310,10 @@ static esp_err_t hFile(httpd_req_t* req) {
 }
 
 // The recent log (memory), oldest first. Copied in pieces: text written meanwhile may overwrite the oldest part.
+// GET /api/recentlog[?from=N]: the recent console log. X-Log-End is the position after the last byte sent; with
+// ?from=<that> the next request gets only the lines written since (the PC watcher polls this way: the whole log is
+// up to 128 kB, and the server, one request at a time, kept other pages waiting for seconds). After a restart (N
+// past the end) or when N has left the buffer, the whole log comes again.
 static esp_err_t hRecent(httpd_req_t* req) {
     httpd_resp_set_type(req, "text/plain");
     httpd_resp_set_hdr(req, "Content-Disposition", "attachment");   // the page supplies a dated file name
@@ -317,16 +322,30 @@ static esp_err_t hRecent(httpd_req_t* req) {
     portENTER_CRITICAL_SAFE(&s_mux);
     size_t end = s_rHead;
     portEXIT_CRITICAL_SAFE(&s_mux);
-    size_t pos = end > RECENT ? end - RECENT + 256 : 0;       // a margin: lines written while sending
-    static char buf[1024];                                      // the server runs one request at a time
-    bool first = end > RECENT;
+    size_t oldest = end > RECENT ? end - RECENT + 256 : 0;     // a margin: lines written while sending
+    size_t pos = oldest;
+    bool first = end > RECENT;                                  // the oldest line may be cut: start at a whole one
+    char q[48], v[16];
+    if (httpd_req_get_url_query_str(req, q, sizeof q) == ESP_OK && httpd_query_key_value(q, "from", v, sizeof v) == ESP_OK) {
+        size_t from = (size_t)strtoul(v, nullptr, 10);
+        if (from >= oldest && from <= end) { pos = from; first = false; }   // lines start there (written whole)
+    }
+    static char endHdr[16];                                     // kept until the reply is sent
+    snprintf(endHdr, sizeof endHdr, "%u", (unsigned)end);
+    httpd_resp_set_hdr(req, "X-Log-End", endHdr);
+    const size_t kBuf = 8192;                                   // bigger pieces: fewer, fuller TCP sends
+    static char* buf = (char*)heap_caps_malloc(kBuf, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    if (!buf) return httpd_resp_sendstr(req, "(no memory for the recent log)\n");
     while (pos < end) {
-        size_t n = end - pos < sizeof buf ? end - pos : sizeof buf;
-        portENTER_CRITICAL_SAFE(&s_mux);
-        for (size_t i = 0; i < n; i++) buf[i] = s_recent[(pos + i) % RECENT];
-        portEXIT_CRITICAL_SAFE(&s_mux);
+        size_t n = end - pos < kBuf ? end - pos : kBuf;
+        for (size_t c = 0; c < n; c += 1024) {                 // the lock held for 1 kB at a time, as before
+            size_t m = n - c < 1024 ? n - c : 1024;
+            portENTER_CRITICAL_SAFE(&s_mux);
+            for (size_t i = 0; i < m; i++) buf[c + i] = s_recent[(pos + c + i) % RECENT];
+            portEXIT_CRITICAL_SAFE(&s_mux);
+        }
         size_t skip = 0;
-        if (first) {                                            // start at a whole line
+        if (first) {
             while (skip < n && buf[skip] != '\n') skip++;
             if (skip < n) skip++;
             first = skip >= n;

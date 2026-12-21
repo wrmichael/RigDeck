@@ -217,6 +217,15 @@ static void onEvent(void*, esp_event_base_t base, int32_t id, void* data) {
     if (base == WIFI_EVENT && id == WIFI_EVENT_STA_START) {
         if (s_want) staConnectNow();
     } else if (base == WIFI_EVENT && id == WIFI_EVENT_STA_CONNECTED) {
+        // No Wi-Fi power saving: in modem sleep the boards answered in 70-100 ms on average (the router: 4 ms),
+        // and the multi page / watcher waited on every reply. The boards run from mains or car power.
+        wifi_ps_type_t ps = WIFI_PS_NONE;
+        esp_wifi_get_ps(&ps);
+        if (ps != WIFI_PS_NONE) {
+            esp_err_t pe = esp_wifi_set_ps(WIFI_PS_NONE);
+            ESP_LOGI(TAG, "home network: Wi-Fi power saving was %s, now off (%s)",
+                     ps == WIFI_PS_MIN_MODEM ? "modem sleep (min)" : "modem sleep (max)", esp_err_to_name(pe));
+        }
         setState("getting address");
     } else if (base == WIFI_EVENT && id == WIFI_EVENT_STA_DISCONNECTED) {
         const wifi_event_sta_disconnected_t* e = (const wifi_event_sta_disconnected_t*)data;

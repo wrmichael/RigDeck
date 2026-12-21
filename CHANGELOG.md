@@ -1,5 +1,14 @@
 # Changes
 
+## 1.1.85-beta
+- **Faster answers on the home network:** Wi-Fi power saving (modem sleep) is switched off when the board joins the
+  home network. With it on, the boards answered in 70-100 ms on average (the router: 4 ms), which slowed the multi
+  page and every other page.
+- **Recent log in pieces:** /api/recentlog?from=N sends only the lines written since position N; the reply's
+  X-Log-End header gives the position to ask from next time (after a restart the whole log comes again). The whole
+  log is up to 128 kB, and while a board was sending it (8.6 s on one board) its web page waited. It is also sent in
+  larger pieces now.
+
 ## 1.1.84-beta
 - **More internal memory from the start (7B and NANO):** the receive-audio task's 48 kB stack is now in PSRAM
   instead of internal RAM. Internal DMA-capable RAM, which Share and the network need, was short right after
