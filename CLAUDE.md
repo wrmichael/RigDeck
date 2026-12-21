@@ -54,7 +54,10 @@ roadmap) and Claude Code on Wayne's PC (builds, flashing, crash lookups). Both p
   Wayne's boards stay on theme 0 / meter 0). 1.1.84-beta (PC session, 2026-12-21, not released): the audio task's 48 kB
   stack in PSRAM (usb_radio.cpp, xTaskCreatePinnedToCoreWithCaps); APRS day log on the card only (Wayne), as
   aprsFileLog runs on that task and a flash write asserts on a PSRAM stack. On .53: DMA-capable 10-14 kB -> 60-63 kB
-  (lowest 53 kB), decode times unchanged. Not yet seen: TX audio on the air (txAudio48k), APRS, the mobile unit.
+  (lowest 53 kB), decode times unchanged; FT8 TX on .53 fine (0 refused blocks). Released as Beta 2026-12-21. Mobile
+  unit on 1.1.84: 50-55 kB DMA-capable after start (1.1.82: 7-11 kB, lowest 0). Its first update (/api/ota) failed
+  with ESP_ERR_OTA_VALIDATE_FAILED ("flash does not match what was written") after hours at 1-4 kB DMA-capable;
+  after a restart the same file installed. Not yet seen on 1.1.84: APRS, CW, a trip.
 - **Wayne, 2026-12-21:** on the mobile unit (1.1.82-beta) Share said "short of memory for the secure page (4 kB of
   the 12 kB it needs)" **right after power-on**, not after hours of running: the shortage is there from the start,
   not only drift. Supports moving the audio task's 48 kB internal stack to PSRAM first.
