@@ -11,12 +11,17 @@
   gain, NR level) as sliders or as one of the three knob styles.
 - **Orientation (touch screen, Settings, Device, Orientation):** which way the board stands: wide with the USB
   cables on the left (as delivered) or on the right, or upright with the cables at the top or the bottom; the picture
-  and touch turn with it after a restart. Upright, the main screen, the Radio page, Settings, Orientation, APRS and
-  SSB/CW have their own tall layout; the other screens scroll sideways for now.
+  and touch turn with it after a restart. Every screen has its own tall layout when upright.
 - Upright APRS: the TX buttons on a second header row, the map across the screen with the station details and
   their buttons under it; on Messages, Email and Share on a row of their own.
 - Upright SSB/CW: CW speed, Stop CW and Radio on a second header row, Name and Note under the callsign, the six CW
   macros three by two beside the set button.
+- Upright Logbook, Edit contact, Contacts map, GPS, CW trainer and Display style: buttons that did not fit on one
+  row go to a second row (Logbook: Share / Map / Undo delete; trainer: the six modes, speed / spacing / tone /
+  volume, and each page's extra buttons), the logbook table in a smaller font, the contact's fields in four rows,
+  the themes two by four, each meter style on two lines (signal beside Use, SWR and ALC under it), the knobs
+  smaller with the level-control choices two by two. The Share box, the update notice and the start-up questions
+  fit the narrower screen.
 - Orientation: "Upright, cables up" and "Upright, cables down" turned the picture the wrong way (each gave the
   other's); swapped. A board already set upright shows the other choice marked: pick the one that matches again.
 - The start-up screen fits the upright screen (the callsign was cut off at both sides).

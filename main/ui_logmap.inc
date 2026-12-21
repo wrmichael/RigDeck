@@ -5,7 +5,7 @@
 // states). Included by ui.cpp inside its namespace, after the APRS screen (aMapExt, c565).
 lv_obj_t *scrLogMap, *mCanvas, *mInfo, *mZoomLbl, *mLegend[14], *mCallLbl[40];
 uint16_t* mBuf = nullptr;
-const int M_Y = 64, M_W = W, M_H = H - 64 - 48;
+int M_Y = 64, M_W = 1024, M_H = 600 - 64 - 48, M_BOT = 48;   // set in buildLogMapScreen from the screen size
 const int kMapZoomKm[] = {500, 1000, 2000, 4000, 8000, 0};   // half the map's height; 0 = the whole world
 int mZoom = 3;
 double mClat = 0, mClon = 0;                       // centre of the view
@@ -228,19 +228,24 @@ void buildLogMapScreen() {
     lv_obj_set_style_bg_color(scrLogMap, C(BG), 0);
     lv_obj_set_style_bg_opa(scrLogMap, LV_OPA_COVER, 0);
     lv_obj_remove_flag(scrLogMap, LV_OBJ_FLAG_SCROLLABLE);
+    // Upright (TALL): the zoom keys a little to the left, Home as an icon; a taller info line under the map.
+    M_BOT = TALL ? 100 : 48;
+    M_W = W;
+    M_H = H - M_Y - M_BOT;
+    const int zx = TALL ? -10 : 0;
     lv_obj_t* head = box(scrLogMap, 0, 0, W, 64, PAN);
     button(head, 10, 8, 104, 48, LV_SYMBOL_LEFT " Back", onCloseLogMap);
     label(head, 128, 18, f20, TXT, "Contacts map");
-    lv_obj_t* b = button(head, 300, 8, 56, 48, LV_SYMBOL_MINUS, onLogMapZoom);
+    lv_obj_t* b = button(head, zx + 300, 8, 56, 48, LV_SYMBOL_MINUS, onLogMapZoom);
     lv_obj_remove_event_cb(b, onLogMapZoom);
     lv_obj_add_event_cb(b, onLogMapZoom, LV_EVENT_CLICKED, (void*)(intptr_t)1);
-    mZoomLbl = label(head, 362, 20, f20, AMB, "");
+    mZoomLbl = label(head, zx + 362, 20, f20, AMB, "");
     lv_obj_set_width(mZoomLbl, 96);
     lv_obj_set_style_text_align(mZoomLbl, LV_TEXT_ALIGN_CENTER, 0);
-    b = button(head, 464, 8, 56, 48, LV_SYMBOL_PLUS, onLogMapZoom);
+    b = button(head, zx + 464, 8, 56, 48, LV_SYMBOL_PLUS, onLogMapZoom);
     lv_obj_remove_event_cb(b, onLogMapZoom);
     lv_obj_add_event_cb(b, onLogMapZoom, LV_EVENT_CLICKED, (void*)(intptr_t)-1);
-    button(head, 530, 8, 100, 48, LV_SYMBOL_HOME " Home", onLogMapHome);
+    button(head, zx + 530, 8, TALL ? 70 : 100, 48, TALL ? LV_SYMBOL_HOME : LV_SYMBOL_HOME " Home", onLogMapHome);
     mBuf = (uint16_t*)malloc((size_t)M_W * M_H * sizeof(uint16_t));
     mCanvas = lv_canvas_create(scrLogMap);
     if (mBuf) {
@@ -265,7 +270,7 @@ void buildLogMapScreen() {
         lv_obj_remove_flag(mLegend[i], LV_OBJ_FLAG_CLICKABLE);
         lv_obj_add_flag(mLegend[i], LV_OBJ_FLAG_HIDDEN);
     }
-    lv_obj_t* bot = box(scrLogMap, 0, H - 48, W, 48, PAN);
+    lv_obj_t* bot = box(scrLogMap, 0, H - M_BOT, W, M_BOT, PAN);
     mInfo = label(bot, 12, 6, f16, TXT, "");
     lv_obj_set_width(mInfo, W - 24);
     lv_label_set_long_mode(mInfo, LV_LABEL_LONG_MODE_WRAP);

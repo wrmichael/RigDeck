@@ -640,25 +640,28 @@ void buildStyleScreen() {
     lv_obj_set_style_bg_color(scrStyle, C(BG), 0);
     lv_obj_set_style_bg_opa(scrStyle, LV_OPA_COVER, 0);
     lv_obj_remove_flag(scrStyle, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_t* head = box(scrStyle, 0, 0, W, 64, PAN);
+    // Upright (TALL): the tabs on a second header row; themes two by four; each meter style on two lines (the
+    // signal meter beside Use, SWR and ALC under it); the knobs smaller, the level-control choices two by two.
+    const int headH = TALL ? 124 : 64;
+    lv_obj_t* head = box(scrStyle, 0, 0, W, headH, PAN);
     button(head, 10, 8, 104, 48, LV_SYMBOL_LEFT " Back", onCloseStyle);
     label(head, 128, 18, f20, AMB, "Display style");
-    stTabs = matrix(head, 300, 8, 480, 48, kStTabs, onStTab);
+    stTabs = matrix(head, TALL ? 10 : 300, TALL ? 68 : 8, TALL ? W - 20 : 480, 48, kStTabs, onStTab);
     lv_buttonmatrix_set_button_ctrl_all(stTabs, LV_BUTTONMATRIX_CTRL_CHECKABLE);
     lv_buttonmatrix_set_one_checked(stTabs, true);
     lv_buttonmatrix_set_button_ctrl(stTabs, 1, LV_BUTTONMATRIX_CTRL_CHECKED);
-    button(head, 794, 8, 220, 48, "Demo: on", onStDemo, &stDemoL);
+    button(head, TALL ? W - 230 : 794, 8, 220, 48, "Demo: on", onStDemo, &stDemoL);
     for (int i = 0; i < 3; i++) {
-        stPages[i] = box(scrStyle, 0, 64, W, H - 64, BG);
+        stPages[i] = box(scrStyle, 0, headH, W, H - headH, BG);
         if (i != 1) lv_obj_add_flag(stPages[i], LV_OBJ_FLAG_HIDDEN);
     }
 
     {   // Themes: a swatch per theme, drawn in that theme's own colours (whatever theme is in use)
         lv_obj_t* pg = stPages[0];
-        const int cw = 245, ch = 142;
+        const int cols = TALL ? 2 : 4, cw = TALL ? (W - 32) / 2 : 245, ch = 142;
         for (int i = 0; i < kNumThemes; i++) {
             const Theme& t = kThemes[i];
-            int x = 12 + (i % 4) * (cw + 8), y = 10 + (i / 4) * (ch + 8);
+            int x = 12 + (i % cols) * (cw + 8), y = 10 + (i / cols) * (ch + 8);
             lv_obj_t* b = lv_button_create(pg);
             lv_obj_set_pos(b, x, y);
             lv_obj_set_size(b, cw, ch);
@@ -704,26 +707,27 @@ void buildStyleScreen() {
             uint32_t dots[] = {t.c[9], t.c[10], t.c[11], t.c[6]};
             for (int k = 0; k < 4; k++) raw(cw - 20 - k * 18, ch - 20, 12, 12, dots[k]);
         }
-        lv_obj_t* tl = label(pg, 12, 10 + 3 * (ch + 8) - 4, f16, DIM, "Tap a theme to use it; it applies after a restart. Original is RigDeck's own look.\nContrast (Settings, Device) works with every theme.");
+        lv_obj_t* tl = label(pg, 12, 10 + ((kNumThemes + cols - 1) / cols + (TALL ? 0 : 1)) * (ch + 8) - 4, f16, DIM, "Tap a theme to use it; it applies after a restart. Original is RigDeck's own look.\nContrast (Settings, Device) works with every theme.");
         lv_obj_set_width(tl, W - 24);
+        lv_label_set_long_mode(tl, LV_LABEL_LONG_MODE_WRAP);
     }
 
     {   // Meters: every style, live (or the demo sweep); "Use" puts it in the main screen's header
         lv_obj_t* pg = stPages[1];
-        const int rh = 78;
+        const int rh = TALL ? 130 : 78, gh = TALL ? 58 : rh - 10;
         for (int i = 1; i < MS_COUNT; i++) {
             int y = 6 + (i - 1) * rh;
             label(pg, 12, y + 4, f16, TXT, kMeterNames[i]);
             lv_obj_t* lb;
-            lv_obj_t* ub = button(pg, 12, y + 30, 150, 44, "Use", onStUse, &lb);
+            lv_obj_t* ub = button(pg, 12, y + (TALL ? 28 : 30), 150, TALL ? 34 : 44, "Use", onStUse, &lb);   // upright: clear of SWR / ALC
             lv_obj_set_style_text_font(lb, f16, 0);
             lv_obj_remove_event_cb(ub, onStUse);
             lv_obj_add_event_cb(ub, onStUse, LV_EVENT_CLICKED, (void*)(intptr_t)i);
             stUseBtns.resize(MS_COUNT, nullptr);
             stUseBtns[i] = ub;
-            stGauges.push_back(gauge(pg, 176, y + 4, 360, rh - 10, i, MK_SIG));
-            stGauges.push_back(gauge(pg, 546, y + 4, 230, rh - 10, i, MK_SWR));
-            stGauges.push_back(gauge(pg, 786, y + 4, 226, rh - 10, i, MK_ALC));
+            stGauges.push_back(gauge(pg, 176, y + 4, TALL ? W - 186 : 360, gh, i, MK_SIG));
+            stGauges.push_back(gauge(pg, TALL ? 12 : 546, TALL ? y + 66 : y + 4, TALL ? (W - 32) / 2 : 230, gh, i, MK_SWR));
+            stGauges.push_back(gauge(pg, TALL ? 20 + (W - 32) / 2 : 786, TALL ? y + 66 : y + 4, TALL ? (W - 32) / 2 : 226, gh, i, MK_ALC));
         }
         lv_obj_t* lb;
         lv_obj_t* ob = button(pg, 12, 6 + 6 * rh, 300, 44, "Use the original bars", onStUse, &lb);
@@ -731,24 +735,29 @@ void buildStyleScreen() {
         lv_obj_remove_event_cb(ob, onStUse);
         lv_obj_add_event_cb(ob, onStUse, LV_EVENT_CLICKED, (void*)(intptr_t)0);
         stUseBtns[0] = ob;
-        label(pg, 330, 6 + 6 * rh + 2, f16, DIM, "Signal (S, Po while transmitting), SWR and ALC. The header meter\nalso has a thin audio-level bar (ALC while transmitting). Tap it to come here.");
+        lv_obj_t* ml = label(pg, TALL ? 12 : 330, TALL ? 6 + 6 * rh + 50 : 6 + 6 * rh + 2, f16, DIM, TALL
+            ? "Signal (S, Po while transmitting), SWR and ALC. The header meter also has a thin audio-level bar (ALC while transmitting). Tap it to come here."
+            : "Signal (S, Po while transmitting), SWR and ALC. The header meter\nalso has a thin audio-level bar (ALC while transmitting). Tap it to come here.");
+        if (TALL) { lv_obj_set_width(ml, W - 24); lv_label_set_long_mode(ml, LV_LABEL_LONG_MODE_WRAP); }
     }
 
     {   // Knobs
         lv_obj_t* pg = stPages[2];
-        const int ks = 220;
+        const int ks = TALL ? 160 : 220, lx = TALL ? 14 : 40, cy = TALL ? 470 : 430;
+        auto wrap = [&](lv_obj_t* l, int w) { if (TALL) { lv_obj_set_width(l, w); lv_label_set_long_mode(l, LV_LABEL_LONG_MODE_WRAP); } };
         for (int i = 0; i < KS_COUNT; i++) {
-            int x = 40 + i * 330;
+            int x = TALL ? 14 + i * 196 : 40 + i * 330;
             lv_obj_t* k = knob(pg, x, 60, ks, i, i == 0 ? g_app->cfg.spkVol : 40 + i * 15, i == 0 ? stVolChanged : nullptr);
             if (i == 0) stVolKnob = k;
-            label(pg, x, 20, f20, TXT, kKnobNames[i]);
-            label(pg, x, 60 + ks + 30, f16, DIM, i == 0 ? "Speaker volume (real)" : "Demo: turns, does nothing");
+            label(pg, x, 20, TALL ? f16 : f20, TXT, kKnobNames[i]);
+            wrap(label(pg, x, 60 + ks + 30, f16, DIM, i == 0 ? "Speaker volume (real)" : "Demo: turns, does nothing"), 186);
         }
-        label(pg, 40, 340, f16, DIM, "Drag up or to the right to turn a knob up, down or to the left to turn it down.");
-        label(pg, 40, 392, f20, TXT, "Radio page level controls (AF gain, RF gain, squelch, RF power, mic gain, NR):");
+        wrap(label(pg, lx, TALL ? 310 : 340, f16, DIM, "Drag up or to the right to turn a knob up, down or to the left to turn it down."), W - 28);
+        wrap(label(pg, lx, TALL ? 380 : 392, f20, TXT, "Radio page level controls (AF gain, RF gain, squelch, RF power, mic gain, NR):"), W - 28);
         static const char* ctl[4] = {"Sliders", kKnobNames[0], kKnobNames[1], kKnobNames[2]};
         for (int i = 0; i < 4; i++) {
-            lv_obj_t* b = button(pg, 40 + i * 240, 430, 224, 52, ctl[i], onStCtl, nullptr);
+            lv_obj_t* b = TALL ? button(pg, 10 + (i % 2) * 294, cy + (i / 2) * 62, 286, 52, ctl[i], onStCtl, nullptr)
+                               : button(pg, 40 + i * 240, cy, 224, 52, ctl[i], onStCtl, nullptr);
             lv_obj_set_user_data(b, nullptr);
             lv_obj_remove_event_cb(b, onStCtl);
             lv_obj_add_event_cb(b, onStCtl, LV_EVENT_CLICKED, (void*)(intptr_t)i);
@@ -757,7 +766,6 @@ void buildStyleScreen() {
     }
     stMarkUse();
     stTimer = lv_timer_create(stTick, 100, nullptr);
-    tallScroll(scrStyle);
 }
 void onOpenStyle(lv_event_t*) {
     if (!scrStyle) buildStyleScreen();

@@ -90,10 +90,11 @@ void buildGpsScreen() {
     gSum = label(scrGps, 16, 76, f20, AMB, "");
     lv_obj_set_width(gSum, W - 32);
     lv_label_set_long_mode(gSum, LV_LABEL_LONG_MODE_WRAP);
-    gSrc = label(scrGps, 16, 176, f20, TXT, "");
+    gSrc = label(scrGps, 16, TALL ? 200 : 176, f20, TXT, "");     // upright the summary can wrap to more lines
     lv_obj_set_width(gSrc, W - 32);
     lv_label_set_long_mode(gSrc, LV_LABEL_LONG_MODE_WRAP);
-    lv_obj_t* hint = label(scrGps, 16, H - 34, f16, DIM,
+    lv_obj_t* hint = label(scrGps, 16, H - (TALL ? 58 : 34), f16, DIM,
                            "Sources: GPS module on the pins and Clock from radio's GPS in Settings, Clock; a u-blox USB GPS needs no setting.");
-    (void)hint;
+    lv_obj_set_width(hint, W - 32);
+    lv_label_set_long_mode(hint, LV_LABEL_LONG_MODE_WRAP);
 }

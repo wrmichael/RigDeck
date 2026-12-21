@@ -38,13 +38,6 @@ int W = 1024, H = 600;
 bool TALL = false;
 int HEAD_H = 58, SLOT_H = 6, WF_Y, WF_H = 90, LINE_Y, LINE_H = 36;
 int MAIN_Y, BOT_H = 64, MAIN_H, TABLE_W = 620, PANEL_X = 628, PANEL_Y, PANEL_H;   // MAIN_H: the band activity's height
-// Upright, a screen not yet laid out tall scrolls sideways so every control can still be reached.
-void tallScroll(lv_obj_t* scr) {
-    if (!TALL || !scr) return;
-    lv_obj_add_flag(scr, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_set_scroll_dir(scr, LV_DIR_HOR);
-    lv_obj_set_scrollbar_mode(scr, LV_SCROLLBAR_MODE_ON);
-}
 int SUB_X = 262, SUB_END = 432;                        // band / mode / model text in the header, and where it ends
 void layoutInit() {
     lv_display_t* d = lv_display_get_default();
@@ -533,6 +526,7 @@ void buildLogEditScreen() {
     lv_obj_t* head = box(scrLogEdit, 0, 0, W, 64, PAN);
     button(head, 10, 8, 130, 48, LV_SYMBOL_LEFT "  Back", onEditBack);
     eTitle = label(head, 160, 16, f28, TXT, "Edit contact");
+    // Upright (TALL): the ten fields in four rows (tall[] below), the buttons and the note under them.
     static const struct { const char* hint; int x, y, w, max; const char* chars; } fd[10] = {
         {"Callsign", 10, 92, 230, 11, "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/"},
         {"Date YYYYMMDD", 248, 92, 190, 8, "0123456789"},
@@ -542,12 +536,16 @@ void buildLogEditScreen() {
         {"Sent", 10, 176, 110, 6, nullptr}, {"Rcvd", 128, 176, 110, 6, nullptr},
         {"Grid", 246, 176, 130, 8, nullptr},
         {"Name", 384, 176, 230, 30, nullptr}, {"Comment", 622, 176, 392, 80, nullptr}};
+    static const struct { int x, y, w; } tall[10] = {
+        {10, 92, 230}, {248, 92, 190}, {446, 92, 144}, {10, 176, 170}, {188, 176, 180},
+        {376, 176, 100}, {484, 176, 106}, {10, 260, 130}, {148, 260, 442}, {10, 344, 580}};
     static const char* cap[10] = {"Call", "Date (UTC)", "Time", "Frequency", "Mode", "Sent", "Rcvd", "Grid", "Name", "Comment"};
     for (int i = 0; i < 10; i++) {
-        label(scrLogEdit, fd[i].x + 2, fd[i].y - 22, f16, DIM, cap[i]);
+        const int x = TALL ? tall[i].x : fd[i].x, y = TALL ? tall[i].y : fd[i].y, w = TALL ? tall[i].w : fd[i].w;
+        label(scrLogEdit, x + 2, y - 22, f16, DIM, cap[i]);
         lv_obj_t* ta = lv_textarea_create(scrLogEdit);
-        lv_obj_set_pos(ta, fd[i].x, fd[i].y);
-        lv_obj_set_size(ta, fd[i].w, 54);
+        lv_obj_set_pos(ta, x, y);
+        lv_obj_set_size(ta, w, 54);
         lv_textarea_set_one_line(ta, true);
         lv_textarea_set_max_length(ta, (uint32_t)fd[i].max);
         if (fd[i].chars) lv_textarea_set_accepted_chars(ta, fd[i].chars);
@@ -563,11 +561,12 @@ void buildLogEditScreen() {
         eField[i] = ta;
     }
     lv_obj_t* lSave;
-    button(scrLogEdit, 10, 240, 200, 56, "Save", onEditSave, &lSave, 0x1f6b45);
-    button(scrLogEdit, 220, 240, 200, 56, "Delete contact", onEditDelete, nullptr, 0x7a2020);
-    eMsg = label(scrLogEdit, 436, 248, f16, DIM, "");
-    lv_obj_set_width(eMsg, W - 446);
-    label(scrLogEdit, 436, 272, f16, DIM, "Changes apply to the current log and the archive.");
+    const int by = TALL ? 412 : 240, mx = TALL ? 14 : 436, my = TALL ? by + 66 : 248;
+    button(scrLogEdit, 10, by, TALL ? 284 : 200, 56, "Save", onEditSave, &lSave, 0x1f6b45);
+    button(scrLogEdit, TALL ? 306 : 220, by, TALL ? 284 : 200, 56, "Delete contact", onEditDelete, nullptr, 0x7a2020);
+    eMsg = label(scrLogEdit, mx, my, f16, DIM, "");
+    lv_obj_set_width(eMsg, W - mx - 10);
+    label(scrLogEdit, mx, my + 24, f16, DIM, "Changes apply to the current log and the archive.");
     eKb = lv_keyboard_create(scrLogEdit);
     lv_keyboard_set_map(eKb, LV_KEYBOARD_MODE_USER_1, kEditKeys, kLogKeyCtrl);
     lv_keyboard_set_mode(eKb, LV_KEYBOARD_MODE_USER_1);
@@ -587,40 +586,44 @@ void buildLogScreen() {
     lv_obj_set_style_bg_color(scrLog, C(BG), 0);
     lv_obj_set_style_bg_opa(scrLog, LV_OPA_COVER, 0);
     lv_obj_remove_flag(scrLog, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_t* head = box(scrLog, 0, 0, W, 64, PAN);
+    // Upright (TALL): Share, Map and Undo delete on a second header row; the table in a smaller font with narrower
+    // columns; the bottom buttons in two rows.
+    const int headH = TALL ? 124 : 64, botH = TALL ? 140 : 76, r2 = TALL ? 68 : 8;
+    lv_obj_t* head = box(scrLog, 0, 0, W, headH, PAN);
     button(head, 10, 8, 130, 48, LV_SYMBOL_LEFT "  Back", onCloseLog);
     label(head, 160, 16, f28, TXT, "Logbook");
-    lLogCounts = label(head, 320, 22, f20, AMB);
-    button(head, W - 250, 8, 240, 48, LV_SYMBOL_REFRESH "  Undo delete", onUndoDelete);
-    button(head, W - 380, 8, 120, 48, LV_SYMBOL_GPS "  Map", onOpenLogMap);
-    button(head, W - 500, 8, 112, 48, LV_SYMBOL_UPLOAD " Share", onShareLog);
+    lLogCounts = label(head, TALL ? 310 : 320, 22, f20, AMB);
+    if (TALL) { lv_obj_set_width(lLogCounts, W - 320); lv_label_set_long_mode(lLogCounts, LV_LABEL_LONG_MODE_DOTS); }
+    button(head, TALL ? 330 : W - 250, r2, TALL ? 260 : 240, 48, LV_SYMBOL_REFRESH "  Undo delete", onUndoDelete);
+    button(head, TALL ? 170 : W - 380, r2, TALL ? 152 : 120, 48, LV_SYMBOL_GPS "  Map", onOpenLogMap);
+    button(head, TALL ? 10 : W - 500, r2, TALL ? 152 : 112, 48, LV_SYMBOL_UPLOAD " Share", onShareLog);
 
-    const int TH = H - 64 - 76;
+    const int TH = H - headH - botH;
     logTable = lv_table_create(scrLog);
-    lv_obj_set_pos(logTable, 0, 64);
+    lv_obj_set_pos(logTable, 0, headH);
     lv_obj_set_size(logTable, W, TH);
     lv_table_set_column_count(logTable, 7);
-    static const int colW[7] = {170, 200, 120, 110, 120, 140, 152};
-    for (int c = 0; c < 7; c++) lv_table_set_column_width(logTable, c, colW[c]);
+    static const int colW[7] = {170, 200, 120, 110, 120, 140, 152}, colT[7] = {120, 140, 76, 64, 80, 60, 60};
+    for (int c = 0; c < 7; c++) lv_table_set_column_width(logTable, c, TALL ? colT[c] : colW[c]);
     lv_obj_set_style_bg_color(logTable, C(0x0b1014), 0);
     lv_obj_set_style_border_width(logTable, 0, 0);
     lv_obj_set_style_radius(logTable, 0, 0);
     lv_obj_set_style_pad_all(logTable, 0, 0);
-    lv_obj_set_style_text_font(logTable, f20, LV_PART_ITEMS);
+    lv_obj_set_style_text_font(logTable, TALL ? f16 : f20, LV_PART_ITEMS);
     lv_obj_set_style_bg_opa(logTable, LV_OPA_COVER, LV_PART_ITEMS);
     lv_obj_set_style_border_width(logTable, 0, LV_PART_ITEMS);
-    lv_obj_set_style_pad_ver(logTable, 5, LV_PART_ITEMS);
-    lv_obj_set_style_pad_hor(logTable, 10, LV_PART_ITEMS);
+    lv_obj_set_style_pad_ver(logTable, TALL ? 8 : 5, LV_PART_ITEMS);
+    lv_obj_set_style_pad_hor(logTable, TALL ? 6 : 10, LV_PART_ITEMS);
     lv_obj_add_event_cb(logTable, onLogDraw, LV_EVENT_DRAW_TASK_ADDED, nullptr);
     lv_obj_add_event_cb(logTable, onLogTable, LV_EVENT_VALUE_CHANGED, nullptr);   // tap a contact to edit it
     lv_obj_add_flag(logTable, LV_OBJ_FLAG_SEND_DRAW_TASK_EVENTS);
 
-    lv_obj_t* bot = box(scrLog, 0, H - 76, W, 76, PAN);
-    button(bot, 10, 10, 200, 56, "Clear current log", onClearLog);
-    button(bot, 218, 10, 200, 56, "Erase archive + log", onEraseAll, nullptr, 0x7a2020);
-    bLogSync = button(bot, 426, 10, 220, 56, "Send unsent", onLogSync, &lLogSync, 0x1f5a3a);
-    lLogInfo = label(bot, 656, 6, f16, DIM);
-    lv_obj_set_width(lLogInfo, W - 656 - 10);
+    lv_obj_t* bot = box(scrLog, 0, H - botH, W, botH, PAN);
+    button(bot, 10, 10, TALL ? 284 : 200, 56, "Clear current log", onClearLog);
+    button(bot, TALL ? 306 : 218, 10, TALL ? 284 : 200, 56, "Erase archive + log", onEraseAll, nullptr, 0x7a2020);
+    bLogSync = button(bot, TALL ? 10 : 426, TALL ? 74 : 10, TALL ? 284 : 220, 56, "Send unsent", onLogSync, &lLogSync, 0x1f5a3a);
+    lLogInfo = label(bot, TALL ? 306 : 656, TALL ? 70 : 6, f16, DIM);
+    lv_obj_set_width(lLogInfo, TALL ? W - 316 : W - 656 - 10);
 }
 
 // ---- radio screen: a control head for the transceiver --------------------------------------------
@@ -2089,7 +2092,7 @@ void shareOpen(const char* what, const char* title) {
     g_share.what = what;
     lv_obj_t* b = lv_obj_create(lv_layer_top());
     g_share.box = b;
-    lv_obj_set_size(b, 620, 440);
+    lv_obj_set_size(b, TALL ? 560 : 620, TALL ? 660 : 440);   // upright: the text under the QR code
     lv_obj_center(b);
     lv_obj_set_style_bg_color(b, C(PAN), 0);
     lv_obj_set_style_border_color(b, C(LINE), 0);
@@ -2104,13 +2107,13 @@ void shareOpen(const char* what, const char* title) {
     lv_qrcode_set_light_color(g_share.qr, lv_color_white());
     lv_obj_set_style_border_color(g_share.qr, lv_color_white(), 0);
     lv_obj_set_style_border_width(g_share.qr, 8, 0);
-    lv_obj_set_pos(g_share.qr, 8, 48);
+    lv_obj_set_pos(g_share.qr, TALL ? 142 : 8, 48);
     lv_obj_add_flag(g_share.qr, LV_OBJ_FLAG_HIDDEN);
 #endif
-    g_share.txt = label(b, 276, 48, &lv_font_montserrat_16, TXT, "Starting the secure page ...");
-    lv_obj_set_width(g_share.txt, 300);
+    g_share.txt = label(b, TALL ? 12 : 276, TALL ? 320 : 48, &lv_font_montserrat_16, TXT, "Starting the secure page ...");
+    lv_obj_set_width(g_share.txt, TALL ? 520 : 300);
     lv_label_set_long_mode(g_share.txt, LV_LABEL_LONG_MODE_WRAP);
-    button(b, 420, 350, 160, 52, "Close", shareClose);
+    button(b, TALL ? 360 : 420, TALL ? 570 : 350, 160, 52, "Close", shareClose);
     g_share.t = lv_timer_create(shareTick, 500, nullptr);
 }
 void onShareLog(lv_event_t*) { shareOpen("log", "current log"); }
@@ -2461,7 +2464,8 @@ void updNotice(const App::UiState& s) {
     if (!updBox) {
         updBox = lv_obj_create(lv_layer_top());
         lv_obj_remove_style_all(updBox);
-        lv_obj_set_size(updBox, 640, 132);
+        const int uw = TALL ? 560 : 640, uh = TALL ? 172 : 132;   // upright: narrower, the text on more lines
+        lv_obj_set_size(updBox, uw, uh);
         lv_obj_align(updBox, LV_ALIGN_TOP_MID, 0, 70);
         lv_obj_set_style_bg_color(updBox, C(0xBFE6FF), 0);
         lv_obj_set_style_bg_opa(updBox, LV_OPA_COVER, 0);
@@ -2475,10 +2479,10 @@ void updNotice(const App::UiState& s) {
         updLbl = lv_label_create(updBox);
         lv_obj_set_style_text_font(updLbl, &lv_font_montserrat_20, 0);
         lv_obj_set_style_text_color(updLbl, C(0x0d1317), 0);
-        lv_obj_set_width(updLbl, 470);
+        lv_obj_set_width(updLbl, uw - 170);
         lv_label_set_long_mode(updLbl, LV_LABEL_LONG_MODE_WRAP);
         lv_obj_set_pos(updLbl, 18, 14);
-        lv_obj_t* b = button(updBox, 640 - 130, 132 - 66, 110, 50, "OK", onUpdOk);
+        lv_obj_t* b = button(updBox, uw - 130, uh - 66, 110, 50, "OK", onUpdOk);
         lv_obj_set_style_bg_color(b, C(0x1f5f8b), 0);
     }
     char t[240];
@@ -2504,7 +2508,7 @@ void askBox(const char* item, const char* title, const std::string& text, const 
     lv_obj_t* m = lv_msgbox_create(nullptr);
     gAskBox = m;
     gAskItem = item;
-    lv_obj_set_width(m, 620);
+    lv_obj_set_width(m, TALL ? 560 : 620);              // upright: inside the 600 px screen
     lv_obj_set_style_text_font(m, &lv_font_montserrat_20, 0);
     lv_msgbox_add_title(m, title);
     lv_msgbox_add_text(m, text.c_str());
@@ -2852,6 +2856,22 @@ void ui_open(const char* what) {                       // the simulator's screen
     else if (w == "trainer") onOpenTrainer(nullptr);
     else if (w == "gps") onOpenGps(nullptr);
     else if (w == "style") onOpenStyle(nullptr);
+    else if (w == "style_themes" || w == "style_knobs") {
+        onOpenStyle(nullptr);
+        int t = w == "style_themes" ? 0 : 2;
+        for (int i = 0; i < 3; i++) { if (i == t) lv_obj_remove_flag(stPages[i], LV_OBJ_FLAG_HIDDEN); else lv_obj_add_flag(stPages[i], LV_OBJ_FLAG_HIDDEN); }
+        matrixCheck(stTabs, 3, t);
+    }
+    else if (w.rfind("trainer", 0) == 0 && w.size() == 8) { onOpenTrainer(nullptr); tSelectMode(w[7] - '0'); }   // trainer0..5
+    else if (w == "logmap") onOpenLogMap(nullptr);
+    else if (w == "logedit") {
+        App::UiLogEntry e;
+        e.call = "K1ABC"; e.date = "20261221"; e.time = "1745"; e.freq = "14.074"; e.mode = "FT8";
+        e.sent = "-12"; e.rcvd = "-08"; e.grid = "FN42"; e.name = "Joe"; e.comment = "Test contact"; e.idx = 0;
+        openLogEdit(e);
+    }
+    else if (w == "share") shareOpen("log", "current log");
+    else if (w == "shareclose") shareClose(nullptr);
     else lv_screen_load(scrMain);
 }
 void (*ui_brightness_fn)(int percent) = nullptr;
@@ -3224,7 +3244,6 @@ extern "C" void ui_create(void) {
     buildTrainerScreen();
     buildGpsScreen();
     buildLogMapScreen();
-    for (lv_obj_t* sc : {scrLog, scrLogEdit, scrTrainer, scrGps, scrLogMap}) tallScroll(sc);
     lv_timer_create(refresh, 200, nullptr);
     lv_timer_create(refreshWaterfall, 125, nullptr);
     lv_timer_create([](lv_timer_t*) { stallwd_beat(STALL_UI); }, 1000, nullptr);   // the stall detector (stallwd.cpp)

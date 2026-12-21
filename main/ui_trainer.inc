@@ -184,7 +184,7 @@ void tShowKeys() {
     for (char c : set) tKeyTxt.push_back(std::string(1, c));
     tKeyMap.clear();
     for (size_t i = 0; i < tKeyTxt.size(); i++) {
-        if (i && i % 11 == 0) tKeyMap.push_back("\n");
+        if (i && i % (TALL ? 6 : 11) == 0) tKeyMap.push_back("\n");   // upright: 6 keys a row
         tKeyMap.push_back(tKeyTxt[i].c_str());
     }
     tKeyMap.push_back("");
@@ -543,30 +543,34 @@ void buildTrainerScreen() {
     lv_obj_set_style_bg_opa(scrTrainer, LV_OPA_COVER, 0);
     lv_obj_remove_flag(scrTrainer, LV_OBJ_FLAG_SCROLLABLE);
 
-    lv_obj_t* head = box(scrTrainer, 0, 0, W, 64, PAN);
+    // Upright (TALL): the six modes in two rows under Back and the speaker; speed / spacing / tone / volume in two
+    // rows; on each page the buttons that do not fit go to a second row (dy), the character keys 6 a row.
+    const int headH = TALL ? 172 : 64, rowH = TALL ? 120 : 60, top = headH + rowH + 4, dy = TALL ? 62 : 0;
+    lv_obj_t* head = box(scrTrainer, 0, 0, W, headH, PAN);
     button(head, 10, 8, 104, 48, LV_SYMBOL_LEFT " Back", onCloseTrainer);
-    tModeMx = matrix(head, 124, 8, 760, 48, kTModes, onTMode);
-    spkButton(head, 894, 8, 120, 48);
+    static const char* kTModesTall[] = {"Characters", "Groups", "Words", "\n", "Callsigns", "QSO", "Send", ""};
+    tModeMx = TALL ? matrix(head, 10, 64, W - 20, 100, kTModesTall, onTMode) : matrix(head, 124, 8, 760, 48, kTModes, onTMode);
+    spkButton(head, TALL ? W - 130 : 894, 8, 120, 48);
 
     // speed, spacing, tone, volume
-    lv_obj_t* row = box(scrTrainer, 0, 64, W, 60, BG);
+    lv_obj_t* row = box(scrTrainer, 0, headH, W, rowH, BG);
     for (int i = 0; i < 3; i++) {
-        int x = 10 + i * 250;
-        tSmallBtn(row, x, 6, 52, 48, LV_SYMBOL_MINUS, onTStep, (void*)(intptr_t)(i * 2));
-        tSteps[i].lbl = label(row, x + 58, 18, f20, TXT, "");
+        int x = TALL ? 10 + (i % 2) * 300 : 10 + i * 250, y = TALL ? 6 + (i / 2) * 60 : 6;
+        tSmallBtn(row, x, y, 52, 48, LV_SYMBOL_MINUS, onTStep, (void*)(intptr_t)(i * 2));
+        tSteps[i].lbl = label(row, x + 58, y + 12, f20, TXT, "");
         lv_obj_set_width(tSteps[i].lbl, 122);
         lv_obj_set_style_text_align(tSteps[i].lbl, LV_TEXT_ALIGN_CENTER, 0);
-        tSmallBtn(row, x + 184, 6, 52, 48, LV_SYMBOL_PLUS, onTStep, (void*)(intptr_t)(i * 2 + 1));
+        tSmallBtn(row, x + 184, y, 52, 48, LV_SYMBOL_PLUS, onTStep, (void*)(intptr_t)(i * 2 + 1));
     }
-    tVolL = label(row, 762, 18, f16, DIM, "Vol");
+    tVolL = label(row, TALL ? 310 : 762, TALL ? 78 : 18, f16, DIM, "Vol");
     tVol = lv_slider_create(row);
-    lv_obj_set_pos(tVol, 830, 22);
-    lv_obj_set_size(tVol, 170, 16);
+    lv_obj_set_pos(tVol, TALL ? 360 : 830, TALL ? 82 : 22);
+    lv_obj_set_size(tVol, TALL ? 210 : 170, 16);
     lv_slider_set_range(tVol, 0, 100);
     lv_obj_add_event_cb(tVol, onTVol, LV_EVENT_RELEASED, nullptr);
 
     for (int i = 0; i < 6; i++) {
-        tPanel[i] = box(scrTrainer, 0, 128, W, H - 128, BG);
+        tPanel[i] = box(scrTrainer, 0, top, W, H - top, BG);
         lv_obj_add_flag(tPanel[i], LV_OBJ_FLAG_HIDDEN);
     }
     // Characters
@@ -579,12 +583,13 @@ void buildTrainerScreen() {
     lv_obj_set_style_text_align(tNL, LV_TEXT_ALIGN_CENTER, 0);
     tSmallBtn(p, 344, 4, 52, 56, LV_SYMBOL_PLUS, onTN, (void*)(intptr_t)1);
     tSmallBtn(p, 410, 4, 180, 56, "Auto add: on", onTAuto, nullptr, &tAutoL);
-    tSmallBtn(p, 600, 4, 200, 56, "Order: Koch", onTOrder, nullptr, &tOrderL);
-    tSmallBtn(p, 810, 4, 204, 56, "Reset statistics", onTReset, nullptr, &tResetL, 0x5a2020);
-    tMsg = label(p, 14, 70, f36, TXT, "Start, listen, tap the character");
-    tKeys = matrix(p, 10, 124, W - 20, 200, kTModes, onTKey);   // map replaced in tShowKeys
+    tSmallBtn(p, TALL ? 10 : 600, 4 + dy, TALL ? 280 : 200, 56, "Order: Koch", onTOrder, nullptr, &tOrderL);
+    tSmallBtn(p, TALL ? 300 : 810, 4 + dy, TALL ? 290 : 204, 56, "Reset statistics", onTReset, nullptr, &tResetL, 0x5a2020);
+    tMsg = label(p, 14, 70 + dy, f36, TXT, "Start, listen, tap the character");
+    if (TALL) { lv_obj_set_width(tMsg, W - 28); lv_label_set_long_mode(tMsg, LV_LABEL_LONG_MODE_WRAP); }
+    tKeys = matrix(p, 10, TALL ? 240 : 124, W - 20, TALL ? 400 : 200, kTModes, onTKey);   // map replaced in tShowKeys
     lv_obj_set_style_text_font(tKeys, f28, 0);
-    tStats = label(p, 14, 334, f16, DIM, "");
+    tStats = label(p, 14, TALL ? 650 : 334, f16, DIM, "");
     lv_obj_set_width(tStats, W - 28);
     lv_label_set_long_mode(tStats, LV_LABEL_LONG_MODE_WRAP);
     tKeysFor.clear();
@@ -594,17 +599,18 @@ void buildTrainerScreen() {
     tSmallBtn(p, 10, 4, 130, 56, "Play", onTGrpPlay, nullptr, nullptr, 0x1f5a3a);
     tSmallBtn(p, 148, 4, 110, 56, "Stop", onTStopPlay);
     tSmallBtn(p, 266, 4, 130, 56, "Check", onTGrpCheck);
-    label(p, 420, 20, f16, DIM, "Groups");
-    tSmallBtn(p, 486, 4, 52, 56, LV_SYMBOL_MINUS, onTStep2, (void*)(intptr_t)0);
-    tGrpNL = label(p, 542, 18, f20, TXT, "");
-    tSmallBtn(p, 590, 4, 52, 56, LV_SYMBOL_PLUS, onTStep2, (void*)(intptr_t)1);
-    label(p, 664, 20, f16, DIM, "Letters");
-    tSmallBtn(p, 730, 4, 52, 56, LV_SYMBOL_MINUS, onTStep2, (void*)(intptr_t)2);
-    tGrpLL = label(p, 788, 18, f20, TXT, "");
-    tSmallBtn(p, 830, 4, 52, 56, LV_SYMBOL_PLUS, onTStep2, (void*)(intptr_t)3);
-    tGrpTa = tTextArea(p, 10, 68, W - 20, 92, false);
+    const int gx = TALL ? -406 : 0;                     // upright: the two counts on the second row
+    label(p, gx + 420, 20 + dy, f16, DIM, "Groups");
+    tSmallBtn(p, gx + 486, 4 + dy, 52, 56, LV_SYMBOL_MINUS, onTStep2, (void*)(intptr_t)0);
+    tGrpNL = label(p, gx + 542, 18 + dy, f20, TXT, "");
+    tSmallBtn(p, gx + 590, 4 + dy, 52, 56, LV_SYMBOL_PLUS, onTStep2, (void*)(intptr_t)1);
+    label(p, gx + 664, 20 + dy, f16, DIM, "Letters");
+    tSmallBtn(p, gx + 730, 4 + dy, 52, 56, LV_SYMBOL_MINUS, onTStep2, (void*)(intptr_t)2);
+    tGrpLL = label(p, gx + 788, 18 + dy, f20, TXT, "");
+    tSmallBtn(p, gx + 830, 4 + dy, 52, 56, LV_SYMBOL_PLUS, onTStep2, (void*)(intptr_t)3);
+    tGrpTa = tTextArea(p, 10, 68 + dy, W - 20, 92, false);
     lv_textarea_set_placeholder_text(tGrpTa, "Your copy (groups from the characters in play)");
-    tGrpRes = label(p, 14, 166, f20, TXT, "");
+    tGrpRes = label(p, 14, 166 + dy, f20, TXT, "");
     lv_obj_set_width(tGrpRes, W - 28);
     lv_label_set_long_mode(tGrpRes, LV_LABEL_LONG_MODE_WRAP);
 
@@ -616,13 +622,13 @@ void buildTrainerScreen() {
         tSmallBtn(p, 266, 4, 130, 56, "Repeat", onTItemRepeat);
         tSmallBtn(p, 404, 4, 170, 56, "Show and skip", onTItemSkip);
         if (k == 0) {
-            tSmallBtn(p, 590, 4, 240, 56, "List: common words", onTList, nullptr, &tListL);
-            tSmallBtn(p, 840, 4, 174, 56, "Each once", onTOnce, nullptr, &tOnceL);
+            tSmallBtn(p, TALL ? 10 : 590, 4 + dy, TALL ? 290 : 240, 56, "List: common words", onTList, nullptr, &tListL);
+            tSmallBtn(p, TALL ? 310 : 840, 4 + dy, TALL ? 280 : 174, 56, "Each once", onTOnce, nullptr, &tOnceL);
         }
-        tItemTa[k] = tTextArea(p, 10, 68, 400, 60, true);
+        tItemTa[k] = tTextArea(p, 10, 68 + dy, TALL ? W - 20 : 400, 60, true);   // upright: the answer under the box
         lv_textarea_set_placeholder_text(tItemTa[k], k ? "Callsign, then Enter" : "Word, then Enter");
-        tItemMsg[k] = label(p, 430, 80, f28, TXT, "");
-        tItemProg[k] = label(p, 14, 138, f16, DIM, "");
+        tItemMsg[k] = label(p, TALL ? 14 : 430, TALL ? 140 + dy : 80, f28, TXT, "");
+        tItemProg[k] = label(p, 14, TALL ? 186 + dy : 138, f16, DIM, "");
     }
 
     // QSO
@@ -630,7 +636,7 @@ void buildTrainerScreen() {
     tSmallBtn(p, 10, 4, 130, 56, "Play", onTQsoPlay, nullptr, nullptr, 0x1f5a3a);
     tSmallBtn(p, 148, 4, 110, 56, "Stop", onTStopPlay);
     tSmallBtn(p, 266, 4, 130, 56, "Show", onTQsoShow);
-    tSmallBtn(p, 410, 4, 220, 56, "Style: ragchew", onTQstyle, nullptr, &tQstyleL);
+    tSmallBtn(p, 410, 4, TALL ? 180 : 220, 56, "Style: ragchew", onTQstyle, nullptr, &tQstyleL);
     tQsoTa = tTextArea(p, 10, 68, W - 20, 92, false);
     lv_textarea_set_placeholder_text(tQsoTa, "Your copy (or head copy, then Show)");
     tQsoRes = label(p, 14, 166, f20, TXT, "");
@@ -648,7 +654,7 @@ void buildTrainerScreen() {
     lv_label_set_long_mode(tSendOut, LV_LABEL_LONG_MODE_WRAP);
     auto pad = [&](int x, int w, const char* t, int which) {
         lv_obj_t* l;
-        lv_obj_t* b = button(p, x, 190, w, H - 128 - 200, t, onTPad, &l, 0x23313b);
+        lv_obj_t* b = button(p, x, 190, w, H - top - 200, t, onTPad, &l, 0x23313b);
         lv_obj_remove_event_cb(b, onTPad);
         lv_obj_add_event_cb(b, onTPad, LV_EVENT_ALL, (void*)(intptr_t)which);
         lv_obj_set_style_text_font(l, f36, 0);
