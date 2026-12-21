@@ -8,13 +8,13 @@ if(IDF_TARGET STREQUAL "esp32p4")
 endif()
 if(CONFIG_IC7100_DISPLAY)
     # On-device touch interface (LVGL) for the Waveshare ESP32-P4-WIFI6-Touch-LCD-7B.
-    list(APPEND srcs "ui.cpp" "display.c")
+    list(APPEND srcs "ui.cpp" "display.c" "ppa_soft.c")
 endif()
 
 idf_component_register(
     SRCS ${srcs}
     INCLUDE_DIRS "."
-    PRIV_REQUIRES core fatfs sdmmc esp_driver_sdmmc esp_app_format esp_wifi esp_netif esp_event nvs_flash esp_http_server spiffs esp_timer lwip esp_driver_uart esp_driver_gpio esp_partition app_update mbedtls esp_http_client esp-tls esp_https_server bootloader_support hal
+    PRIV_REQUIRES core fatfs sdmmc esp_driver_sdmmc esp_app_format esp_wifi esp_netif esp_event nvs_flash esp_http_server spiffs esp_timer lwip esp_driver_uart esp_driver_gpio esp_partition app_update mbedtls esp_http_client esp-tls esp_https_server bootloader_support hal esp_driver_ppa esp_mm
     EMBED_FILES "web/icon.png")
 target_compile_options(${COMPONENT_LIB} PRIVATE -Wno-error -Wno-format -Wno-missing-field-initializers)
 # Not time-critical, compiled for size: the factory partition (3 MB, written by USB / the web flasher) is nearly full.
@@ -46,4 +46,6 @@ if(CONFIG_IC7100_DISPLAY)
     # The stall detector notes what each LVGL draw thread is drawing (stallwd.cpp)
     target_link_libraries(${COMPONENT_LIB} INTERFACE "-Wl,--wrap=lv_draw_label_iterate_characters"
         "-Wl,-u,__wrap_lv_draw_label_iterate_characters")
+    # Screen rotation done by the CPU, not the PPA (ppa_soft.c)
+    target_link_libraries(${COMPONENT_LIB} INTERFACE "-Wl,--wrap=ppa_do_scale_rotate_mirror" "-Wl,-u,__wrap_ppa_do_scale_rotate_mirror")
 endif()
