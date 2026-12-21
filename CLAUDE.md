@@ -50,6 +50,16 @@ roadmap) and Claude Code on Wayne's PC (builds, flashing, crash lookups). Both p
   separate archive; email the messages. (4) Share: one button with the share icon (box with an up arrow) that
   starts the secure page (HTTPS) when needed and opens the phone's share menu, on both screens (Wayne: "if it's
   wrong we can change it later").
+- **For the cloud session, from Wayne (2026-12-21), on Display style (1.1.83):** "wow those meters look great. good
+  job" - and he asked that you be told so.
+- **Radio page (Wayne, 2026-12-21; PC session working on it, ui.cpp Radio page + ui_style.inc):** the touch screen's
+  Radio page shows every meter the radio gives (front-panel style), in the chosen meter style; smaller buttons;
+  the level sliders drawn per the Display style choice; more meters (COMP, Vd, Id where the radio has them); if
+  they don't all fit, a pop-up page with all the meters. Meter backlight by value: SWR good green, 2-3 amber, high
+  red, "stuff like that".
+- 1.1.85-beta (PC session, released as Beta 2026-12-21): Wi-Fi power saving off (the boards were in modem sleep:
+  ping 70-100 ms, 13 ms after); /api/recentlog?from=N + X-Log-End (the PC watcher fetches only new lines, every
+  3 min). On .53 .94 .103 .68; the mobile unit stays on 1.1.84 until its Wi-Fi link is better (an upload stalled).
 - 1.1.83-beta released as Beta 2026-12-21 (PC session; Display style was asked for by another user, who will test it;
   Wayne's boards stay on theme 0 / meter 0). 1.1.84-beta (PC session, 2026-12-21, not released): the audio task's 48 kB
   stack in PSRAM (usb_radio.cpp, xTaskCreatePinnedToCoreWithCaps); APRS day log on the card only (Wayne), as
