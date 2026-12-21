@@ -765,6 +765,13 @@ int main() {
         tap(300 + 80, 32);                            // Themes tab
         run(0.5);
         savePpm("test/out/ui/52_style_themes.ppm");
+        tap(12 + 253 + 122, 64 + 10 + 71);            // Claude's Choice (second card): theme, meter and knobs at once
+        run(0.5);
+        CHECK(app.cfg.uiTheme == 9 && app.cfg.uiMeter == 2 && app.cfg.uiCtl == 1);
+        savePpm("test/out/ui/52b_claudes_choice.ppm");
+        ui_open("confirmno");                         // no restart now
+        ui_open("style_themes");
+        run(0.3);
         tap(300 + 400, 32);                           // Knobs tab
         run(0.5);
         savePpm("test/out/ui/53_style_knobs.ppm");
@@ -775,15 +782,19 @@ int main() {
         CHECK(app.cfg.uiMeter == 0);
         tap(60, 32);                                  // Back
         run(0.5);
-        for (int t = 1; t <= 8; t++) {                // each theme as it looks after the restart
-            app.command("set", {{"uiTheme", std::to_string(t)}, {"uiMeter", std::to_string(t % 6 + 1)}});
+        for (int t = 1; t <= 9; t++) {                // each theme as it looks after the restart (9: Claude's Choice)
+            app.command("set", {{"uiTheme", std::to_string(t)}, {"uiMeter", std::to_string(t == 9 ? 2 : t % 6 + 1)}});
             ui_create();
             run(4.5);                                 // past the start-up splash
             char n[64];
             snprintf(n, sizeof n, "test/out/ui/54_theme_%d.ppm", t);
             savePpm(n);
         }
-        app.command("set", {{"uiTheme", "0"}, {"uiMeter", "0"}});
+        ui_open("radio");                             // Claude's Choice on the Radio page: Aluminium skirt knobs
+        run(1.5);
+        savePpm("test/out/ui/55_claudes_choice_radio.ppm");
+        ui_open("main");
+        app.command("set", {{"uiTheme", "0"}, {"uiMeter", "0"}, {"uiCtl", "0"}});
     }
 
     ui_open("orient");                                // Settings, Device, Orientation

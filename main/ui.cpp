@@ -2899,6 +2899,7 @@ void ui_open(const char* what) {                       // the simulator's screen
     }
     else if (w == "share") shareOpen("log", "current log");
     else if (w == "shareclose") shareClose(nullptr);
+    else if (w == "confirmno") onConfirmNo(nullptr);   // close a confirmation box
     else lv_screen_load(scrMain);
 }
 void (*ui_brightness_fn)(int percent) = nullptr;

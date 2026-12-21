@@ -25,6 +25,10 @@
 - Orientation: "Upright, cables up" and "Upright, cables down" turned the picture the wrong way (each gave the
   other's); swapped. A board already set upright shows the other choice marked: pick the one that matches again.
 - The start-up screen fits the upright screen (the callsign was cut off at both sides).
+- **Claude's Choice (Display style, Themes):** a whole look in one tap, next to Original: warm graphite panels,
+  copper for the frequency and highlights, cream text, sage for receive and coral for transmit, with the Vintage
+  amber meter in the header and Aluminium skirt knobs for the Radio page's level controls. The meter and knobs
+  change at once; the colours apply after a restart. Each part can still be changed on its own.
 - **SSB/CW opens in CW:** opening the SSB/CW page sets the radio to CW and selects the CW button; SSB is one tap
   away. A band change while on the page (from its Radio page, or with the radio's own band key) sets the chosen
   mode again on the new band, as the radio loads that band's last mode: CW stays CW, SSB takes LSB below 10 MHz

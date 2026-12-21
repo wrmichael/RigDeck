@@ -24,8 +24,14 @@ const Theme kThemes[] = {
     {"High contrast", "Black and white, strong colours", {0x000000, 0x000000, 0x141414, 0x9a9a9a, 0xff3030, 0x00ff66, 0xffff00, 0xffffff, 0xd8d8d8, 0x00e5ff, 0xff9090, 0x80ff80}, 3, 0},
     {"Daylight", "Light panels for bright sun", {0xe9eef2, 0xffffff, 0xdde6ec, 0xb4c3ce, 0xc62828, 0x1b8a4c, 0xa86400, 0x15212a, 0x56656f, 0x0b6fa8, 0xb33a3a, 0x1c7a1c}, 2, 0},
     {"Colour-blind safe", "Blue / orange in place of green / red (Okabe-Ito)", {BG, PAN, PAN2, LINE, 0xd55e00, 0x56b4e9, 0xe69f00, TXT, DIM, 0xf0e442, 0xcc79a7, 0x009e73}, 0, 0},
+    // Claude's Choice (a whole look: with its own meter and knobs, kClaudeMeter / kClaudeCtl): warm graphite panels,
+    // copper for the frequency and highlights, cream text, sage for receive, coral for transmit.
+    {"Claude's Choice", "Graphite and copper, amber meter, silver knobs", {0x121110, 0x1c1a17, 0x27231f, 0x3b352f, 0xee6b55, 0x74c69d, 0xe5965f, 0xf2ece4, 0x9c9288, 0x8ec8e8, 0xf5ab93, 0xa5e07e}, 0, 0},
 };
 const int kNumThemes = sizeof kThemes / sizeof kThemes[0];
+// Claude's Choice is a whole look: picking it also sets this header meter (MS_VINTAGE, in the meter list below) and
+// the Radio page's level controls as Aluminium skirt knobs (uiCtl 1).
+const int kClaudeTheme = 9, kClaudeMeter = 2, kClaudeCtl = 1;
 const uint32_t kNamed[12] = {BG, PAN, PAN2, LINE, TXC, RXC, AMB, TXT, DIM, CQC, MEC, NXC};
 
 uint32_t themed(uint32_t rgb) {
@@ -596,6 +602,13 @@ void onStUse(lv_event_t* e) {
 }
 void onStTheme(lv_event_t* e) {
     int i = (int)(intptr_t)lv_event_get_user_data(e);
+    if (i == kClaudeTheme) {                            // the whole look: colours, header meter and knobs together
+        if (!cmd("set", {{"uiTheme", num(i)}, {"uiMeter", num(kClaudeMeter)}, {"uiCtl", num(kClaudeCtl)}})) return;
+        stMarkUse();
+        if (i != gTheme) confirm("Claude's Choice", "Warm graphite and copper, the Vintage amber meter and Aluminium skirt knobs.\n"
+                                 "The meter and knobs are set now; the colours apply after a restart.\nRestart now?", "Restart", "reboot");
+        return;
+    }
     if (!cmd("set", {{"uiTheme", num(i)}})) return;
     stMarkUse();
     if (i != gTheme) confirm("Theme", std::string("The ") + kThemes[i].name + " theme applies after a restart.\nRestart now?", "Restart", "reboot");
@@ -659,9 +672,11 @@ void buildStyleScreen() {
     {   // Themes: a swatch per theme, drawn in that theme's own colours (whatever theme is in use)
         lv_obj_t* pg = stPages[0];
         const int cols = TALL ? 2 : 4, cw = TALL ? (W - 32) / 2 : 245, ch = 142;
-        for (int i = 0; i < kNumThemes; i++) {
+        stThemeBtns.assign(kNumThemes, nullptr);          // by theme number; shown Original, Claude's Choice, the rest
+        for (int pos = 0; pos < kNumThemes; pos++) {
+            const int i = pos == 0 ? 0 : pos == 1 ? kClaudeTheme : pos - 1;
             const Theme& t = kThemes[i];
-            int x = 12 + (i % cols) * (cw + 8), y = 10 + (i / cols) * (ch + 8);
+            int x = 12 + (pos % cols) * (cw + 8), y = 10 + (pos / cols) * (ch + 8);
             lv_obj_t* b = lv_button_create(pg);
             lv_obj_set_pos(b, x, y);
             lv_obj_set_size(b, cw, ch);
@@ -672,7 +687,7 @@ void buildStyleScreen() {
             lv_obj_set_style_border_width(b, 1, 0);
             lv_obj_set_style_pad_all(b, 0, 0);
             lv_obj_add_event_cb(b, onStTheme, LV_EVENT_CLICKED, (void*)(intptr_t)i);
-            stThemeBtns.push_back(b);
+            stThemeBtns[i] = b;
             auto raw = [&](int bx, int by, int bw, int bh, uint32_t col) {
                 lv_obj_t* o = lv_obj_create(b);
                 lv_obj_remove_style_all(o);
@@ -706,8 +721,15 @@ void buildStyleScreen() {
             lv_label_set_text(ab, t.about);
             uint32_t dots[] = {t.c[9], t.c[10], t.c[11], t.c[6]};
             for (int k = 0; k < 4; k++) raw(cw - 20 - k * 18, ch - 20, 12, 12, dots[k]);
+            if (i == kClaudeTheme) {                    // it sets the meter and knobs too
+                lv_obj_t* tag = lv_label_create(b);
+                lv_obj_set_pos(tag, 12, ch - 26);
+                lv_obj_set_style_text_font(tag, f16, 0);
+                lv_obj_set_style_text_color(tag, lv_color_hex(t.c[6]), 0);
+                lv_label_set_text(tag, "WHOLE LOOK");
+            }
         }
-        lv_obj_t* tl = label(pg, 12, 10 + ((kNumThemes + cols - 1) / cols + (TALL ? 0 : 1)) * (ch + 8) - 4, f16, DIM, "Tap a theme to use it; it applies after a restart. Original is RigDeck's own look.\nContrast (Settings, Device) works with every theme.");
+        lv_obj_t* tl = label(pg, 12, 10 + (kNumThemes + cols - 1) / cols * (ch + 8) + 2, f16, DIM, "Tap a theme to use it; it applies after a restart. Original is RigDeck's own look; Claude's Choice also sets the\nheader meter and the knobs. Contrast (Settings, Device) works with every theme.");
         lv_obj_set_width(tl, W - 24);
         lv_label_set_long_mode(tl, LV_LABEL_LONG_MODE_WRAP);
     }
