@@ -1,5 +1,11 @@
 # Changes
 
+## 1.1.89-beta
+- Turned screen: the picture slid up and wrapped round on the mobile unit (1.1.86-1.1.88, Wayne's photos):
+  rotating every update with the processor took too much of the memory the display reads from. The chip's
+  picture hardware rotates again, as before 1.1.86, now with a time limit: if it does not finish a rotation within
+  0.25 s (the 1.1.86 freeze), the processor takes over until the next restart, and the console log says so.
+
 ## 1.1.88-beta
 - A tap that opens a screen no longer also taps the new screen: after a screen change the touch is ignored
   until the finger has been lifted for 0.2 s (Wayne: the clock opened Propagation and then the GPS screen, its
