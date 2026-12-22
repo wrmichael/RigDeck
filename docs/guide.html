@@ -69,6 +69,7 @@ footer{margin-top:56px;color:var(--dim);font-size:14px}
 <nav class="toc" aria-label="Contents">
   <b>Contents</b>
   <ol>
+    <li><a href="#quick">Quick start</a></li>
     <li><a href="#start">Getting started</a></li>
     <li><a href="#radio">Connecting your radio</a></li>
     <li><a href="#screens">The screens</a></li>
@@ -96,10 +97,28 @@ footer{margin-top:56px;color:var(--dim);font-size:14px}
 <header class="top">
   <h1>RigDeck User Guide</h1>
   <p>Set up RigDeck, connect your radio, and make and log FT8 contacts from the touch screen or any browser.</p>
-  <div class="meta"><span>For RigDeck 1.0.0 (Stable) and 1.1.0 (Beta)</span><span><a href="./">Flasher page</a></span><span><a href="https://github.com/wrmichael/RigDeck">Source and README on GitHub</a></span></div>
+  <div class="meta"><span>For RigDeck 1.1.81 (Stable) and 1.1.89 (Beta)</span><span><a href="./">Flasher page</a></span><span><a href="quickstart.html">Quick start sheet</a> (English, Español, Deutsch, Français, Italiano, Português, 日本語)</span><span><a href="https://github.com/wrmichael/RigDeck">Source and README on GitHub</a></span></div>
 </header>
 
 <div class="beta">Items marked <span class="pill">BETA</span> are in the Beta channel only until they become Stable.</div>
+
+<h2 id="quick">Quick start</h2>
+<p>From a new board to your first FT8 contact. Each step links to the full section below.</p>
+<ol class="steps">
+  <li><b>Install.</b> Open the <a href="./">flasher page</a> in Chrome or Edge, connect the board's <b>USB-C</b> port to the computer, choose <b>Stable</b> or <b>Beta</b> and press <b>Install RigDeck</b>. (<a href="#start">Install RigDeck</a>)</li>
+  <li><b>Connect the radio</b> to the board's <b>USB-A</b> port with one USB cable. Set the radio to take its transmit audio from USB (IC-705 / IC-7100: <b>DATA MOD: USB</b>). (<a href="#radio">Connecting your radio</a>)</li>
+  <li><b>Power on.</b> On the touch screen, tap the gear at the top right for <b>Settings</b>. Or, on a phone, join the Wi-Fi <b>RigDeck-XXXXXX</b> (password <code>ft8ft8ft8</code>) and open <b>http://192.168.4.1</b>.</li>
+  <li><b>Station:</b> enter your <b>callsign</b> and <b>grid</b>. RigDeck does not transmit until both are set.</li>
+  <li><b>Wi-Fi:</b> change the hotspot password, and enter your home network (2.4 GHz) for internet time. Press <b>Save</b>.</li>
+  <li><b>Radio:</b> leave <b>Find automatically</b>. RigDeck finds the radio by itself (up to a minute); the USB, Audio and CI-V lights in the header show the link.</li>
+  <li><b>Clock:</b> FT8 needs UTC within about a second; the Clock light shows where the time comes from. (<a href="#levels">Clock and levels</a>)</li>
+  <li><b>Levels:</b> receive noise between −30 and −10 dBFS on the Audio in meter. Press <b>Tune</b> and set <b>TX audio level %</b> until the power stops rising, then back off until ALC is near zero.</li>
+  <li><b>Make a contact:</b> press <b>FT8</b> and a band. Tap a blue CQ line to call that station, or choose <b>Auto CQ</b> and press <b>Enable TX</b>. <b>HALT TX</b> stops transmitting at once. Contacts are logged by themselves. (<a href="#ft8">Making FT8 contacts</a>)</li>
+</ol>
+<figure><img src="img/screen-quick-settings.png" width="1024" height="600" alt="Settings, Station on the touch screen: RigDeck name, callsign, grid locator" loading="lazy"><figcaption>Step 4: Settings, Station.</figcaption></figure>
+<figure><img src="img/screen-quick-radio.png" width="1024" height="600" alt="Settings, Radio on the touch screen" loading="lazy"><figcaption>Step 6: Settings, Radio.</figcaption></figure>
+<p><b>Then try:</b> the <b>clock</b> at the top right for the Propagation screen; <b>Radio</b> for the front panel and meters; <b>SSB/CW</b> for the hand logger; <b>Log: N</b> for the logbook; Settings, Device for <b>Display style</b> and <b>Orientation</b>.</p>
+<div class="warn">You are the control operator. Stay with the station or keep the web page in view while it transmits.</div>
 
 <h2 id="start">Getting started</h2>
 <p>RigDeck is firmware for the <b>Waveshare ESP32-P4-WIFI6-Touch-LCD-7B</b>, a 7-inch touch board. Plug it into your radio's USB port and it decodes, transmits and logs FT8 and FT4 by itself or under your control. It also makes its own Wi-Fi hotspot, so a phone or laptop can run everything from a web page.</p>
@@ -324,6 +343,7 @@ footer{margin-top:56px;color:var(--dim);font-size:14px}
   <li><b>Archive</b> (<code>AC9HP_archive.adi</code>): every contact, untouched by clearing.</li>
 </ul>
 <p>Changing the callsign in Settings switches to that callsign's files; changing it back brings the old log back. The operator callsign (ADIF OPERATOR) does not change the files.</p>
+<figure><img src="img/screen-logbook.png" width="1024" height="600" alt="Logbook on the touch screen: a list of contacts with call, band, mode and time" loading="lazy"><figcaption>The logbook (Log: N on the main screen).</figcaption></figure>
 <h3>Where the log lives</h3>
 <p>The board's own memory holds roughly 2,500 contacts. With a FAT32 <b>microSD card</b> in at start-up the logs move onto the card, in the RigDeck folder, with room for hundreds of thousands. Put the card in or take it out with the power off. Settings, Device shows the free space and offers <b>Format microSD card</b> for new cards (most 64 GB and larger cards come as exFAT, which RigDeck cannot read).</p>
 <h3>Downloads</h3>
@@ -348,6 +368,7 @@ footer{margin-top:56px;color:var(--dim);font-size:14px}
 </ul>
 
 <h2 id="ssbcw">SSB / CW logger</h2>
+<figure><img src="img/screen-logger.png" width="1024" height="600" alt="SSB / CW logger screen: call, report, band and mode fields, CW macro buttons" loading="lazy"><figcaption>The SSB / CW logger on the touch screen.</figcaption></figure>
 <p>The <b>SSB/CW</b> button on the touch screen, or the <b>SSB / CW log</b> tab, logs contacts made by hand (tested on the air). Opening it turns automatic FT8 transmit off.</p>
 <ul>
   <li>The frequency follows the radio until you type one; SSB / CW choose the logged mode until the contact is logged.</li>
@@ -371,6 +392,8 @@ footer{margin-top:56px;color:var(--dim);font-size:14px}
 <p><b>Radio</b> on the main screen opens a front panel: tuning steps from 10 Hz to 1 MHz, a keypad (<b>Enter</b>), bands from 160 m to 70 cm, modes and DATA, filters, ATT, preamp, noise blanker and reduction, notch, AGC, compressor, VOX, and sliders for AF and RF gain, squelch, power, mic gain and NR level. Values are read back from the radio, so the screen follows its knobs. Controls the radio does not report stay grey.</p>
 <p><span class="pill">BETA</span> Next to the level controls the Radio page shows the radio's meters: S, Po, SWR and ALC, and on Icom (CI-V) radios also COMP, Id and Vd, as a share of the radio's own scale. They are drawn in the meter style chosen under Display style; meters the radio does not answer are hidden. Tap a meter to see all of them large. While transmitting a meter's backlight shows how it is doing: SWR green below 2, amber from 2 to 3, red above 3; ALC, COMP and Id likewise. Under Display style, <b>Knobs</b>, the level controls can be sliders or knobs.</p>
 
+<figure><img src="img/screen-radio-meters.png" width="1024" height="600" alt="All meters pop-up: S, Po, SWR, ALC, COMP, Id and Vd drawn large" loading="lazy"><figcaption><b>All meters</b>: every meter the radio answers, large.</figcaption></figure>
+
 <h2 id="modes">FT-CW and PSK31</h2>
 <ul>
   <li><b>FT-CW</b> (CW on the touch screen) is RigDeck's own mode: FT8-style contacts sent as machine-timed Morse. It needs two RigDecks, both at the same speed (Settings, FT-CW speed, default 40 wpm). It needs signals about 15 dB stronger than FT8. Contacts are logged as CW. A <b>CW decoder</b> strip under the band activity shows plain Morse copy of the tone you tapped on the waterfall; tap the strip to clear it.</li>
@@ -391,6 +414,9 @@ footer{margin-top:56px;color:var(--dim);font-size:14px}
 </ul>
 <h3>APRS on the touch screen</h3>
 <p><img src="img/screen-aprs-detail.png" alt="APRS map on the touch screen: counties and highways around Indianapolis" style="max-width:100%"></p>
+<figure><img src="img/screen-aprs-stations.png" width="1024" height="600" alt="APRS stations list on the touch screen" loading="lazy"><figcaption>Stations heard (sample data).</figcaption></figure>
+<figure><img src="img/screen-aprs-messages.png" width="1024" height="600" alt="APRS messages on the touch screen: inbox and outbox" loading="lazy"><figcaption>Messages: Inbox and Outbox (sample data).</figcaption></figure>
+
 <ul>
   <li><b>Map:</b> stations heard with a position, around your own position (gold cross), on a map of countries, US states, Canadian provinces, lakes, US counties and highways (Natural Earth 1:10m). <b>+</b> and <b>−</b> set the range from 25 to 1600 km; the rings mark quarters of it. Counties and smaller roads appear at 200 km range and closer, highways at 800 km and closer. Stations heard in the last 30 minutes are bright green. Tap a station for its details.</li>
 <li><b>Stations:</b> the same stations as a list with distance, direction, when heard and comment; tap one to select it.</li>
@@ -431,6 +457,10 @@ footer{margin-top:56px;color:var(--dim);font-size:14px}
   <li><b>Speaker switch</b> (<b>Spkr on / Spkr off</b> on the main, SSB / CW and trainer screens): puts the radio's receive audio on the board's speaker. Switching it on shows a <b>Speaker volume</b> slider for 3 seconds (it stays while you use it, and the level is heard as you slide); a long press on the switch shows the slider without switching the speaker on or off.</li>
   <li><b>Radio sidetone:</b> choose Sound "Radio sidetone" to hear the trainer through the radio. RigDeck switches the radio's <b>break-in off</b> and waits until the radio reports it off; then the radio's keyer makes only sidetone and does not transmit. It puts break-in back when you switch to the browser's sound. Icom and Yaesu radios; keep the radio in CW, and turn the power down the first time. With break-in off you can also practise on the radio's own key or paddle.</li>
 </ul>
+<figure><img src="img/screen-style-meters.png" width="1024" height="600" alt="Display style, Meters page: six meter styles with SWR and ALC" loading="lazy"><figcaption>Display style, <b>Meters</b>: tap <b>Use</b> to put a style in the header.</figcaption></figure>
+<figure><img src="img/screen-style-themes.png" width="1024" height="600" alt="Display style, Themes page: ten colour themes" loading="lazy"><figcaption>Display style, <b>Themes</b>.</figcaption></figure>
+<figure><img src="img/screen-orientation.png" width="1024" height="600" alt="Orientation page: four pictures of the board, wide and upright" loading="lazy"><figcaption>Settings, Device, <b>Orientation</b>: tap the picture that matches the board.</figcaption></figure>
+<figure style="max-width:340px"><img src="img/screen-radio-tall.png" width="600" height="1024" alt="Radio page in the upright layout" loading="lazy"><figcaption>The Radio page upright.</figcaption></figure>
 <figure><img src="img/cwt-characters.png" width="1072" height="480" alt="CW trainer, Characters page: speed, spacing and tone settings, the character just copied with its time, and a grid of characters in play with right answers and average times" loading="lazy"><figcaption>Characters: each character with its last 5 answers and average time (sample progress).</figcaption></figure>
 <figure><img src="img/cwt-qso.png" width="1072" height="408" alt="CW trainer, QSO page: a copied ragchew compared word by word, misses shown in colour" loading="lazy"><figcaption>QSO copy, compared word by word after Show.</figcaption></figure>
 <figure><img src="img/cwt-send.png" width="1072" height="476" alt="CW trainer, Send page: iambic paddle pads and the decoded text CQ CQ DE AC9HP AC9HP K" loading="lazy"><figcaption>Sending practice with paddles: what you send is decoded and your speed shown.</figcaption></figure>
@@ -454,7 +484,10 @@ footer{margin-top:56px;color:var(--dim);font-size:14px}
 </ul>
 <h3>Propagation</h3>
 <p>Tap the <b>clock</b> at the top right of the touch screen (from 1.1.87). The Propagation screen shows the time and date in UTC; sunrise and sunset at your grid square (or GPS position) and whether it is day or night there; the solar flux and the planetary K index from NOAA's Space Weather Prediction Center; and a band outlook for 80, 60, 40, 30, 20, 17, 15, 12, 10 and 6 m: green Excellent / Good, amber Fair, red Poor. The outlook is an estimate from those numbers and day or night, not a forecast; 6 m sporadic E openings are not foreseen. The board asks NOAA the first time the screen is opened, then every 3 hours and when <b>Refresh</b> is tapped, only while it is on a home network; if a refresh fails, the last good values stay on the screen. <b>GPS</b> at the top right opens the GPS and clock status.</p>
+<figure><img src="img/screen-prop.png" width="1024" height="600" alt="Propagation screen: UTC clock, sunrise and sunset, solar flux and K index, ten band tiles coloured by outlook" loading="lazy"><figcaption>Propagation (sample solar data: flux 132, K 1).</figcaption></figure>
+<figure style="max-width:340px"><img src="img/screen-prop-tall.png" width="600" height="1024" alt="Propagation screen in the upright layout" loading="lazy"><figcaption>Propagation upright.</figcaption></figure>
 <h3>GPS and clock status</h3>
+<figure><img src="img/screen-gps.png" width="1024" height="600" alt="GPS and clock status screen" loading="lazy"><figcaption>GPS and clock status.</figcaption></figure>
 <p>Tap the <b>Clock</b> light (or the clock, then <b>GPS</b>) at the top right of the touch screen, or open Settings, <b>GPS / Clock</b> on the web page (from 1.1.30). It shows what the clock and APRS use now, and for each GPS source what it reports: fix (2D / 3D), satellites used and in view (GPS, GLONASS, Galileo, BeiDou), HDOP, position and grid square, altitude, speed, the time it sent and how long ago. While the status is shown, RigDeck keeps the radio's GPS port open so the details stay current.</p>
 <h3>Position: APRS and the grid square</h3>
 <p>A position comes from a GPS module on the board, a USB GPS receiver or the radio's GPS (IC-705: its built-in GPS; the FTX-1 gives RigDeck its time but not its position). <b>APRS</b> beacons use the latest fix of the last 10 minutes, unless a fixed latitude and longitude are set in Settings, APRS; without either, the grid square's centre.</p>

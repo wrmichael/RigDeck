@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RigDeck Quick Start</title>
+<style>
+:root{--bg:#0d1317;--pan:#151e25;--line:#2a3944;--amb:#f6b93b;--bad:#ff6b6b;--txt:#e6edf1;--dim:#9fb0bb;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--txt);font:17px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,"Hiragino Sans","Yu Gothic",sans-serif}
+main{max-width:820px;margin:0 auto;padding:24px 16px 64px}
+h1{color:var(--amb);font-size:34px;margin:0 0 4px}
+a{color:var(--amb)}
+nav.lang{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0 8px}
+nav.lang button{font:inherit;font-size:15px;background:var(--pan);color:var(--txt);border:1px solid var(--line);border-radius:999px;padding:4px 12px;cursor:pointer}
+nav.lang button[aria-pressed=true]{background:var(--amb);color:#1a1300;border-color:var(--amb)}
+section[lang]{display:none}section[lang].on{display:block}
+ol li{margin:8px 0}
+code{background:#1c2831;padding:1px 6px;border-radius:4px}
+figure{margin:18px 0}figure img{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:8px}
+figcaption{color:var(--dim);font-size:14px;margin-top:6px}
+.warn{border-left:4px solid var(--bad);background:var(--pan);padding:10px 14px;border-radius:6px;margin:14px 0}
+.dim{color:var(--dim);font-size:15px}
+@media print{body{background:#fff;color:#000}nav.lang{display:none}section[lang]{display:none}section[lang].on{display:block}a{color:#000}.warn{background:#fff}}
+</style>
+</head>
+<body>
+<main>
+<h1>RigDeck</h1>
+<nav class="lang" aria-label="Language">
+<button data-l="en">English</button><button data-l="es">Español</button><button data-l="de">Deutsch</button><button data-l="fr">Français</button><button data-l="it">Italiano</button><button data-l="pt">Português</button><button data-l="ja">日本語</button>
+</nav>
+
+<section lang="en">
+<h2>Quick start</h2>
+<ol>
+<li><b>Install.</b> Open the <a href="./">flasher page</a> in Chrome or Edge, connect the board's <b>USB-C</b> port to the computer, choose <b>Stable</b> or <b>Beta</b> and press <b>Install RigDeck</b>.</li>
+<li><b>Connect the radio</b> to the board's <b>USB-A</b> port with one USB cable. Set the radio to take its transmit audio from USB (IC-705 / IC-7100: <b>DATA MOD: USB</b>).</li>
+<li><b>Power on.</b> On the touch screen, tap the gear at the top right for <b>Settings</b>. Or, on a phone, join the Wi-Fi <b>RigDeck-XXXXXX</b> (password <code>ft8ft8ft8</code>) and open <b>http://192.168.4.1</b>.</li>
+<li><b>Station:</b> enter your <b>callsign</b> and <b>grid</b>. RigDeck does not transmit until both are set.</li>
+<li><b>Wi-Fi:</b> change the hotspot password, and enter your home network (2.4 GHz) for internet time. Press <b>Save</b>.</li>
+<li><b>Radio:</b> leave <b>Find automatically</b>. RigDeck finds the radio by itself (up to a minute); the USB, Audio and CI-V lights in the header show the link.</li>
+<li><b>Clock:</b> FT8 needs UTC within about a second; the Clock light shows where the time comes from.</li>
+<li><b>Levels:</b> receive noise between −30 and −10 dBFS on the Audio in meter. Press <b>Tune</b> and raise <b>TX audio level %</b> until the power stops rising, then back off until ALC is near zero.</li>
+<li><b>Make a contact:</b> press <b>FT8</b> and a band. Tap a blue CQ line to call that station, or choose <b>Auto CQ</b> and press <b>Enable TX</b>. <b>HALT TX</b> stops transmitting at once. Contacts are logged by themselves.</li>
+</ol>
+<p><b>Then try:</b> the <b>clock</b> at the top right for the Propagation screen; <b>Radio</b> for the front panel and meters; <b>SSB/CW</b> for the hand logger; <b>Log: N</b> for the logbook; Settings, Device for <b>Display style</b> and <b>Orientation</b>.</p>
+<div class="warn">You are the control operator. Stay with the station or keep the web page in view while it transmits.</div>
+<p class="dim">Everything else: the <a href="guide.html">User Guide</a> (English).</p>
+</section>
+
+<section lang="es">
+<h2>Inicio rápido</h2>
+<ol>
+<li><b>Instalar.</b> Abra la <a href="./">página de instalación</a> en Chrome o Edge, conecte el puerto <b>USB-C</b> de la placa al ordenador, elija <b>Stable</b> o <b>Beta</b> y pulse <b>Install RigDeck</b>.</li>
+<li><b>Conecte la radio</b> al puerto <b>USB-A</b> de la placa con un cable USB. Configure la radio para que tome el audio de transmisión por USB (IC-705 / IC-7100: <b>DATA MOD: USB</b>).</li>
+<li><b>Encienda.</b> En la pantalla táctil, toque el engranaje arriba a la derecha para abrir <b>Settings</b> (ajustes). O, en un teléfono, conéctese a la red Wi-Fi <b>RigDeck-XXXXXX</b> (contraseña <code>ft8ft8ft8</code>) y abra <b>http://192.168.4.1</b>.</li>
+<li><b>Station:</b> introduzca su <b>indicativo</b> y su <b>cuadrícula</b> (grid). RigDeck no transmite hasta que ambos estén puestos.</li>
+<li><b>Wi-Fi:</b> cambie la contraseña del punto de acceso e introduzca su red doméstica (2,4 GHz) para tener la hora de internet. Pulse <b>Save</b>.</li>
+<li><b>Radio:</b> deje <b>Find automatically</b>. RigDeck encuentra la radio por sí mismo (hasta un minuto); las luces USB, Audio y CI-V de la cabecera muestran la conexión.</li>
+<li><b>Clock (reloj):</b> FT8 necesita la hora UTC con un error menor de un segundo; la luz Clock indica de dónde viene la hora.</li>
+<li><b>Niveles:</b> ruido de recepción entre −30 y −10 dBFS en el medidor Audio in. Pulse <b>Tune</b> y suba <b>TX audio level %</b> hasta que la potencia deje de subir; luego bájelo hasta que el ALC quede casi a cero.</li>
+<li><b>Haga un contacto:</b> pulse <b>FT8</b> y una banda. Toque una línea CQ azul para llamar a esa estación, o elija <b>Auto CQ</b> y pulse <b>Enable TX</b>. <b>HALT TX</b> detiene la transmisión al instante. Los contactos se registran solos.</li>
+</ol>
+<p><b>Después pruebe:</b> el <b>reloj</b> arriba a la derecha (pantalla de propagación); <b>Radio</b> (panel frontal y medidores); <b>SSB/CW</b> (registro manual); <b>Log: N</b> (libro de guardia); Settings, Device: <b>Display style</b> y <b>Orientation</b>.</p>
+<div class="warn">Usted es el operador de control. Permanezca junto a la estación o mantenga la página web a la vista mientras transmite.</div>
+<p class="dim">Todo lo demás: la <a href="guide.html">guía del usuario</a> (en inglés). Los botones de RigDeck están en inglés.</p>
+</section>
+
+<section lang="de">
+<h2>Schnellstart</h2>
+<ol>
+<li><b>Installieren.</b> Öffnen Sie die <a href="./">Flasher-Seite</a> in Chrome oder Edge, verbinden Sie den <b>USB-C</b>-Anschluss der Platine mit dem Computer, wählen Sie <b>Stable</b> oder <b>Beta</b> und drücken Sie <b>Install RigDeck</b>.</li>
+<li><b>Funkgerät anschließen:</b> ein USB-Kabel vom <b>USB-A</b>-Anschluss der Platine zum Funkgerät. Stellen Sie das Funkgerät so ein, dass es das Sende-Audio über USB nimmt (IC-705 / IC-7100: <b>DATA MOD: USB</b>).</li>
+<li><b>Einschalten.</b> Auf dem Touchscreen öffnet das Zahnrad oben rechts <b>Settings</b> (Einstellungen). Oder auf dem Handy: mit dem WLAN <b>RigDeck-XXXXXX</b> verbinden (Passwort <code>ft8ft8ft8</code>) und <b>http://192.168.4.1</b> öffnen.</li>
+<li><b>Station:</b> <b>Rufzeichen</b> und <b>Locator</b> (Grid) eingeben. RigDeck sendet erst, wenn beides gesetzt ist.</li>
+<li><b>Wi-Fi:</b> das Hotspot-Passwort ändern und das Heimnetz (2,4 GHz) für die Internetzeit eintragen. <b>Save</b> drücken.</li>
+<li><b>Radio:</b> auf <b>Find automatically</b> lassen. RigDeck findet das Funkgerät selbst (bis zu einer Minute); die Lampen USB, Audio und CI-V in der Kopfzeile zeigen die Verbindung.</li>
+<li><b>Clock (Uhr):</b> FT8 braucht UTC auf etwa eine Sekunde genau; die Clock-Lampe zeigt, woher die Zeit kommt.</li>
+<li><b>Pegel:</b> Empfangsrauschen zwischen −30 und −10 dBFS am Audio-in-Messgerät. <b>Tune</b> drücken und <b>TX audio level %</b> erhöhen, bis die Leistung nicht mehr steigt, dann zurücknehmen, bis ALC nahe null ist.</li>
+<li><b>Ein QSO fahren:</b> <b>FT8</b> und ein Band drücken. Eine blaue CQ-Zeile antippen, um die Station zu rufen, oder <b>Auto CQ</b> wählen und <b>Enable TX</b> drücken. <b>HALT TX</b> beendet das Senden sofort. QSOs werden von selbst geloggt.</li>
+</ol>
+<p><b>Danach:</b> die <b>Uhr</b> oben rechts (Ausbreitungsseite); <b>Radio</b> (Frontplatte und Messinstrumente); <b>SSB/CW</b> (Handlog); <b>Log: N</b> (Logbuch); Settings, Device: <b>Display style</b> und <b>Orientation</b>.</p>
+<div class="warn">Sie sind der verantwortliche Operator. Bleiben Sie an der Station oder behalten Sie die Webseite im Blick, solange gesendet wird.</div>
+<p class="dim">Alles Weitere: das <a href="guide.html">Benutzerhandbuch</a> (Englisch). Die Bedienelemente von RigDeck sind englisch beschriftet.</p>
+</section>
+
+<section lang="fr">
+<h2>Démarrage rapide</h2>
+<ol>
+<li><b>Installer.</b> Ouvrez la <a href="./">page d'installation</a> dans Chrome ou Edge, reliez le port <b>USB-C</b> de la carte à l'ordinateur, choisissez <b>Stable</b> ou <b>Beta</b> et appuyez sur <b>Install RigDeck</b>.</li>
+<li><b>Branchez le poste</b> sur le port <b>USB-A</b> de la carte avec un câble USB. Réglez le poste pour qu'il prenne l'audio d'émission par l'USB (IC-705 / IC-7100 : <b>DATA MOD: USB</b>).</li>
+<li><b>Mise sous tension.</b> Sur l'écran tactile, touchez l'engrenage en haut à droite pour ouvrir <b>Settings</b> (réglages). Ou, sur un téléphone, rejoignez le Wi-Fi <b>RigDeck-XXXXXX</b> (mot de passe <code>ft8ft8ft8</code>) et ouvrez <b>http://192.168.4.1</b>.</li>
+<li><b>Station :</b> entrez votre <b>indicatif</b> et votre <b>locator</b> (grid). RigDeck n'émet pas tant que les deux ne sont pas renseignés.</li>
+<li><b>Wi-Fi :</b> changez le mot de passe du point d'accès et entrez votre réseau domestique (2,4 GHz) pour l'heure d'internet. Appuyez sur <b>Save</b>.</li>
+<li><b>Radio :</b> laissez <b>Find automatically</b>. RigDeck trouve le poste tout seul (jusqu'à une minute) ; les voyants USB, Audio et CI-V de l'en-tête montrent la liaison.</li>
+<li><b>Clock (horloge) :</b> le FT8 demande l'heure UTC à une seconde près environ ; le voyant Clock indique d'où vient l'heure.</li>
+<li><b>Niveaux :</b> bruit de réception entre −30 et −10 dBFS sur l'indicateur Audio in. Appuyez sur <b>Tune</b> et montez <b>TX audio level %</b> jusqu'à ce que la puissance cesse d'augmenter, puis redescendez jusqu'à ce que l'ALC soit presque à zéro.</li>
+<li><b>Faire un contact :</b> appuyez sur <b>FT8</b> et une bande. Touchez une ligne CQ bleue pour appeler cette station, ou choisissez <b>Auto CQ</b> et appuyez sur <b>Enable TX</b>. <b>HALT TX</b> arrête l'émission aussitôt. Les contacts sont notés au carnet automatiquement.</li>
+</ol>
+<p><b>Ensuite :</b> l'<b>horloge</b> en haut à droite (écran de propagation) ; <b>Radio</b> (façade et indicateurs) ; <b>SSB/CW</b> (carnet manuel) ; <b>Log: N</b> (carnet de trafic) ; Settings, Device : <b>Display style</b> et <b>Orientation</b>.</p>
+<div class="warn">Vous êtes l'opérateur responsable. Restez près de la station ou gardez la page web sous les yeux pendant l'émission.</div>
+<p class="dim">Tout le reste : le <a href="guide.html">guide de l'utilisateur</a> (en anglais). Les boutons de RigDeck sont en anglais.</p>
+</section>
+
+<section lang="it">
+<h2>Avvio rapido</h2>
+<ol>
+<li><b>Installare.</b> Aprite la <a href="./">pagina di installazione</a> in Chrome o Edge, collegate la porta <b>USB-C</b> della scheda al computer, scegliete <b>Stable</b> o <b>Beta</b> e premete <b>Install RigDeck</b>.</li>
+<li><b>Collegate la radio</b> alla porta <b>USB-A</b> della scheda con un cavo USB. Impostate la radio perché prenda l'audio di trasmissione dall'USB (IC-705 / IC-7100: <b>DATA MOD: USB</b>).</li>
+<li><b>Accendete.</b> Sul touch screen, toccate l'ingranaggio in alto a destra per <b>Settings</b> (impostazioni). Oppure, da un telefono, collegatevi al Wi-Fi <b>RigDeck-XXXXXX</b> (password <code>ft8ft8ft8</code>) e aprite <b>http://192.168.4.1</b>.</li>
+<li><b>Station:</b> inserite il vostro <b>nominativo</b> e il <b>locatore</b> (grid). RigDeck non trasmette finché non sono impostati entrambi.</li>
+<li><b>Wi-Fi:</b> cambiate la password dell'hotspot e inserite la rete di casa (2,4 GHz) per l'ora da internet. Premete <b>Save</b>.</li>
+<li><b>Radio:</b> lasciate <b>Find automatically</b>. RigDeck trova la radio da solo (fino a un minuto); le spie USB, Audio e CI-V in alto mostrano il collegamento.</li>
+<li><b>Clock (orologio):</b> l'FT8 richiede l'ora UTC entro circa un secondo; la spia Clock indica da dove arriva l'ora.</li>
+<li><b>Livelli:</b> rumore in ricezione tra −30 e −10 dBFS sullo strumento Audio in. Premete <b>Tune</b> e alzate <b>TX audio level %</b> finché la potenza smette di salire, poi riducete finché l'ALC è quasi a zero.</li>
+<li><b>Fate un collegamento:</b> premete <b>FT8</b> e una banda. Toccate una riga CQ blu per chiamare quella stazione, oppure scegliete <b>Auto CQ</b> e premete <b>Enable TX</b>. <b>HALT TX</b> ferma subito la trasmissione. I collegamenti vengono registrati da soli.</li>
+</ol>
+<p><b>Poi provate:</b> l'<b>orologio</b> in alto a destra (schermata di propagazione); <b>Radio</b> (pannello frontale e strumenti); <b>SSB/CW</b> (log manuale); <b>Log: N</b> (registro); Settings, Device: <b>Display style</b> e <b>Orientation</b>.</p>
+<div class="warn">Siete voi l'operatore responsabile. Restate presso la stazione o tenete la pagina web sott'occhio mentre trasmette.</div>
+<p class="dim">Tutto il resto: la <a href="guide.html">guida utente</a> (in inglese). I pulsanti di RigDeck sono in inglese.</p>
+</section>
+
+<section lang="pt">
+<h2>Início rápido</h2>
+<ol>
+<li><b>Instalar.</b> Abra a <a href="./">página de instalação</a> no Chrome ou Edge, ligue a porta <b>USB-C</b> da placa ao computador, escolha <b>Stable</b> ou <b>Beta</b> e carregue em <b>Install RigDeck</b>.</li>
+<li><b>Ligue o rádio</b> à porta <b>USB-A</b> da placa com um cabo USB. Configure o rádio para receber o áudio de transmissão pela USB (IC-705 / IC-7100: <b>DATA MOD: USB</b>).</li>
+<li><b>Ligue a placa.</b> No ecrã tátil, toque na engrenagem no canto superior direito para abrir <b>Settings</b> (definições). Ou, num telemóvel, ligue-se ao Wi-Fi <b>RigDeck-XXXXXX</b> (senha <code>ft8ft8ft8</code>) e abra <b>http://192.168.4.1</b>.</li>
+<li><b>Station:</b> introduza o seu <b>indicativo</b> e o <b>locator</b> (grid). O RigDeck não transmite enquanto ambos não estiverem preenchidos.</li>
+<li><b>Wi-Fi:</b> mude a senha do ponto de acesso e introduza a sua rede de casa (2,4 GHz) para ter a hora da internet. Carregue em <b>Save</b>.</li>
+<li><b>Radio:</b> deixe <b>Find automatically</b>. O RigDeck encontra o rádio sozinho (até um minuto); as luzes USB, Audio e CI-V no topo mostram a ligação.</li>
+<li><b>Clock (relógio):</b> o FT8 precisa da hora UTC com cerca de um segundo de precisão; a luz Clock mostra de onde vem a hora.</li>
+<li><b>Níveis:</b> ruído de receção entre −30 e −10 dBFS no medidor Audio in. Carregue em <b>Tune</b> e suba <b>TX audio level %</b> até a potência deixar de subir; depois baixe até o ALC ficar perto de zero.</li>
+<li><b>Faça um contacto:</b> carregue em <b>FT8</b> e numa banda. Toque numa linha CQ azul para chamar essa estação, ou escolha <b>Auto CQ</b> e carregue em <b>Enable TX</b>. <b>HALT TX</b> para a transmissão de imediato. Os contactos são registados automaticamente.</li>
+</ol>
+<p><b>Depois experimente:</b> o <b>relógio</b> no canto superior direito (ecrã de propagação); <b>Radio</b> (painel frontal e medidores); <b>SSB/CW</b> (registo manual); <b>Log: N</b> (livro de registos); Settings, Device: <b>Display style</b> e <b>Orientation</b>.</p>
+<div class="warn">O operador responsável é você. Fique junto da estação ou mantenha a página web à vista enquanto transmite.</div>
+<p class="dim">Tudo o resto: o <a href="guide.html">guia do utilizador</a> (em inglês). Os botões do RigDeck estão em inglês.</p>
+</section>
+
+<section lang="ja">
+<h2>クイックスタート</h2>
+<ol>
+<li><b>インストール：</b>Chrome または Edge で<a href="./">書き込みページ</a>を開き、ボードの <b>USB-C</b> ポートをパソコンにつなぎ、<b>Stable</b> か <b>Beta</b> を選んで <b>Install RigDeck</b> を押します。</li>
+<li><b>無線機をつなぐ：</b>ボードの <b>USB-A</b> ポートと無線機を USB ケーブル 1 本でつなぎます。送信音声を USB から取るよう無線機を設定します（IC-705 / IC-7100：<b>DATA MOD: USB</b>）。</li>
+<li><b>電源を入れる：</b>タッチ画面右上の歯車で <b>Settings</b>（設定）を開きます。スマートフォンからなら Wi-Fi <b>RigDeck-XXXXXX</b>（パスワード <code>ft8ft8ft8</code>）に接続し、<b>http://192.168.4.1</b> を開きます。</li>
+<li><b>Station：</b><b>コールサイン</b>と<b>グリッドロケーター</b>を入力します。両方を入れるまで RigDeck は送信しません。</li>
+<li><b>Wi-Fi：</b>アクセスポイントのパスワードを変更し、インターネット時刻のために自宅のネットワーク（2.4 GHz）を入力して <b>Save</b> を押します。</li>
+<li><b>Radio：</b><b>Find automatically</b> のままにします。RigDeck が無線機を自動で見つけます（最大 1 分）。上部の USB・Audio・CI-V ランプが接続状態を示します。</li>
+<li><b>Clock（時計）：</b>FT8 には誤差約 1 秒以内の UTC が必要です。Clock ランプが時刻の取得元を示します。</li>
+<li><b>レベル：</b>受信ノイズは Audio in メーターで −30〜−10 dBFS。<b>Tune</b> を押し、出力が上がらなくなるまで <b>TX audio level %</b> を上げ、ALC がほぼゼロになるまで下げます。</li>
+<li><b>交信する：</b><b>FT8</b> とバンドを押します。青い CQ の行をタップするとその局を呼びます。または <b>Auto CQ</b> を選んで <b>Enable TX</b> を押します。<b>HALT TX</b> で送信はすぐ止まります。交信は自動でログに記録されます。</li>
+</ol>
+<p><b>次に試すこと：</b>右上の<b>時計</b>（伝搬画面）、<b>Radio</b>（フロントパネルとメーター）、<b>SSB/CW</b>（手動ログ）、<b>Log: N</b>（ログブック）、Settings → Device の <b>Display style</b> と <b>Orientation</b>。</p>
+<div class="warn">運用の責任者はあなたです。送信中は局のそばにいるか、Web ページを見える所に開いておいてください。</div>
+<p class="dim">詳しくは<a href="guide.html">ユーザーガイド</a>（英語）をご覧ください。RigDeck の画面表示は英語です。</p>
+</section>
+
+<figure><img src="img/screen-quick-settings.png" width="1024" height="600" alt="Settings, Station on the touch screen" loading="lazy"><figcaption>Settings, Station</figcaption></figure>
+<figure><img src="img/screen-qso.png" width="1024" height="600" alt="RigDeck main screen during an FT8 contact" loading="lazy"><figcaption>FT8</figcaption></figure>
+</main>
+<script>
+(()=>{const bs=[...document.querySelectorAll("nav.lang button")],ss=[...document.querySelectorAll("section[lang]")];
+const set=l=>{if(!ss.some(s=>s.lang===l))l="en";ss.forEach(s=>s.classList.toggle("on",s.lang===l));bs.forEach(b=>b.setAttribute("aria-pressed",b.dataset.l===l));document.documentElement.lang=l;try{localStorage.setItem("rdqsLang",l)}catch(e){}if(location.hash!=="#"+l)history.replaceState(null,"","#"+l)};
+bs.forEach(b=>b.onclick=()=>set(b.dataset.l));
+let l=location.hash.slice(1);try{l=l||localStorage.getItem("rdqsLang")}catch(e){}
+set(l||(navigator.language||"en").slice(0,2));})();
+</script>
+</body>
+</html>
