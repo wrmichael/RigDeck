@@ -8,7 +8,7 @@ if(IDF_TARGET STREQUAL "esp32p4")
 endif()
 if(CONFIG_IC7100_DISPLAY)
     # On-device touch interface (LVGL) for the Waveshare ESP32-P4-WIFI6-Touch-LCD-7B.
-    list(APPEND srcs "ui.cpp" "display.c" "ppa_soft.c")
+    list(APPEND srcs "ui.cpp" "display.c" "ppa_soft.c" "spacewx.cpp")
 endif()
 
 idf_component_register(

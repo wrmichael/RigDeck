@@ -24,3 +24,4 @@ void mailer_start(const std::string& f);              // cur / all / aprsin / ap
 std::string mailer_status(bool* busy);
 // Shared worked-before list (worklist.cpp): GET/POST /api/wl, and the copy's sync task.
 void worklist_register(httpd_handle_t srv, App& app);
+#include "spacewx.h"

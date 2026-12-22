@@ -11,6 +11,9 @@
 #include "../main/ui.h"
 #include "lvgl.h"
 #include "../main/stallwd.h"
+#include "../main/spacewx.h"
+SpaceWx spacewx_get() { SpaceWx w; w.ok = true; w.sfi = 132; w.kp = 1.0f; w.gotUtc = 0; return w; }
+void spacewx_refresh(App&) {}
 extern "C" void stallwd_beat(int) {}              // the board's stall detector: nothing to watch here
 #include <cstdio>
 #include <cstring>
@@ -217,7 +220,7 @@ int main() {
         tap(438, 578);                                // "Plain CQ" (the POTA question, centred when tall)
         run(39);
         savePpm("test/out/ui/t1_main.ppm");
-        static const char* scr[] = {"radio", "settings", "device", "keyboard", "orient", "style", "aprs", "log", "logger", "trainer", "gps", "logmap", "logedit", "style_themes", "style_knobs", "trainer1", "trainer2", "trainer4", "trainer5"};
+        static const char* scr[] = {"radio", "settings", "device", "keyboard", "orient", "style", "aprs", "log", "logger", "trainer", "gps", "prop", "logmap", "logedit", "style_themes", "style_knobs", "trainer1", "trainer2", "trainer4", "trainer5"};
         for (const char* n : scr) {
             ui_open(n);
             run(2);
@@ -344,6 +347,11 @@ int main() {
     tap(70, 32);                                      // Back
     run(0.5);
     savePpm("test/out/ui/11_back.ppm");
+    ui_open("prop");                                  // Propagation (ham clock), NOAA values from the stub below
+    run(2);
+    savePpm("test/out/ui/60_prop.ppm");
+    ui_open("main");
+    run(1);
 
     // Radio screen (control head): open it and work the controls against the simulated radio.
     tap(628 + 312 + 37, 190 + 288 + 22);              // "Radio" button

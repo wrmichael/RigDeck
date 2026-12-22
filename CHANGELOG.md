@@ -1,5 +1,12 @@
 # Changes
 
+## 1.1.87-beta
+- **Propagation screen** (touch screen, tap the clock): UTC time and date, sunrise and sunset and day or night at
+  the grid, solar flux and K index from NOAA SWPC, and a band outlook from 80 m to 6 m (60 m included), green /
+  amber / red. The outlook is an estimate from those numbers, not a forecast. Fetched when the screen is first
+  opened, then every 3 hours and on Refresh. The GPS and clock status is one tap further (GPS button), or the
+  Clock light.
+
 ## 1.1.86-beta
 - **APRS on SUB, clearer note when a beacon is not sent:** it now says what is wrong with SUB and what APRS needs,
   e.g. "SUB is on 144.390 MHz but not in FM; APRS needs 144.390 MHz FM" (before: "SUB is on 144.390 MHz not FM,

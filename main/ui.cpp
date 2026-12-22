@@ -21,6 +21,9 @@
 #include <mutex>
 #include "mapdata.h"
 #include "clock.h"
+#include "dxhours.h"
+#include "qso.h"
+#include "spacewx.h"
 #include "cwtrain.h"
 #include "speaker.h"
 #include <random>
@@ -122,6 +125,9 @@ void radioPanelBuild(lv_obj_t* scr, int y);         // ui_style.inc: Radio page 
 void radioPanelRefresh(const App::UiState& s);
 lv_obj_t* spkButton(lv_obj_t* parent, int x, int y, int w, int h);   // speaker switch (radio audio on the board's speaker)
 void refreshSpk(const App::UiState& s);
+void buildPropScreen();                           // Propagation / ham clock (ui_prop.inc)
+void onOpenProp(lv_event_t*);
+void refreshProp(bool force);
 void buildGpsScreen();                            // GPS and clock status (ui_gps.inc)
 void buildLogMapScreen();                         // contacts map (ui_logmap.inc)
 void onOpenLogMap(lv_event_t*);
@@ -2730,6 +2736,7 @@ void refresh(lv_timer_t*) {
     refreshSpk(s);
     refreshTrainer();
     refreshGps(false);
+    refreshProp(false);
     refreshSettings(s);
     if (lv_screen_active() == scrLog) {
         if (s.logN != shownLogN || s.logAll != shownLogAll) {       // a contact was logged while the logbook is open
@@ -2845,6 +2852,7 @@ void buildLut() {                                    // black, blue, cyan, yello
 
 #include "ui_trainer.inc"
 #include "ui_gps.inc"
+#include "ui_prop.inc"
 #include "ui_logmap.inc"
 #include "ui_style.inc"
 
@@ -2883,6 +2891,8 @@ void ui_open(const char* what) {                       // the simulator's screen
     else if (w == "logger") onOpenLogger(nullptr);
     else if (w == "trainer") onOpenTrainer(nullptr);
     else if (w == "gps") onOpenGps(nullptr);
+    else if (w == "prop") onOpenProp(nullptr);
+    else if (w == "main") lv_screen_load(scrMain);
     else if (w == "style") onOpenStyle(nullptr);
     else if (w == "style_themes" || w == "style_knobs") {
         onOpenStyle(nullptr);
@@ -3121,7 +3131,7 @@ extern "C" void ui_create(void) {
     lClock = label(head, 0, 4, f28, TXT, "--:--:--");
     lv_obj_align(lClock, LV_ALIGN_TOP_RIGHT, -14, 3);
     lv_obj_add_flag(lClock, LV_OBJ_FLAG_CLICKABLE);                  // GPS and clock status
-    lv_obj_add_event_cb(lClock, onOpenGps, LV_EVENT_CLICKED, nullptr);
+    lv_obj_add_event_cb(lClock, onOpenProp, LV_EVENT_CLICKED, nullptr);   // Propagation (ham clock); GPS from there or the Clock light
     lCall = label(head, 0, 0, f16, DIM);
     lv_obj_align(lCall, LV_ALIGN_BOTTOM_RIGHT, -14, -4);
     lRig = label(head, SUB_X, 32, f16, AMB, "");          // RigDeck name (Settings), in gold after the radio model
@@ -3272,6 +3282,7 @@ extern "C" void ui_create(void) {
     buildSettingsScreen();
     buildTrainerScreen();
     buildGpsScreen();
+    buildPropScreen();
     buildLogMapScreen();
     lv_timer_create(refresh, 200, nullptr);
     lv_timer_create(refreshWaterfall, 125, nullptr);
