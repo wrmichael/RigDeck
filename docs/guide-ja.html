@@ -1,0 +1,614 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>RigDeck ユーザーガイド（日本語）</title>
+<meta name="description" content="RigDeck の設定と運用：インストール、無線機の接続、FT8 交信、ログ、安定した運用。">
+<link rel="icon" type="image/png" href="img/icon.png">
+<style>
+@font-face{font-family:"Audiowide";src:url("fonts/Audiowide-Regular.ttf") format("truetype");font-display:swap}
+/* Layout: a fixed contents column beside one reading column; on phones the contents fold above. */
+:root{--bg:#0d1317;--pan:#151e25;--pan2:#1c2831;--line:#2a3944;--amb:#f6b93b;--ok:#3fcf8e;--bad:#ff6b6b;--cq:#7fd0ff;--txt:#e6edf1;--dim:#9fb0bb;
+--body:system-ui,"Hiragino Sans","Yu Gothic","Meiryo",-apple-system,"Segoe UI",Roboto,sans-serif;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;color-scheme:dark}
+*{box-sizing:border-box}
+html{scroll-padding-top:16px}
+body{margin:0;background:var(--bg);color:var(--txt);font:17px/1.6 var(--body)}
+a{color:var(--amb)}
+a:focus-visible,button:focus-visible,summary:focus-visible{outline:2px solid var(--amb);outline-offset:2px}
+.wrap{max-width:1180px;margin:0 auto;padding-block:28px 64px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:grid;grid-template-columns:240px minmax(0,1fr);gap:40px}
+nav.toc{position:sticky;top:16px;align-self:start;max-height:calc(100vh - 32px);overflow:auto;font-size:15px}
+nav.toc b{display:block;color:var(--dim);font-size:12px;letter-spacing:.08em;text-transform:uppercase;margin:0 0 8px}
+nav.toc ol{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px}
+nav.toc a{display:block;padding:5px 10px;border-radius:6px;color:var(--txt);text-decoration:none;border-left:3px solid transparent}
+nav.toc a:hover{background:var(--pan)}
+nav.toc a.here{border-left-color:var(--amb);background:var(--pan);color:var(--amb)}
+main{min-width:0;max-width:760px}
+header.top h1{font:400 40px/1.1 "Audiowide",system-ui,sans-serif;margin:0;color:var(--amb);text-wrap:balance}
+header.top p{color:var(--dim);font-size:19px;margin:8px 0 0}
+.meta{display:flex;flex-wrap:wrap;gap:8px 16px;margin:16px 0 0;font-size:15px;color:var(--dim)}
+h2{font-size:27px;line-height:1.2;margin:56px 0 12px;padding-top:8px;border-top:1px solid var(--line);text-wrap:balance}
+h3{font-size:20px;margin:28px 0 8px;text-wrap:balance}
+p,li{max-width:68ch}
+ul,ol{padding-left:1.3em}li{margin:4px 0}
+code,kbd{font:15px var(--mono);background:var(--pan2);padding:1px 6px;border-radius:4px}
+kbd{border:1px solid var(--line);border-bottom-width:2px}
+.k{color:#fff;font-weight:600}
+figure{margin:18px 0}
+figure img{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:8px;background:#000}
+figcaption{color:var(--dim);font-size:14px;margin-top:6px}
+.note,.warn,.beta{border-left:4px solid var(--cq);background:var(--pan);padding:10px 14px;border-radius:6px;margin:14px 0}
+.warn{border-left-color:var(--bad)}
+.beta{border-left-color:var(--amb)}
+.pill{display:inline-block;font:600 12px var(--mono);letter-spacing:.04em;color:#1a1300;background:var(--amb);border-radius:999px;padding:1px 8px;vertical-align:middle;margin-left:6px}
+.tbl{overflow-x:auto;margin:12px 0}
+table{border-collapse:collapse;font-size:15px;min-width:520px}
+th,td{text-align:left;vertical-align:top;padding:7px 10px;border-bottom:1px solid var(--line)}
+th{color:var(--dim);font-weight:600}
+td.st{white-space:nowrap}
+.ok{color:var(--ok)}.dim{color:var(--dim)}
+.steps{counter-reset:s;list-style:none;padding:0}
+.steps>li{counter-increment:s;position:relative;padding-left:40px;margin:12px 0}
+.steps>li::before{content:counter(s);position:absolute;left:0;top:0;width:28px;height:28px;border-radius:50%;background:var(--pan2);border:1px solid var(--line);color:var(--amb);font:600 14px/26px var(--mono);text-align:center}
+.lights{display:flex;flex-direction:column;gap:6px;margin:10px 0}
+.lights div{display:flex;gap:10px;align-items:baseline}
+.lights i{flex:none;width:12px;height:12px;border-radius:50%;display:inline-block;transform:translateY(1px)}
+footer{margin-top:56px;color:var(--dim);font-size:14px}
+@media (max-width:860px){
+  .wrap{grid-template-columns:minmax(0,1fr);gap:20px}
+  nav.toc{position:static;max-height:none;background:var(--pan);border:1px solid var(--line);border-radius:10px;padding:12px}
+  nav.toc ol{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+  header.top h1{font-size:32px}
+}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+<meta name="claude:viewport-fit-sides" content="cover">
+</head>
+<body>
+<div class="wrap">
+<nav class="toc" aria-label="目次">
+  <b>目次</b>
+  <ol>
+    <li><a href="#quick">クイックスタート</a></li>
+    <li><a href="#start">はじめに</a></li>
+    <li><a href="#radio">無線機の接続</a></li>
+    <li><a href="#screens">画面</a></li>
+    <li><a href="#levels">時計とレベル</a></li>
+    <li><a href="#ft8">FT8 で交信する</a></li>
+    <li><a href="#choosing">局の選び方</a></li>
+    <li><a href="#safety">送信の安全装置</a></li>
+    <li><a href="#log">ログ</a></li>
+    <li><a href="#ssbcw">SSB / CW ロガー</a></li>
+    <li><a href="#control">無線機操作画面</a></li>
+    <li><a href="#modes">FT-CW と PSK31</a></li>
+    <li><a href="#aprs">APRS</a></li>
+    <li><a href="#trainer">CW トレーナー</a></li>
+    <li><a href="#listen">ブラウザーで聞く</a></li>
+    <li><a href="#time">時刻を保つ</a></li>
+    <li><a href="#wifi">Wi-Fi</a></li>
+    <li><a href="#packet">パケット通信</a></li>
+    <li><a href="#multi">全局を 1 つのウィンドウで</a></li>
+    <li><a href="#update">更新と設定ファイル</a></li>
+    <li><a href="#trouble">困ったときは</a></li>
+  </ol>
+</nav>
+
+<main>
+<header class="top">
+  <h1>RigDeck ユーザーガイド</h1>
+  <p>RigDeck を設定し、無線機をつなぎ、タッチ画面やブラウザーから FT8 で交信してログに記録します。</p>
+  <div class="meta"><span>RigDeck 1.1.81（Stable）と 1.1.89（Beta）向け</span><span><a href="./">書き込みページ</a></span><span><a href="quickstart.html#ja">クイックスタート（1 枚）</a></span><span><a href="guide.html">English</a></span><span><a href="https://github.com/wrmichael/RigDeck">GitHub のソースと README</a></span></div>
+</header>
+
+<div class="note">この日本語版は英語のガイド（RigDeck 1.1.89-beta 時点）の翻訳です。最新の内容は<a href="guide.html">英語版</a>をご覧ください。RigDeck の画面のボタンと設定名は英語のままで、本文でも英語で示しています。</div>
+<div class="beta"><span class="pill">BETA</span> の付いた項目は、Stable になるまで Beta チャンネルだけにあります。</div>
+
+
+<h2 id="quick">クイックスタート</h2>
+<p>新しいボードから最初の FT8 交信まで。各手順から、下の詳しい章へ移れます。</p>
+<ol class="steps">
+  <li><b>インストール：</b>Chrome または Edge で<a href="./">書き込みページ</a>を開き、ボードの <b>USB-C</b> ポートをパソコンにつなぎ、<b>Stable</b> か <b>Beta</b> を選んで <b>Install RigDeck</b> を押します。（<a href="#start">RigDeck のインストール</a>）</li>
+  <li><b>無線機をつなぐ：</b>ボードの <b>USB-A</b> ポートと無線機を USB ケーブル 1 本でつなぎます。送信音声を USB から取るよう無線機を設定します（IC-705 / IC-7100：<b>DATA MOD: USB</b>）。（<a href="#radio">無線機の接続</a>）</li>
+  <li><b>電源を入れる：</b>タッチ画面右上の歯車で <b>Settings</b>（設定）を開きます。スマートフォンからなら Wi-Fi <b>RigDeck-XXXXXX</b>（パスワード <code>ft8ft8ft8</code>）に接続し、<b>http://192.168.4.1</b> を開きます。</li>
+  <li><b>Station：</b><b>コールサイン</b>と<b>グリッドロケーター</b>を入力します。両方を入れるまで RigDeck は送信しません。</li>
+  <li><b>Wi-Fi：</b>アクセスポイントのパスワードを変更し、インターネット時刻のために自宅のネットワーク（2.4 GHz）を入力して <b>Save</b> を押します。</li>
+  <li><b>Radio：</b><b>Find automatically</b> のままにします。RigDeck が無線機を自動で見つけます（最大 1 分）。上部の USB・Audio・CI-V ランプが接続状態を示します。</li>
+  <li><b>Clock（時計）：</b>FT8 には誤差約 1 秒以内の UTC が必要です。Clock ランプが時刻の取得元を示します。（<a href="#levels">時計とレベル</a>）</li>
+  <li><b>レベル：</b>受信ノイズは Audio in メーターで −30〜−10 dBFS。<b>Tune</b> を押し、出力が上がらなくなるまで <b>TX audio level %</b> を上げ、ALC がほぼゼロになるまで下げます。</li>
+  <li><b>交信する：</b><b>FT8</b> とバンドを押します。青い CQ の行をタップするとその局を呼びます。または <b>Auto CQ</b> を選んで <b>Enable TX</b> を押します。<b>HALT TX</b> で送信はすぐ止まります。交信は自動でログに記録されます。（<a href="#ft8">FT8 で交信する</a>）</li>
+</ol>
+<figure><img src="img/screen-quick-settings.png" width="1024" height="600" alt="タッチ画面の Settings, Station：RigDeck 名、コールサイン、グリッドロケーター" loading="lazy"><figcaption>手順 4：Settings, Station。</figcaption></figure>
+<figure><img src="img/screen-quick-radio.png" width="1024" height="600" alt="タッチ画面の Settings, Radio" loading="lazy"><figcaption>手順 6：Settings, Radio。</figcaption></figure>
+<p><b>次に試すこと：</b>右上の<b>時計</b>（伝搬画面）、<b>Radio</b>（フロントパネルとメーター）、<b>SSB/CW</b>（手動ログ）、<b>Log: N</b>（ログブック）、Settings → Device の <b>Display style</b> と <b>Orientation</b>。</p>
+<div class="warn">運用の責任者はあなたです。送信中は局のそばにいるか、Web ページを見える所に開いておいてください。</div>
+
+<h2 id="start">はじめに</h2>
+<p>RigDeck は 7 インチのタッチボード <b>Waveshare ESP32-P4-WIFI6-Touch-LCD-7B</b> 用のファームウェアです。無線機の USB ポートにつなぐと、FT8 と FT4 の受信デコード・送信・ログ記録を、自動で、またはあなたの操作で行います。独自の Wi-Fi アクセスポイントも作るので、スマートフォンやノートパソコンの Web ページからすべて操作できます。</p>
+<h3>必要なもの</h3>
+<ul>
+  <li>Waveshare ボードと 5 V 電源（2〜3 A の USB 充電器が最も余裕があります）。</li>
+  <li>または画面なしの <b>Waveshare ESP32-P4-NANO</b> <span class="pill">BETA</span>。同じ RigDeck が動き、Web ページと<a href="#multi">全局ページ</a>から操作します。書き込みページで選んでください。7 インチボードと同じく、無線機用のフルサイズ USB-A ポートと microSD スロットがあります。IC-705（FT8）で実運用テスト済み。<b>新しい NANO では最初に：</b>Wi-Fi チップを更新してください。出荷時の Wi-Fi チップのファームウェアは古く、そのままではアクセスポイントは使えても、自宅ネットワーク経由では Web ページが開きません。<a href="https://wrmichael.github.io/RigDeck/firmware/rigdeck-wifi-chip.bin">rigdeck-wifi-chip.bin</a> をダウンロードし、NANO のアクセスポイントに接続して 192.168.4.1 を開き、Settings, Device, <b>Wi-Fi chip</b> を使います（ファイルを選択。ブラウザーがインターネットにつながっていれば <b>Install latest from the internet</b> でも可）。更新後、その行の Wi-Fi チップは 3.1.0 と表示されます。</li>
+  <li>ボードの <b>USB-A</b> ポートから無線機への USB ケーブル。</li>
+  <li>任意：<b>microSD カード</b>（FAT32）。ずっと大きなログとコンソールログを保存できます。</li>
+  <li>任意：インターネットなしで正確な時刻を得るための GPS モジュール（<a href="#time">時刻を保つ</a>を参照）。</li>
+</ul>
+<h3>RigDeck のインストール</h3>
+<ol class="steps">
+  <li>パソコンの <b>Chrome</b> または <b>Edge</b> で<a href="./">書き込みページ</a>を開きます。</li>
+  <li>ボードの <b>USB-C</b> ポートをデータ通信対応のケーブルでパソコンにつなぎます。USB-A ポートは無線機用です。</li>
+  <li><b>Stable</b>（テスト済み・推奨）か <b>Beta</b>（最新機能）を選び、<b>Install RigDeck</b> を押してボードのシリアルポートを選びます。</li>
+  <li>更新するときは <b>Erase device</b> のチェックを外したままにします。ログと設定が残ります。</li>
+</ol>
+<h3>最初の起動</h3>
+<ol class="steps">
+  <li>スマートフォンかノートパソコンで Wi-Fi ネットワーク <b>RigDeck-XXXXXX</b>（ボード固有の英数字 6 文字。1.1.6 より前に設定した機器は <b>RigDeck</b>）に接続します。パスワードは <code>ft8ft8ft8</code> です。</li>
+  <li><b>http://192.168.4.1</b> を開きます。以下の操作はすべてタッチ画面でもできます。右上の歯車ボタンで Settings が開きます。</li>
+  <li>Settings, <b>Station</b>：<b>コールサイン</b>と<b>グリッド</b>を入力します。両方を入れるまで RigDeck は送信しません。任意で「Shack」や「Mobile」などの <b>RigDeck name</b> <span class="pill">BETA</span> を付けられます。Web ページの右上、タッチ画面では金色で（無線機の機種名の後と APRS 画面に）、ダウンロードするファイルの名前にも表示されます。</li>
+  <li>Settings, <b>Wi-Fi</b>：アクセスポイントのパスワードを変更します。<b>RigDeck が 2 台以上？</b>それぞれ別のアクセスポイント名を付けてください（例：RigDeck-Shack、RigDeck-Mobile）。同じ名前だと、スマートフォンは先に見つけた方につながり、思っていたのと別の機器を操作しているかもしれません。このため、設定のインポートではアクセスポイント名は変わりません。RigDeck にインターネット時刻を与え、ログ用パソコンとつなぐには、自宅のネットワーク（2.4 GHz）を入力して <b>Save + connect</b> を押します。</li>
+  <li><b>Save</b> を押します。アクセスポイントの変更は <b>Restart</b> 後に有効になります。自宅ネットワークにはすぐ接続します。</li>
+</ol>
+
+<h2 id="radio">無線機の接続</h2>
+<p>無線機をつなぎ、Settings, Radio は <b>Find automatically</b> のままにします。RigDeck は各シリアルポートを Icom、Yaesu、Kenwood / Elecraft、QMX の順に試し、最初に応答したものを使います。最大 1 分かかることがあります。無線機のメーカー系統を選ぶと速くなります。設定を変えずに無線機を差し替えられます。</p>
+<p>RigDeck は無線機が最後に応答したポートと速度を覚えています。無線機の電源が入るか接続されると、RigDeck は 4 秒待ってからそのポートと速度だけを、応答があるまで 5 秒ごとに試します。全体の検索は無線機が現れてから 15 秒後に行い、その後は何も応答しない間 5 分ごとだけです（まだ一度も無線機が見つかっていないときは 10 秒ごと）。そのため、電源の切れた無線機や起動中の無線機には、全機種の検索ではなく、ときどき短いコマンドが 1 つ送られるだけです（1.1.52 から）。</p>
+<div class="tbl"><table>
+  <thead><tr><th>無線機 / インターフェース</th><th>接続方法</th><th>状況</th></tr></thead>
+  <tbody>
+    <tr><td>Icom IC-7100、IC-705</td><td>USB ケーブル 1 本</td><td class="st ok">実運用テスト済み</td></tr>
+    <tr><td>QRP Labs QMX / QMX+</td><td>USB ケーブル 1 本</td><td class="st ok">実運用テスト済み</td></tr>
+    <tr><td>SignaLink USB と任意の無線機（K2 でテスト）</td><td>Radio を「No CAT」に。SignaLink が無線機を送信にする</td><td class="st ok">実運用テスト済み</td></tr>
+    <tr><td>Yaesu FTX-1</td><td>USB ケーブル 1 本</td><td class="st ok">実運用テスト済み（FT8、CW マクロ）</td></tr>
+    <tr><td>IC-7300、IC-7610、IC-9700、IC-905</td><td>USB ケーブル 1 本</td><td class="st dim">未テスト</td></tr>
+    <tr><td>FTDX10、FT-991A、FT-710、FTDX101</td><td>USB ケーブル 1 本</td><td class="st dim">未テスト</td></tr>
+    <tr><td>TS-2000、TS-480、TS-590、K2、K3</td><td>Digirig と無線機の CAT ケーブル、または CP2102・CH340・FTDI の USB-RS232 ケーブルとサウンドカードを電源付きハブで（TS-2000：下記参照）</td><td class="st dim">未テスト</td></tr>
+    <tr><td>FX-4CR <span class="pill">BETA 1.1.24</span></td><td>USB ケーブル 1 本。Settings, Radio：<b>FX-4CR</b>。無線機は DIG-U（下記参照）</td><td class="st ok">実運用テスト済み（FT8）</td></tr>
+    <tr><td>Xiegu X5105</td><td>Digirig（CAT と音声）。Settings, Radio：<b>Xiegu</b>（または Find out）</td><td class="st ok">実運用テスト済み（CAT、FT8）</td></tr>
+    <tr><td>Elecraft KX2、KX3</td><td>Digirig と Elecraft の CAT ケーブル</td><td class="st dim">未テスト</td></tr>
+  </tbody>
+</table></div>
+<p class="dim">「未テスト」は模擬無線機でのみ確認済みという意味です。実機での報告を GitHub でお待ちしています。</p>
+
+<h3>IC-7100</h3>
+<ul>
+  <li>SET &gt; Connectors：<b>DATA MOD: USB</b>。これがないと無音で送信します。</li>
+  <li><b>USB MOD Level</b> は 20 % 前後、<b>USB AF Level</b> は 50 % 前後。ACC/USB Output Select がある場合は AF に。</li>
+  <li>CI-V アドレス <b>88h</b>、ボーレート 19200 または Auto。USB SEND / キーイングは <b>OFF</b>（RigDeck は CI-V コマンドで送信にします）。</li>
+  <li>当面は IC-7100 の送信音声レベルを手動で設定してください。IC-7100 での自動レベル調整はまだ確認されていません（<a href="#safety">送信レベルの自動調整</a>を参照）。</li>
+</ul>
+<h3>IC-705</h3>
+<ul>
+  <li>SET &gt; Connectors &gt; MOD Input &gt; <b>DATA MOD: USB</b>。USB AF/IF Output &gt; Output Select は <b>AF</b>。USB SEND/Keying は OFF、CI-V アドレスは A4h のままにします。</li>
+  <li><b>RigDeck の USB ポートから 705 が充電しないようにしてください。</b>ボードの 5 V が下がり画面が暗くなります：SET &gt; Function &gt; <b>Charging (Power ON): OFF</b> と <b>USB Power Input: OFF</b>。無線機はバッテリーか DC 電源で動かします。</li>
+  <li>内蔵 GPS で RigDeck の時計を合わせられます：SET &gt; Connectors &gt; USB (B) Function &gt; <b>GPS Out: DATA → USB (B)</b>、次に Settings, Clock, <b>Clock from radio's GPS: On</b>。</li>
+</ul>
+<h3>FTX-1</h3>
+<ul>
+  <li>無線機の時計で RigDeck の時計を合わせられます：GPS アンテナを付け、無線機のメニューを <b>GPS TIME SET: AUTO</b> にすると、無線機は自分の時計を GPS 時刻に保ちます。Settings, Clock, <b>Clock from radio's GPS: On</b>。FTX-1 は時刻を分単位でしか返さない（CAT コマンド DT）ため、RigDeck は分が変わる瞬間をとらえ、約 50 ms の精度で時刻を得ます。無線機の接続から約 2 分後、その後は 10 分ごとです。無線機の <b>TIME ZONE は 0.0</b>（時計を UTC）のままにしてください。RigDeck の時計がすでにおおよそ合っていれば（インターネット、ブラウザー、ボード自身の時計）、無線機が現地時刻でも使えます。時差は 15 分単位で求めます。無線機のタイムゾーンにかかわらず、交信は常に UTC で記録されます。</li>
+  <li>位置：RigDeck は使えません。FTX-1 には GPS 位置を返す CAT コマンドがなく、応答する LATITUDE と LONGITUDE のメニュー項目は MY POSITION: MANUAL で手入力した位置です（GPS が測位中でも 0, 0）。APRS と Grid from GPS には、ボードの GPS モジュールか USB GPS 受信機を使ってください。</li>
+  <li>インターネット時刻がなく、RigDeck 自身の GPS 受信機からも送られていないときだけ使われます。コンソールログに「radio clock: clock set from the radio's clock」と出ます。FTX-1 ではまだ試していません。</li>
+</ul>
+<h3>QMX / QMX+</h3>
+<ul>
+  <li>USB ケーブル 1 本で CAT と 24 ビット音声を運びます。RigDeck は QMX の <b>DIGI</b> モードを使い、CAT で送信にします。</li>
+  <li>QMX には ALC がなく、出力・ゲイン・フィルター用の CAT コマンドもないため、無線機画面のそれらの操作は効きません。周波数、バンド、モード、A/B、キーヤー速度は使えます。</li>
+</ul>
+<h3>FX-4CR</h3>
+<ul>
+  <li>USB ケーブル 1 本で CAT（CH340 シリアル、Kenwood TS-590S コマンド、115200 bps）と音声（無線機の C-Media USB サウンドチップ）を運びます。</li>
+  <li>Settings, Radio：<b>FX-4CR</b>。RigDeck はまず 115200 で探します。PTT は <b>CAT command</b> のまま。</li>
+  <li>無線機で、表示が <b>DIG-U</b> になるまで <b>SSB</b> を押します。USB モードでは FX-4CR は RigDeck の送信コマンドで送信になりません。DIG-U は無線機の取扱説明書にあるデジタル用モードです。</li>
+  <li>送信レベルは無線機で設定します：MENU、もう一度 MENU（DATA 設定）、TUNE で <b>Aux-Input-Level</b> を選び、AF を回します。送信中、無線機に「Level」が表示されます。100 % を目指してください。設定は 5 刻みで変わります（テスト機では 5 で 63 %、10 で 100 %）。100 % に届く最初の段にして、RigDeck の TX レベルで微調整します：Level が 100 % をわずかに下回るまで下げ、そこから 1 段上げます。</li>
+  <li>RigDeck はサウンドチップの再生音量をチップの最大に自動で設定します（1.1.24 から）。以前の版では -28 dB 付近のままで、無線機はほとんど音声なしで送信していました。</li>
+  <li>FX-4CR は ALC の値を RigDeck に返さないので、上記のとおり TX レベルは手動で設定してください。</li>
+</ul>
+<h3>CAT なし：SignaLink などのサウンドカード</h3>
+<ul>
+  <li>Settings, Radio：<b>No CAT</b>。RTS か DTR を選ばない限り PTT は VOX です（SignaLink が音声で送信にします）。</li>
+  <li>サウンドカードはバンドや周波数を RigDeck に伝えられないので、あなたが伝えます：無線機のバンドの FT8 バンドボタンを押すか、周波数をタップして入力します（Web ページ：例 <code>7.030 CW</code> や <code>14.250 USB</code>）。その周波数がログに入り、再起動後も覚えています。</li>
+  <li>CAT も使いたい？ボードの USB-A ポートは 1 つです。<b>電源付き USB ハブ</b>にサウンドカードと <b>CP210x</b>、<b>CH340</b>（1.1.0 から）または <b>FTDI</b>（1.1.30 から、RT Systems のケーブルを含む）の USB シリアルケーブルをつなぎ、Settings, Radio で No CAT ではなく無線機のメーカー系統を選びます。Prolific のケーブルはまだ使えません。ボードの USB-C ポートは無線機には使えません。</li>
+</ul>
+
+<h3>Kenwood TS-2000（SignaLink と CAT ケーブル）</h3>
+<ul>
+  <li>ボードの USB-A ポートに電源付き USB ハブをつなぎ、SignaLink USB と USB シリアルの CAT ケーブル（CP210x、CH340 または FTDI。例：RT Systems）の両方をそこに挿します。</li>
+  <li>Settings, Radio：無線機 <b>Kenwood TS-2000</b>（1.1.30 から）。RTS ハンドシェイクを自動でオンにします。TS-2000 はケーブルの RTS 線がオンの間しかシリアルポートに応答を送らないためです。RigDeck は無線機のメニュー 56 で設定した速度（「CAT rate tried first」）を試し、次に 9600、57600、38400、19200、4800（4800 ではストップビット 2。TS-2000 の取扱説明書どおり）を試します。無線機を Kenwood や Find out にした場合は <b>CAT cable RTS</b> をオンにしてください。</li>
+  <li>PTT：VOX（SignaLink が無線機を送信にする）か CAT command。RTS は不可：ハンドシェイクがオンの間、RTS はふさがっています。</li>
+  <li>TS-2000 ではまだ試していません。ケーブルが見つかり無線機が応答すると、コンソールログに「FTDI serial cable at USB address …」と「CAT port found」が出ます。</li>
+</ul>
+<div class="note">すべての USB ケーブルの両端にクランプ式フェライト（HF ならミックス 31）を付けると、USB 接続への回り込みを安く防げます。一部のバンドだけで接続が切れるのは、たいていケーブルへの RF の回り込みです。</div>
+
+<h2 id="screens">画面</h2>
+<figure><img src="img/screen-qso.png" width="1024" height="600" alt="Auto CQ 中の RigDeck メイン画面：ウォーターフォール、バンドの様子、交信中の局、送信ボタンとバンドボタン"><figcaption>Auto CQ で交信中のメインタッチ画面（サンプルの局）。</figcaption></figure>
+<ul>
+  <li><b>ヘッダー：</b>周波数、バンドとモード、無線機の機種、信号と音声のメーター、接続ランプ（USB、Audio、CI-V、Clock）、UTC 時刻、自局のコールサインとグリッド、Settings を開く歯車ボタン。</li>
+  <li><b>ウォーターフォール：</b>タップで送信音声周波数（赤いマーカー）を設定します。</li>
+  <li><b>バンドの様子（Band activity）：</b>すべてのデコード。<span style="color:var(--cq)">青</span>＝CQ、<span style="color:var(--bad)">赤</span>＝あなたを呼んでいる、<span style="color:var(--amb)">琥珀色</span>＝あなたの送信。行をタップするとその局と交信します。リストを 1 秒押し続けると消去します（Web ページでは Band activity の横の <b>Clear</b>）。</li>
+  <li><b>右側：</b>TX enabled / HALT TX、Manual / Auto CQ / Auto hunt、CQ、Tune、Log QSO、Clear、交信中の内容、送信スロット（偶数 / 奇数）、<b>Log: N</b>（ログブック）、SSB/CW と Radio。</li>
+  <li><b>下の列：</b>FT8、FT4、CW（FT-CW）とバンドボタン。</li>
+</ul>
+<p><b>Web ページ</b>にも同じ操作が 4 つのタブにあります：Operate、SSB / CW log、Log、Settings。アクセスポイントからでも自宅ネットワークからでも使えます。</p>
+<p><b>スクリーンショット</b> <span class="pill">BETA 1.1.74</span>（7 インチ画面ボード）：Web ページの Settings, Diagnostics, <b>Screenshot of the touch screen (PNG)</b> で、その瞬間のタッチ画面を画像で保存します（1024 x 600、PNG、局名と時刻のファイル名、約 30 kB）。画面に開いているメッセージボックスも含まれます。数秒かかります。元の画像は <code>http://&lt;board&gt;/screenshot.bmp</code>（BMP、1.2 MB）にもあります。</p>
+<figure><img src="img/web-desktop.png" width="1280" height="860" alt="パソコンのブラウザーで見た RigDeck の Web 操作ページ" loading="lazy"><figcaption>Web 操作ページ（デモデータ）。</figcaption></figure>
+
+<h2 id="levels">時計とレベル</h2>
+<h3>時計</h3>
+<p>FT8 には誤差約 1 秒以内の UTC が必要です。Clock ランプは使用中の時刻源を示します。自宅ネットワークがあれば RigDeck はインターネット時刻を使い、アクセスポイントだけのときはページを表示しているスマートフォンやパソコンの時計を写します。ほとんどの局が同じ DT のずれを示すときは、Settings, Clock の調整ボタン（−0.1 s、−20 ms、+20 ms、+0.1 s）を使ってください。詳しくは<a href="#time">時刻を保つ</a>。</p>
+<h3>受信レベル</h3>
+<p><b>Audio in</b> メーターはバンドノイズでおよそ −30〜−10 dBFS が目安です。無線機の USB AF レベルで調整します。</p>
+<h3>送信レベル</h3>
+<ol class="steps">
+  <li>無線機の出力を希望どおりに設定します（例：IC-705 で 5 W）。</li>
+  <li><b>Tune</b> を押します（10 秒間のキャリア。ダミーロードか空いている周波数で）。</li>
+  <li>出力が上がらなくなるまで Settings, Operating, <b>TX audio level %</b> か無線機の USB MOD レベルを上げ、ALC がほぼゼロに収まるまで戻します。</li>
+  <li><b>Lower audio when ALC shows</b> をオンのままにすると、以後 RigDeck が ALC を赤い範囲に入れないよう保ちます。</li>
+</ol>
+
+<h2 id="ft8">FT8 で交信する</h2>
+<p>FT8 か FT4 とバンドを選びます。デコードは各スロットの終わりに表示されます（FT8 は 15 秒、FT4 は 7.5 秒）。</p>
+<div class="tbl"><table>
+  <thead><tr><th>モード</th><th>RigDeck の動作</th></tr></thead>
+  <tbody>
+    <tr><td class="k">Manual</td><td>デコードをタップするとその局を呼びます。これで送信が有効になります。その後の手順は自動で進み、73 の後に送信がオフになります。Web ページでは Tx1〜Tx6 で次のメッセージを選べます。</td></tr>
+    <tr><td class="k">Auto CQ</td><td>Enable TX を押します。CQ を出し、応答した局と交信し、ログに記録して再び CQ を出します。</td></tr>
+    <tr><td class="k">Auto hunt</td><td>このバンドでまだ交信していない局の普通の CQ に応答し、交信してログに記録し、次の局を探します。CQ POTA、CQ WWFF と（1.0.1 から）CQ SOTA には UTC の日・バンド・モードごとに 1 回応答します。その他の指定付き CQ（CQ DX、CQ NA …）はあなたに任せます。</td></tr>
+  </tbody>
+</table></div>
+<ul>
+  <li><b>HALT TX</b> はどのモードでもすぐに送信を止めます。</li>
+  <li><b>TX slot</b> で CQ を出すスロットを偶数（:00/:30）か奇数（:15/:45）から選びます。再起動後も覚えています。</li>
+  <li><b>Log QSO</b> は、相手局が弱くなって消えたときなどに、交信中の内容を今すぐ記録します。送信か受信のどちらか 1 つ以上のシグナルレポートが必要です。</li>
+  <li><b>Call CQ as</b>（Settings, Station）：普通の CQ、CQ DX、CQ POTA、CQ SOTA、CQ WWFF、CQ NA、CQ EU、CQ TEST。</li>
+  <li><b>POTA mode: confirm each QSO</b>（Settings, Operating）：Auto CQ か Auto hunt で 1 交信ごとに、あなたが <b>Next QSO</b> を押すまで待ちます。</li>
+  <li>設定した回数（既定 5 回）繰り返しても応答しない局は、10 分間飛ばします。</li>
+</ul>
+<div class="warn">運用の責任者はあなたです。局のそばにいるか Web ページを開いて見える所に置き、自動運用について免許の条件を確認してください。</div>
+
+<h2 id="choosing">局の選び方 <span class="pill">BETA</span></h2>
+<p>Settings, Operating, <b>Choosing stations</b>。</p>
+<h3 id="worked">交信済みリスト（複数の RigDeck で共有） <span class="pill">BETA</span></h3>
+<p>Auto hunt は、<b>同じバンドとモードで</b>すでに交信した局には応答しません。別のモードなら新しい交信です（FT8 と FT4 は別のモードとして数えます）。POTA、WWFF、SOTA のアクティベーターとは、UTC の新しい日にもう一度交信できます。Settings, Log, <b>Worked before</b>：</p>
+<ul>
+  <li><b>A contact counts as worked</b>：0＝いつでも（既定）、または日数・月数・年数の範囲内（例：1 年なら、最後の交信が 14 か月前の局には再び応答します）。</li>
+  <li><b>Worked-before list</b>：<i>This unit's own log only</i>（この機器のログだけ）、または複数の RigDeck で共有。1 台（例：自宅の局）が<b>マスター</b>で、リストを microSD カードに持ちます。他の機器は<b>コピー</b>で、自宅ネットワーク上のマスターのアドレスを設定します。</li>
+  <li>両方が自宅ネットワークにある間、コピーは数秒ごとにマスターとやり取りします。新しい交信を送り、他の機器の交信をすべて受け取ります。外出中は自分のコピーと自分の交信を使い、新しい交信を待ち行列にためておき、戻ったときに送ります。同時に外出している 2 台は、どちらかが帰宅するまで互いの新しい交信を知りません。コピーの自宅ネットワークの電波が弱い間（-80 dBm 未満。例：移動局が出発するとき）は、-75 dBm を超えるまでやり取りを止め、失敗すると次の試行まで毎回長く待ちます（最大 1 分）。</li>
+  <li>1 台がある局と交信している間、自宅ネットワーク上の他の機器はそのバンドとモードでその局を呼びません。同じ 1 分に 2 回呼ぶことはありません。</li>
+  <li>リストは自局のコールサインごとに別です。<b>Station calls that use the shared list</b> に入力したコールサインだけが共有リストを使います（カンマ区切り。例：<code>AC9HP, AC9HP/M</code>）。クラブ局や記念局など他のコールサインは自分のログだけを使います。</li>
+  <li><b>Import a log</b>（マスターの Web ページで）：ADIF ファイルを選びます。大きさは問いません（30 万交信のログでも可）。ブラウザーが読み込み、各交信のコールサイン・バンド・モード・最新の日付を取り出し、使った自局コールサインごとに件数を表示します。追加するものを選ぶと、分割してボードに送られます。同じファイルを再びインポートしても二重には追加されません。</li>
+  <li><b>Download the list</b>：CSV か ADIF（コールサイン、バンド、モード、日付）でダウンロード。</li>
+</ul>
+<p>このリストはログではありません。別のファイル（カードの RigDeck フォルダーの <code>worked_&lt;CALL&gt;.txt</code>）で、あなたのログファイルは変わりません。交信したくない局には下の交信しないリストが使えます。</p>
+<h3>交信しないリスト（Do-not-work list）</h3>
+<p>ここに入れたコールサインは、どのモードでも呼ぶことも応答することもありません。あなたの CQ に応答しても無視して CQ を続けます。Web ページではデコードが灰色になり、タップすると呼ばずにメッセージを表示します。</p>
+<ul>
+  <li><code>W1ABC</code> は W1ABC/P と VE3/W1ABC も含みます。</li>
+  <li><code>XX9*</code> は XX9 で始まるすべてのコールサインを含みます。</li>
+  <li>コールサインはカンマか空白で区切ります。</li>
+</ul>
+<h3>応答の優先順位（Answer priority）</h3>
+<p>既定ではオフで、RigDeck は従来どおり最も強い信号を選びます。オンにすると、複数の局があなたを呼んだとき（Auto CQ）や CQ を出しているとき（Auto hunt）、あなたの規則を順に当てはめます。2 つの局の違いが出た最初の規則で決まり、同点なら次の規則で、最後の規則でも同点なら先に受信した局です。</p>
+<div class="tbl"><table>
+  <thead><tr><th>規則</th><th>該当する局</th></tr></thead>
+  <tbody>
+    <tr><td class="k">POTA / WWFF</td><td>CQ POTA か CQ WWFF を出している</td></tr>
+    <tr><td class="k">SOTA</td><td>CQ SOTA を出している</td></tr>
+    <tr><td class="k">DX</td><td>メッセージ中のグリッドがあなたのグリッドから「DX means farther than, km」（既定 2,500 km）より遠い</td></tr>
+    <tr><td class="k">Special event</td><td>W9A のような 1×1 のコールサイン</td></tr>
+    <tr><td class="k">Weakest / Strongest</td><td>シグナルレポートの弱い順 / 強い順</td></tr>
+  </tbody>
+</table></div>
+<p>Web ページで使う規則にチェックを入れ、▲ ▼ ボタンで並べ替えます。タッチ画面では優先順位のオン・オフだけを切り替えます。順序は Web ページで設定します。</p>
+<h3 id="dxhours">DX 時間（DX hours） <span class="pill">BETA</span></h3>
+<p>この時間帯には、<b>Auto hunt は使用中のバンドとモードで新しい DXCC エンティティの局にだけ応答します</b>。つまり、このバンドのこのモードで交信のないエンティティです。Web ページ：Settings, FT8, <b>DX hours</b>。タッチ画面：Settings, Operating。</p>
+<ul>
+  <li><b>Windows (UTC)</b>：曜日と時間帯。時間帯はカンマで区切ります。例：<code>Mon-Fri 22:00-02:00, Sat Sun 12:00-16:00</code>。曜日がなければ毎日です。時間帯は午前 0 時をまたげます：<code>Mon 22:00-02:00</code> は火曜 02:00 に終わります。</li>
+  <li><b>Grey line（グレイライン）</b>：あなたの局での日の出と日の入りの前後、それぞれ指定した分数（既定 30）の時間帯。位置はグリッドスクエア、RigDeck に GPS 位置があればそれを使います。時間帯とグレイラインは両方オンにできます。</li>
+  <li>交信済みとは、あなたのログ、または自局コールサインが使っている場合は<a href="#worked">共有の交信済みリスト</a>にある交信のことです。QSL や LoTW の確認は不要です。<b>A contact counts as worked</b> もここに当てはまります：1 年にすると、2 年前に 20 m FT8 で最後に交信したエンティティは再び新しいものになります。</li>
+  <li>新しいエンティティが聞こえなければ、聞こえるか時間帯が終わるまで Auto hunt は黙っています。時間帯の外では Auto hunt は通常どおりです。</li>
+  <li>Auto CQ は変わりません：あなたの CQ に応答した局にはいつもどおり応答します。交信しないリストと応答の優先順位も有効で、POTA、WWFF、SOTA のアクティベーターには新しいエンティティでもある場合だけ応答します。</li>
+  <li>Operate タブ（Web ページ）と送信行（タッチ画面）に「DX hours until 02:00 UTC」や次の時間帯が表示されます。新しいエンティティからのデコードは緑色で表示します。</li>
+  <li>1.1.77-beta から、上の行（タッチ画面と Web ページ）の <b>DX</b> バッジでひと目でわかります：時間帯中は<b>緑</b>、時間帯中でも動けないとき（例：cty.dat がない）は<b>琥珀色</b>。1.1.80-beta からは時間帯中だけ表示され、時間帯の外ではバッジがなく、上の行に次の時間帯の開始時刻が出ます。タップかクリックで時刻を表示します。</li>
+</ul>
+<p>DXCC エンティティは AD1C の <b>cty.dat</b>（<a href="https://www.country-files.com/">country-files.com</a>）から取ります。これは RigDeck に含まれていません。DX hours がオンなら、自宅ネットワークにあるときに RigDeck が microSD カード（<code>RigDeck/cty.dat</code>）へダウンロードし、カードのものが 1 週間より古くなると新しいものを取ります。ファイルを自分でカードにコピーしても構いません。ファイルがなければ DX hours はその旨を表示してオフのままで、Auto hunt は通常どおり動きます。起動時とファイルが変わったとき、RigDeck はバックグラウンドでログを読みます（大きなログで数秒）。その間、時間帯中の Auto hunt は待ちます。</p>
+
+<h2 id="safety">送信の安全装置</h2>
+<h3>TX ウォッチドッグと信号ランプ</h3>
+<p>ウォッチドッグ（Settings, Operating、既定 6 分、0＝オフ）は、その時間オペレーターがいなければ送信をオフにします。画面へのタッチ、クリック、コマンドはオペレーターがいるとみなし、Web ページも開いていて<b>表示されている</b>間は同じです。隠れたタブ、最小化したウィンドウ、ロックしたスマートフォンではウォッチドッグが減っていきます。</p>
+<div class="lights">
+  <div><i style="background:var(--ok)"></i><span><b>緑：</b>送信有効、ウォッチドッグの残りが半分より多い。送信中は点滅します。</span></div>
+  <div><i style="background:var(--amb)"></i><span><b>黄：</b>送信有効、ウォッチドッグの半分を過ぎた。ランプか何かをタップすると再スタートします。</span></div>
+  <div><i style="background:var(--bad)"></i><span><b>赤：</b>送信オフ：一度も有効にしていない、停止した、時間切れ、またはデッドマンスイッチで停止。</span></div>
+</div>
+<p>ランプは Web ページの右下に浮かんでいます。ページとボードの接続が切れると 3 つのランプがすべて点滅します。</p>
+<h3>起動時の質問</h3>
+<p>公園での運用から帰ってきたら？起動時に RigDeck はタッチ画面と Web ページで尋ねます：</p>
+<ul>
+  <li><b>CQ POTA</b>（または普通以外の CQ）のままか、公園のリファレンスを記録しているとき：<b>Plain CQ</b> で CQ の指定とリファレンスを消し、<b>Keep</b> でそのままにします。</li>
+  <li>現在のログに交信があるとき：<b>New log</b> で新しい現在のログを始め（アーカイブにはすべての交信が残ります）、<b>Keep</b> でそのままにします。</li>
+</ul>
+<p>どちらの質問もオフにできます：Settings, Station の「At power-up, not plain CQ」と Settings, Logging の「At power-up, contacts in log」。</p>
+<h3>送信中の USB 切断</h3>
+<p>無線機への USB 接続が 2 回続けて送信中に切れると、RigDeck は送信をオフにし（Auto CQ、Auto hunt、SUB での APRS ビーコン、繰り返しの CW マクロ）、画面と Web ページにその旨を表示します。このパターンはたいてい USB ケーブルへの RF の回り込みです。USB ケーブルの両端にフェライトを付ける、短いケーブルにする、出力を下げるなどを試してください。送信が正常に終わると数え直しになります。続けるには Enable TX を押します。</p>
+<h3>デッドマンスイッチ</h3>
+<p>Settings, Wi-Fi、既定はオフ。遠隔運用用です。RigDeck は 20 秒ごとにインターネットが応答するか確かめます。約 1 分応答がないと、RigDeck は新しい交信を始めず、交信中のものを終えて、Auto CQ と Auto hunt の送信をオフにします。インターネットが戻ったら、自分で Enable TX を押し直してください。</p>
+<h3 id="atx">送信レベルの自動調整</h3>
+<p><b>Lower audio when ALC shows</b> がオンなら、RigDeck は送信中に ALC メーターを読み、ALC の範囲に入った送信の後に音声を 1 段下げ、余裕があれば上げます。あなたの設定した最大は超えません。Icom と FTX-1 で動き、IC-705 で確認済みです。手動のレベルは<b>無線機ごと</b>に覚えているので、SignaLink から IC-705 に機器を移すと、それぞれの無線機のレベルに戻ります。</p>
+<h3>その他の制限</h3>
+<ul>
+  <li>送信がスロットを超えたとき、または無線機への USB 接続が切れたとき、送信を強制的にオフにします。</li>
+  <li>設定した回数応答がなければ、その交信の試みはやめます。</li>
+</ul>
+
+<h2 id="log">ログ</h2>
+<p>すべての交信は、自局コールサインの名前が付いた 2 つの ADIF ファイルに入ります：</p>
+<ul>
+  <li><b>現在のログ</b>（<code>AC9HP_log.adi</code>）：ログソフトにダウンロードしてから <b>Clear current log</b> を押します。次のダウンロードには新しい交信だけが入ります。</li>
+  <li><b>アーカイブ</b>（<code>AC9HP_archive.adi</code>）：すべての交信。消去しても残ります。</li>
+</ul>
+<p>Settings でコールサインを変えると、そのコールサインのファイルに切り替わります。元に戻すと以前のログが戻ります。オペレーターのコールサイン（ADIF OPERATOR）ではファイルは変わりません。</p>
+<figure><img src="img/screen-logbook.png" width="1024" height="600" alt="タッチ画面のログブック：コールサイン、バンド、モード、時刻の一覧" loading="lazy"><figcaption>ログブック（メイン画面の Log: N）。</figcaption></figure>
+<h3>ログの保存場所</h3>
+<p>ボード自身のメモリーには約 2,500 交信が入ります。起動時に FAT32 の <b>microSD カード</b>が入っていれば、ログはカードの RigDeck フォルダーに移り、数十万交信を保存できます。カードの抜き差しは電源を切って行ってください。Settings, Device に空き容量が表示され、新しいカード用に <b>Format microSD card</b> があります（64 GB 以上のカードの多くは exFAT で出荷され、RigDeck では読めません）。</p>
+<h3>ダウンロード</h3>
+<p>Web ページの Log タブ：<b>Download current log</b> と <b>Download full archive</b>。RigDeck name を設定していると <span class="pill">BETA</span>、ファイル名は <code>NAME-CALLSIGN-YYYYMMDD-HHMM-current.adi</code> になります。</p>
+<h3 id="email">ログをメールで送る <span class="pill">BETA</span></h3>
+<p>Web ページの Log タブ：<b>Email current log</b> または <b>Email archive</b>。ボード自身がログを ADIF の添付ファイルとして送るので、どのスマートフォンやブラウザーからでも使えます。そのとき RigDeck にはインターネットにつながった自宅ネットワークが必要です。送信中なら次の受信スロットまで待ちます。ページに進み具合と、拒否されたときはメールサーバーの応答が表示されます。コンソールログにも同じ理由が、メールアドレスを除いて記録されます（1.1.52 から）。</p>
+<p>Web ページの Settings, Log（Sending the log）で一度だけ設定します：メールサーバー、ポート、ログイン（送信元アドレス）、パスワード、送り先のアドレス（カンマ区切り）。RigDeck は最初から SSL/TLS（ポート 465）で接続します。ポート 587（STARTTLS）だけのメールサーバーにはまだ対応していません。Gmail の場合：サーバー <code>smtp.gmail.com</code>、ポート 465、ログインは Gmail アドレス、パスワードは通常のパスワードではなくアプリ パスワード（Google アカウント、セキュリティ、2 段階認証プロセス、アプリ パスワード）。パスワードはボードに残り、ページにも設定のエクスポートにも出ません。</p>
+<p><b>Share current log</b>（共有アイコン：上向き矢印の付いた箱）は、ファイルを添付してスマートフォンの共有メニュー（メール、メッセージ、ドライブ …）を開きます。ブラウザーがこれを許すのはセキュアなページだけです。通常のアドレスでは、ボタンがボードの<a href="#https">セキュアページ</a>を起動して開き、そこでタップするとファイルを共有し、元に戻ります。ダウンロードとメールはどこでも使えます。</p>
+<h3>交信の編集</h3>
+<ul>
+  <li>Web ページの Log タブ：コールサインを探して <b>Edit</b> を押し、任意の ADIF 項目を変更・追加して、<b>Save changes</b> または <b>Delete contact</b>。</li>
+  <li>タッチ画面の <b>Log: N</b>：交信をタップして編集または削除します。</li>
+  <li>削除した交信は「Recently deleted」（Web）または <b>Undo delete</b>（タッチ画面）で戻せます。ボードのメモリーでは 7 日間、microSD カードでは永久に保存されます。</li>
+  <li><b>交信マップ</b>（タッチ画面のログブック、<b>Map</b>）：ログの最新の交信の場所を、グリッドスクエアから、交信ごとにバンド別の色の点で表示します。自局のスクエアは金色の十字です。<b>−</b> / <b>+</b> で 1000 km から全世界まで拡大縮小、<b>Home</b> で自局を中心に。点をタップするとコールサイン、グリッド、バンド、モード、日付、距離、方位を表示し、何もない所をタップするとそこへ移動します。表示する交信数：Settings, Logging, <b>Contacts on the map</b>（10〜2000、既定 200）。輪郭は APRS 画面と同じ地図ファイル（microSD カード。Get map を一度）から取ります。グリッドのない交信は表示しません。</li>
+</ul>
+<h3>ログソフトへ交信を送る</h3>
+<ul>
+  <li>Settings, Logging, <b>Send log to</b>：Log4OM、GridTracker、JTAlert など WSJT-X を待ち受けるソフト向けの <b>UDP, WSJT-X format</b>（ポート 2237）、または ADIF レコードだけを送る UDP / TCP。</li>
+  <li>Log4OM では、そのポートに JT_MESSAGE 型の UDP 受信接続を追加します。</li>
+  <li>ログ用パソコンは、アクセスポイントか RigDeck が接続したネットワークにある必要があります。</li>
+  <li><b>Send unsent</b>（Log タブ、タッチ画面のログブック）は、ログソフトがまだ受け取っていない交信をすべて送ります（例：移動運用の後）。<b>Send test to logger</b> は何も記録せずに接続を確かめます。</li>
+</ul>
+
+<h2 id="ssbcw">SSB / CW ロガー</h2>
+<figure><img src="img/screen-logger.png" width="1024" height="600" alt="SSB / CW ロガー画面：コールサイン、レポート、バンド、モードの欄と CW マクロボタン" loading="lazy"><figcaption>タッチ画面の SSB / CW ロガー。</figcaption></figure>
+<p>タッチ画面の <b>SSB/CW</b> ボタン、または <b>SSB / CW log</b> タブで、手動で行った交信を記録します（実運用テスト済み）。開くと FT8 の自動送信はオフになります。</p>
+<ul>
+  <li>周波数は入力するまで無線機に追従します。SSB / CW で、記録するまでのモードを選びます。</li>
+  <li>コールサイン、レポート、名前、メモを入力して <b>LOG</b> を押します。空のレポートは 59 か 599 で記録します。このバンドで交信済みのコールサインは赤で示します。</li>
+  <li><b>CW デコーダー</b> <span class="pill">BETA</span>：無線機が CW のとき、ロガーは無線機の CW ピッチ（Settings, <b>CW decoder pitch</b>、既定 700 Hz。Web ページにもピッチ欄があります）の信号をモールス符号から文字にして表示します。上下 200 Hz まで音を追い、相手の速度にも自動で追従します。文字をタップすると消去します。SK と CT は <code>&lt;SK&gt;</code> と <code>&lt;CT&gt;</code> と表示し、AR、BT、KN は <code>+</code>、<code>=</code>、<code>(</code> と符号が同じなので、そのように表示します。不明な符号は <code>#</code> です。ファーンズワース間隔では余分な空白が入ることがあり、最も遅い速度では速度をつかむまで最初の語が崩れることがあります。</li>
+  <li><b>遠隔運用</b> <span class="pill">BETA 1.1.26</span>（Web ページ、SSB / CW log タブ、Radio パネル）：
+    <ul>
+      <li><b>Listen</b> は無線機の受信音声をブラウザーで再生します。音量スライダー付き。ページはあなたのパソコンで使える最良の経路を選んで覚えます：ボードの TCP ポート 8002 からの WebSocket（8 kHz 音声、約 128 kbit/s、約 0.3 s 遅れ）、同じ内容の普通のダウンロード、または Web ページ自体への短いリクエスト（約 0.5 s 遅れ。「slower path」と表示）。3 秒以内に音声が来ない経路は飛ばします。Web 通信を検査するセキュリティソフト（例：Sophos）は速い経路を妨げることがあります。聞けるのは一度に 1 つのブラウザーで、新しいブラウザーが引き継ぎます。</li>
+      <li><b>同調</b>：ステップボタン（10 Hz〜1 kHz）、MHz で周波数を入力して Enter、または周波数の上でマウスホイールを回す（10 Hz。Shift で 100 Hz、Ctrl で 1 kHz）。</li>
+      <li><b>Filter</b> 幅、CW <b>pitch</b>、<b>break-in</b>（off / semi / full）、<b>preamp</b>、<b>ATT</b>、<b>NB</b>、<b>NR</b>、<b>AGC</b>、<b>RIT</b>。無線機自身の設定を表示します。フィルター幅、ピッチ、RIT は今のところ Icom 系（CI-V）の無線機（IC-705、IC-7100、Xiegu）で使えます。その他のボタンは無線機に機能があれば使えます（Icom、Yaesu）。</li>
+      <li><b>Send as I type</b>（Send CW の横）：語の後に空白を入力するたびに、その語を無線機のキーヤーに送ります。</li>
+      <li><b>Talk</b> <span class="pill">BETA 1.1.71</span>（Settings, Radio, <b>Talk (phone microphone): On</b>。既定はオフ）：ページを表示しているスマートフォンやパソコンのマイクを、無線機の USB サウンドチップ経由で無線機に送ります。SSB、AM、FM 用です（無線機が LSB、USB、AM、FM のとき。他のモードでは拒否します）。ブラウザーがマイクを許すのは<a href="#https">セキュアページ</a> <code>https://&lt;board&gt;/</code> だけです。通常のアドレスではボタンがその旨をリンク付きで表示します。そのモードで無線機が送信音声を USB から取る必要があります（無線機のメニューの設定）。多くの無線機では DATA モードだけがそう設定されています。<b>Hold to talk</b>（既定）：ボタンを押している間送信します。<b>Tap on, tap off</b>（ボタン横のメニュー。そのブラウザーに保存）：タップで送信、もう一度タップで停止。どちらでも、0.6 秒音声が来ないとき（ページを閉じた・隠した、接続が切れた）と 3 分後に RigDeck は送信を止めます。音質は電話程度（8 kHz）で、無線機には少なくとも 0.3 秒遅れて届きます（0.1 秒のブロック、Wi-Fi の途切れに備えボード上に 0.2 秒分を保持）。レベル：Settings, <b>Talk (microphone) level %</b>（既定 50）。無線機の ALC メーターを見て設定してください。コンソールログに Talk の各回が記録されます。</li>
+    </ul></li>
+  <li>6 つの <b>CW マクロ</b>ボタンは無線機のキーヤーで送信します（無線機は CW）。Settings で <code>Label|text</code> の形で編集します。<code>{CALL}</code>、<code>{RST}</code>、<code>{MYCALL}</code>、<code>{GRID}</code>、<code>{REF}</code> は自動で埋められます。</li>
+  <li>マクロを<b>長押し</b>すると繰り返します（例：CQ）。終わってから 3 秒後に再送し、全部で 99 回。Stop ボタンに進み具合が出ます（<b>Stop 5/99</b>）。Stop CW、他のマクロを押す（コールサイン未入力などでまだ送れないものでも）、文字を送る、モードを変える、無線機が CW でなくなる、周波数を変える、メッセージが終わった後にパドルや電鍵で自分で送信する、のいずれかで止まります。RigDeck はパドルを無線機の送信状態（1〜2 秒ごとに読む）から知るので、すぐ止めたいときは Stop CW か他のマクロを押してください。間隔の秒数と回数は Settings, CW にあります。</li>
+  <li><b>マクロセット</b>：6 つのマクロの名前付きセットを最大 8 つ（最初は General と POTA）。マクロボタンの横でセットを選びます：Web ページではリスト、タッチ画面では琥珀色のボタン（タップごとに次のセット）。Settings, CW の 6 つのマクロ欄は選んだセットです。<b>New set</b> は入力した名前（POTA、Field Day、コンテスト …）でそれらをコピーし、<b>Rename</b> と <b>Delete</b> は選んだセットに働きます。Settings では 6 つの欄の上にセット名が出ます。1.1.77-beta から、Web ページを開いている間にタッチ画面でセットを変えると、ページは新しいセットのマクロを欄に読み込み、古いセットの欄で行った Save は拒否します（何も保存しません）。あるセットのマクロが別のセットにコピーされることはありません。1.1.78-beta から、セットを変えると送信中の CW と繰り返しのマクロが止まります。</li>
+</ul>
+
+<h2 id="control">無線機操作画面</h2>
+<figure><img src="img/screen-radio.png" width="1024" height="600" alt="無線機操作画面：同調ステップ、バンド、モード、フィルター、レベルのスライダー" loading="lazy"><figcaption>無線機操作：同調、バンド、モード、フィルター、DSP とレベル。</figcaption></figure>
+<p>メイン画面の <b>Radio</b> でフロントパネルが開きます：10 Hz〜1 MHz の同調ステップ、テンキー（<b>Enter</b>）、160 m〜70 cm のバンド、モードと DATA、フィルター、ATT、プリアンプ、ノイズブランカーとノイズリダクション、ノッチ、AGC、コンプレッサー、VOX、AF と RF ゲイン・スケルチ・出力・マイクゲイン・NR レベルのスライダー。値は無線機から読み戻すので、画面は無線機のつまみに追従します。無線機が報告しない操作は灰色のままです。</p>
+<p><span class="pill">BETA</span> レベル操作の横に、無線機のメーターを表示します：S、Po、SWR、ALC、Icom（CI-V）の無線機では COMP、Id、Vd も。無線機自身の目盛りに対する割合です。Display style で選んだメーターのスタイルで描かれ、無線機が応答しないメーターは隠れます。メーターをタップすると全部を大きく表示します。送信中はメーターのバックライトが状態を示します：SWR は 2 未満で緑、2〜3 で琥珀色、3 を超えると赤。ALC、COMP、Id も同様です。Display style の <b>Knobs</b> で、レベル操作をスライダーかつまみにできます。</p>
+
+<figure><img src="img/screen-radio-meters.png" width="1024" height="600" alt="All meters ポップアップ：S、Po、SWR、ALC、COMP、Id、Vd を大きく表示" loading="lazy"><figcaption><b>All meters</b>：無線機が応答するすべてのメーターを大きく。</figcaption></figure>
+
+<h2 id="modes">FT-CW と PSK31</h2>
+<ul>
+  <li><b>FT-CW</b>（タッチ画面では CW）は RigDeck 独自のモードです：FT8 方式の交信を、機械で時間を合わせたモールス符号で送ります。同じ速度（Settings, FT-CW speed、既定 40 wpm）の RigDeck が 2 台必要です。FT8 より約 15 dB 強い信号が必要です。交信は CW として記録されます。バンドの様子の下の <b>CW decoder</b> の帯は、ウォーターフォールでタップした音をモールス符号から文字にして表示します。帯をタップすると消去します。</li>
+  <li><b>PSK31</b>（Web ページ）：ウォーターフォールの信号をクリックして文字を読み、入力して送信し、フォームで記録します。</li>
+</ul>
+
+<h2 id="aprs">APRS <span class="pill">BETA</span></h2>
+<p>タッチ画面か Web ページで、FT8 と FT4 の横の <b>APRS</b> を押します。RigDeck は無線機を APRS 周波数（Settings, APRS。既定 144.390 MHz、ヨーロッパは 144.800）の <b>FM + DATA</b> にし、無線機の音声から 1200 bps のパケットをデコードします。Icom と Yaesu の無線機では、RigDeck はモードを読み戻し、無線機が受け付けなければもう一度送ります。1.1.77-beta からは、無線機が FM + DATA でない間は APRS パケットを保留し（状態行にその旨を表示）、別のモードで送信されることはありません。タッチ画面では APRS 専用の画面が開きます（下記）。<b>Back</b> でメイン画面に戻り、そこの APRS の表示をタップすると再び開きます。</p>
+<ul>
+  <li><b>受信した局：</b>コールサイン、種類（車、家、デジピーター …）、あなたからの距離と方向、最後に受信した時刻、コメント、経由したデジピーター。通常・圧縮・Mic-E の位置を読み取ります。局をタップするとメッセージを書けます。</li>
+  <li><b>メッセージ：</b>相手の call-SSID と本文（最大 67 文字）を入力して Send を押します。相手局が受領確認するまで、30 秒間隔で最大 3 回送ります（✓ 受領）。あなた宛てのメッセージは表示され、無線機が接続されている間は受領確認を返します。</li>
+  <li><b>メールボックス</b>（1.1.79-beta から）：メッセージは 2 つの箱、<b>Inbox</b>（あなた宛て）と <b>Outbox</b>（送信済み）に入り、新しい順に合わせて最大 200 件です（いっぱいになると最も古いものが消えます）。microSD カード（RigDeck/mailbox.txt）に保存され再起動後も残ります。カードがなければ再起動までです。再起動前に送ったメッセージは再起動後に再送しません。タッチ画面ではメッセージをタップして選び（その局が To 欄に入り、返信できます）、<b>Delete</b>。Web ページでは横の ✕。<b>Delete all</b> は表示中の箱を空にします。削除は箱から出すだけで、受信・送信したすべてのパケットは APRS ログファイル（RigDeck/logs/aprs_YYYYMMDD.txt）に残ります。<b>Email</b> は表示中の箱をテキストメールで送ります（Settings, Log, Email。インターネットのある自宅ネットワーク）。<b>Share</b> はメッセージを文字としてスマートフォンの共有メニューで開きます（<a href="#https">セキュアページ</a>を参照）。Web ページは各箱の最新 25 件を表示し、Email と Share はすべてを送ります。<b>Clear lists</b> ではもうメールボックスは空になりません。</li>
+  <li><b>ビーコン：</b><b>TX が有効</b>な間、「Beacon interval」分ごと（既定 10。FT8 と同じく TX ウォッチドッグが効きます）と、<b>Send position now</b> ですぐに、あなたの位置を送ります。RigDeck はチャンネルが空くのを待ってから送信します。</li>
+  <li><b>SmartBeaconing</b>（Settings, APRS。既定はオフ）：移動局用です。GPS が速度と進路を報告している間（GPS モジュール、USB GPS、または無線機からの GPS 文）、ビーコンの間隔が速度に従います：時速 90 km 以上で 60 秒ごと、その間はゆっくりに（時速 45 km で 2 分ごと）、駐車中（時速 5 km 以下）は 30 分ごと。曲がるとすぐにビーコンを送るので、軌跡が道に沿います：速いときは 28 度を超える曲がり、ゆっくり走るときはより大きな角度（時速 15 km で約 55 度）、前のビーコンから少なくとも 15 秒後。これらの数値はすべて変更できます。GPS からの速度がないとき（固定位置、グリッドスクエア、無線機自身の GPS）は固定のビーコン間隔です。Beacon interval を 0 にすると、どちらの場合もビーコンはオフです。コンソールログに各ビーコンの理由が出ます（「SmartBeaconing at 72 km/h, course 265」や「SmartBeaconing: turn」）。</li>
+  <li><b>あなたの位置：</b>Settings に固定の緯度・経度があればそれ、なければ GPS：無線機自身の GPS（GPS 付きの IC-705、IC-9700、IC-905：RigDeck が 30 秒ごとに CI-V で問い合わせます。追加設定は不要。無線機の GPS がオンで測位している必要があります）、ボードの GPS モジュール、または無線機の 2 番目の USB ポートからの GPS 文。どれもなければグリッドスクエアの中心（数 km ずれます）。APRS 画面の上の行に、使っているものが表示されます。</li>
+  <li><b>Settings, APRS：</b>call-SSID（例：AC9HP-9。空ならコールサインを使用）、周波数、ビーコン間隔、シンボル、コメント、パス（既定 WIDE1-1,WIDE2-1）、FM のデビエーション用の音声レベル（30 % 前後から始め、デジピーターに中継されなければ上げ、パケットがデコードされなければ下げます）。</li>
+  <li>受信・送信したパケットは Web ページの「Packets heard and sent」に一覧され、microSD カードに日ごとに RigDeck/logs/aprs_YYYYMMDD.txt として書かれます（1 パケット 1 行、UTC 時刻、RX か TX）。1.1.56 から、これらのファイルを Web ページの Settings, Diagnostics, Log files からコンソールログと一緒にダウンロードできます。</li>
+</ul>
+<h3>タッチ画面の APRS</h3>
+<p><img src="img/screen-aprs-detail.png" alt="タッチ画面の APRS 地図：インディアナポリス周辺の郡と幹線道路" style="max-width:100%"></p>
+<figure><img src="img/screen-aprs-stations.png" width="1024" height="600" alt="タッチ画面の APRS 局一覧" loading="lazy"><figcaption>受信した局（サンプルデータ）。</figcaption></figure>
+<figure><img src="img/screen-aprs-messages.png" width="1024" height="600" alt="タッチ画面の APRS メッセージ：受信箱と送信箱" loading="lazy"><figcaption>メッセージ：Inbox と Outbox（サンプルデータ）。</figcaption></figure>
+
+<ul>
+  <li><b>Map：</b>位置付きで受信した局を、あなたの位置（金色の十字）の周りに、国、米国の州、カナダの州、湖、米国の郡、幹線道路の地図（Natural Earth 1:10m）上に表示します。<b>+</b> と <b>−</b> で範囲を 25〜1600 km にし、輪はその 4 分の 1 ごとです。郡と細い道路は 200 km 以下、幹線道路は 800 km 以下で表示します。最近 30 分に受信した局は明るい緑です。局をタップすると詳細を表示します。</li>
+<li><b>Stations：</b>同じ局を距離、方向、受信時刻、コメント付きの一覧で。タップすると選択します。</li>
+  <li><b>Messages：</b>あなた宛てとあなたからのメッセージ。To と Message をタップして入力し、Send。詳細パネルの <b>Message</b> は選んだ局を入れます。</li>
+  <li><b>地図の入手（1 回だけ）：</b>地図は約 3.5 MB なので RigDeck には組み込まず、microSD カードに置きます。置くまでは、地図には輪と局だけが表示されます。次のどれかで置けます：
+    <ul>
+      <li>RigDeck がインターネットのある自宅ネットワークにある間に（Settings, Wi-Fi）、APRS 画面で <b>Get map</b> をタップ。地図の下に進み具合が出ます。</li>
+      <li>Web ページの Settings, APRS：<b>Get the map from the RigDeck site</b>。ページを表示しているスマートフォンやパソコンがダウンロードするので、インターネットが必要です（例：RigDeck のアクセスポイントにつないだまま、モバイルデータを使うスマートフォン）。</li>
+      <li>どれかのパソコンで <a href="map/rigdeck-map.rdm">rigdeck-map.rdm</a> を一度ダウンロードし、Web ページで <b>Load a map file</b> を使うか、ファイルを microSD カードの <code>RigDeck</code> フォルダーにコピーして RigDeck を再起動します。</li>
+    </ul>
+    <b>Remove map</b> でカードから消します。microSD カードのない機器では輪と局だけを表示します。</li>
+  <li><b>Trail</b>（拡大縮小ボタンの下のボタン）：自局のビーコンを送った場所を結ぶ線と、各地点の点：デジピーターがそのビーコンを中継するのが聞こえたら<b>緑</b>（RigDeck は自分のパケットがデジピーター経由で戻るのを聞きます）、聞こえなければ<b>赤</b>。これで、ビーコンがデジピーターに届く場所と届かない場所が地図でわかります。RigDeck の起動以降、最大 1000 ビーコン（軌跡は再起動で消えます。送受信したすべてのパケットはカードの APRS ログファイルにあります）。中継を聞くには、その瞬間に RigDeck が APRS 周波数で受信している必要があるので、赤い点は「中継されなかった」とは限らず「戻りが聞こえなかった」という意味です。もう一度 Trail をタップすると隠します。</li>
+  <li><b>Map tracking</b>（Settings, APRS。1.1.79-beta から）：<b>Off</b>、<b>This unit only</b>、<b>This unit and APRS stations</b>。この機器の軌跡は GPS からの水色の線です（最短 5 秒ごと、25 m 動いたとき 1 点。最大 3000 点）。モードは問わず、APRS をオンにする必要はなく、そのためにビーコンを送ることもありません。固定位置やグリッドスクエアでは軌跡はできません。<b>This unit and APRS stations</b> では、受信した各局がその局を受信した場所を通る緑の線を描きます（1 局最大 200 点）。APRS の局が聞こえるのは RigDeck が APRS を受信している間だけです（APRS モード、または 2 番目の受信機での APRS）。追跡がオンで無線機が APRS でないとき、<b>Map ›</b>（運用画面の TX 音声行の右）で地図が開きます。Off にすると軌跡は消えます。再起動後には残りません。</li>
+  <li><b>Track call</b>：地図か一覧で局をタップし、<b>Track call</b>（タッチ画面）、または局一覧の <b>Track</b>（Web ページ）。地図追跡の設定にかかわらず、その局が動く間の軌跡を琥珀色で最大 1000 地点保ち、他の 300 局を受信してもその局は一覧に残ります。<b>Stop tracking</b> で終わります。Settings, APRS, <b>Tracked calls over a restart</b> が Yes でなければ再起動で追跡は終わります。Yes なら追跡中のコールサインと軌跡を microSD カード（RigDeck/tracked.txt）に保存し、再起動後に再び表示します。カードがなければ保存しません。<b>Clear lists</b> でも追跡中の局は残ります。</li>
+  <li>上のバーには Enable TX、HALT TX、<b>Beacon now</b> があり、チャンネルが混んでいるか、送信待ちのパケット数、次のビーコンの時刻を表示します。</li>
+</ul>
+<h3>FTX-1 の SUB で APRS、MAIN で FT8</h3>
+<p>Settings, APRS, <b>APRS on the second receiver</b>。RigDeck は MAIN で FT8、FT4、FT-CW、PSK31 のまま、無線機の右側の USB 音声チャンネル（デュアル受信の FTX-1 では SUB）から APRS をデコードします。APRS を見ている間も FT は動き続けます：タッチ画面では <b>APRS ›</b>（TX 音声行の右）で APRS 画面（地図、局、メッセージ。<b>Back</b> で戻る）、Web ページでは FT8 の一覧の下に APRS の欄が出ます。下の APRS ボタンは今までどおり無線機全体を APRS モードにします。</p>
+<ul>
+  <li><b>Receive：</b>SUB で APRS を受信するだけ。</li>
+  <li><b>Receive and transmit：</b>さらに、「Beacon interval」分ごとの位置ビーコン（最初はオンにしてから 1 分後）、あなたが送るメッセージ、あなた宛てのメッセージへの受領確認を SUB で送ります。FT が優先です：パケットはスロットの静かな終わり、FT の信号が終わった後（FT8 スロットの 13.0 秒、FT4 スロットの 5.2 秒）にだけ送り、次のスロットの 0.3 秒前に終わります。RigDeck の送信中は送らず、APRS チャンネルが空いているときだけです。そのために RigDeck は SUB を送信側にし（FT1）、送信し、MAIN を送信側に戻します（FT0）。FT8 自体は常に MAIN で送ります。ここのビーコンは Enable TX を待ちません。FT8 と FT4 のときだけ：無線機が CW の間（CW マクロや無線機のキーヤーが MAIN で送っているかもしれない）と、CW マクロの繰り返し中は送りません。送信中は、タッチ画面と Web ページの TX 行に送っている内容が出ます。例：「APRS on SUB: beacon」や「APRS on SUB: message to AK9R: hello」（1.1.58 から）。</li>
+  <li><b>無線機側：</b>デュアル受信で SUB を APRS 周波数（144.390 MHz）の FM + DATA に、SUB BAND MUTE をオフ、DATA（と FM）の MOD SOURCE を USB か AUTO に、無線機自身の APRS モデム（MODEM SELECT）をオフにして二重にビーコンを出さないようにします。RigDeck は SUB を同調しません：SUB の周波数とモードを確かめ、SUB が別の所にある間はログに 1 行書いて何も送りません。</li>
+  <li>SUB での送信は 2026-12-13 に初めて実運用で使いました（FTX-1、1.1.49-beta）：ビーコンが W9ICE-10 デジピーターで中継されました。</li>
+</ul>
+<div class="note">最初の実運用テスト（IC-705、2026-11-25）では、RigDeck は地元の通信をデコードし、そのビーコンはデジピーターで中継されました。他の無線機では音声レベルや FM データの設定の調整が必要かもしれません。</div>
+
+<h2 id="trainer">CW トレーナー <span class="pill">BETA</span></h2>
+<p>Web ページの <b>CW trainer</b> タブは無線機が不要で、モールス符号はブラウザーで鳴ります。速度、文字間隔（「Spacing as」に遅い速度を入れると、ファーンズワース式に文字の間が開きます）、音程、音量は上にあり、ブラウザーがそれらと進み具合を覚えます。</p>
+<ul>
+  <li><b>Characters：</b>瞬時の文字認識。1 文字が鳴るので、それを入力します。RigDeck は各回答の時間を計り、遅い文字や間違えた文字を多く出します。Koch（LCWO）順か A〜Z 順の 2 文字から始め、各文字が最近 5 回中 4 回正解で速ければ、次の文字が加わります。</li>
+  <li><b>Groups：</b>覚えた文字のランダムな組。書き取って Check を押します。</li>
+  <li><b>Words</b>（よく使う英単語、アマチュア無線の略語と Q 符号、または自分のリスト）と <b>Callsigns</b>（多くの国の架空のコールサイン）：1 つずつ入力して Enter。間違えるともう一度鳴ります。</li>
+  <li><b>QSO：</b>架空のラグチュー、POTA、コンテストのやり取りを書き取り、Show で語ごとに比べます。</li>
+  <li><b>Send：</b>スペースキーか大きなパッド（縦振れ電鍵）、または Z と X / 2 つのパッド（スクイズパドル）で送信の練習。RigDeck が送った符号をデコードし、速度を表示します。</li>
+  <li><b>タッチ画面では</b>（7 インチボード、1.1.30 から）：メイン画面の <b>Trainer</b> ボタンで同じ 6 ページが開きます。モールス符号はボード自身のスピーカー（ボード付属のスピーカーをスピーカー端子に）で鳴ります。Characters では出題中の文字のキーパッドで文字をタップします。Groups、Words、Callsigns、QSO は画面のキーボードを使います（1 ページ：数字、大文字と / ? . , =、シフトなし。チェックマークで回答を確認）。Send には大きな KEY パッド（縦振れ電鍵）か DIT と DAH のパッド（パドル。画面は一度に 1 本の指しか感じないので、両方を同時に押すスクイズはできません）。速度、間隔、音程、音量、文字の統計はボードに保存され、Web ページのもの（ブラウザーが保存）とは別です。</li>
+  <li><b>Display style</b> <span class="pill">BETA</span>（タッチ画面：Settings, Device, <b>Display style</b>、またはヘッダーのメーターをタップ）：任意の外観。既定は <i>Original</i> です。<b>Themes</b>：Original、<b>Claude's Choice</b>（ひとタップで全体の外観：温かみのあるグラファイトと銅色、ヘッダーにビンテージの琥珀色メーター、Radio ページにアルミのスカート付きつまみ。メーターとつまみはすぐに、色は再起動後に変わります）、Night red（夜間視力のための赤だけ）、Amber terminal、Green phosphor、Ocean、Walnut &amp; brass、High contrast、Daylight（日光の下用の明るいパネル）、Colour-blind safe（緑 / 赤の代わりに青 / オレンジ）。テーマは再起動後に有効です。<b>Meters</b>：ヘッダーの信号メーター（送信中は Po と細い音声レベルのバー、送信中の ALC）を、LED バーグラフ、ビンテージ琥珀色の針、黒い文字盤の針、円弧ダイヤル、LCD セグメント、ニキシー管の表示で。このページには SWR と ALC も含め全スタイルを、実際の値かデモで表示し、<b>Use</b> でヘッダーに使います。<b>Knobs</b>：試せる 3 種類のつまみ。最初のものはスピーカー音量を設定します。その下で、Radio ページ用にスライダーかつまみのスタイルの 1 つを選びます。</li>
+  <li><b>Orientation</b> <span class="pill">BETA</span>（タッチ画面：Settings, Device, <b>Orientation</b>）：ボードの置き方に合う絵をタップします：横置きで USB ケーブルが左（出荷時）か右、または縦置きでケーブルが上か下。画面表示とタッチは再起動後に回転します。縦置きでは、すべての画面に専用の縦長レイアウトがあります。</li>
+  <li><b>スピーカースイッチ</b>（メイン、SSB / CW、トレーナー画面の <b>Spkr on / Spkr off</b>）：無線機の受信音声をボードのスピーカーに出します。オンにすると <b>Speaker volume</b> スライダーが 3 秒間出ます（操作中は残り、動かすとその音量で聞こえます）。スイッチを長押しすると、スピーカーをオン・オフせずにスライダーを出します。</li>
+  <li><b>Radio sidetone：</b>Sound を「Radio sidetone」にすると、トレーナーを無線機から聞けます。RigDeck は無線機の <b>break-in をオフ</b>にし、無線機がオフと報告するまで待ちます。すると無線機のキーヤーはサイドトーンだけを出し、送信しません。ブラウザーの音に戻すと break-in を元に戻します。Icom と Yaesu の無線機。無線機は CW のままにし、最初は出力を下げてください。break-in がオフなので、無線機自身の電鍵やパドルでも練習できます。</li>
+</ul>
+<figure><img src="img/screen-style-meters.png" width="1024" height="600" alt="Display style の Meters ページ：SWR と ALC 付きの 6 種類のメータースタイル" loading="lazy"><figcaption>Display style, <b>Meters</b>：<b>Use</b> をタップするとそのスタイルをヘッダーに使います。</figcaption></figure>
+<figure><img src="img/screen-style-themes.png" width="1024" height="600" alt="Display style の Themes ページ：10 色のテーマ" loading="lazy"><figcaption>Display style, <b>Themes</b>。</figcaption></figure>
+<figure><img src="img/screen-orientation.png" width="1024" height="600" alt="Orientation ページ：横置きと縦置きのボードの 4 つの絵" loading="lazy"><figcaption>Settings, Device, <b>Orientation</b>：ボードに合う絵をタップします。</figcaption></figure>
+<figure style="max-width:340px"><img src="img/screen-radio-tall.png" width="600" height="1024" alt="縦長レイアウトの Radio ページ" loading="lazy"><figcaption>縦置きの Radio ページ。</figcaption></figure>
+<figure><img src="img/cwt-characters.png" width="1072" height="480" alt="CW トレーナーの Characters ページ：速度・間隔・音程の設定、書き取った文字と時間、出題中の文字と正解数・平均時間の一覧" loading="lazy"><figcaption>Characters：各文字の最近 5 回の回答と平均時間（サンプルの進み具合）。</figcaption></figure>
+<figure><img src="img/cwt-qso.png" width="1072" height="408" alt="CW トレーナーの QSO ページ：書き取ったラグチューを語ごとに比較、間違いは色付き" loading="lazy"><figcaption>QSO の書き取り。Show の後に語ごとに比較。</figcaption></figure>
+<figure><img src="img/cwt-send.png" width="1072" height="476" alt="CW トレーナーの Send ページ：スクイズパドルのパッドとデコードされた CQ CQ DE AC9HP AC9HP K" loading="lazy"><figcaption>パドルでの送信練習：送った符号をデコードし、速度を表示します。</figcaption></figure>
+
+<h2 id="listen">ブラウザーで聞く <span class="pill">BETA</span></h2>
+<p>バンドボタンの横の <b>Listen</b> ボタンで、無線機の受信音声をブラウザーで再生します。音量スライダー付き。<b>Stop</b> で終わります。音は約 0.5 秒遅れ、電話程度の狭い帯域（約 4 kHz まで）です。ボードの Wi-Fi を使うので、アクセスポイントか良好な自宅ネットワークで最もよく動きます。</p>
+
+<h2 id="time">時刻を保つ</h2>
+<p>RigDeck は、よい順に次のものから時計を合わせます：PPS 付き GPS モジュール、USB GPS 受信機、無線機の GPS、インターネット時刻、Web ページを表示しているブラウザー。再起動では時刻は残り、電源を切ると消えます。</p>
+<h3>ボードの GPS モジュール</h3>
+<p>3.3 V ロジックの NMEA モジュールならどれでも使えます。<b>PPS</b> 出力のあるもの（u-blox NEO-6M / NEO-M8N、ATGM336H など）は数ミリ秒以内のタイミングが得られ、インターネットは不要です。</p>
+<ul>
+  <li>配線：モジュールの <b>TX → GPIO3</b>、<b>PPS → GPIO4</b>、GND → GND、VCC → モジュールに合わせて 3.3 V か 5 V。</li>
+  <li>Settings, Clock：<b>GPS module on the header: On</b>、ボーレート（ほとんどのモジュールは出荷時 9600）とピン。保存して再起動します。Clock ランプに「gps-pps」と出ます。</li>
+</ul>
+<h3>USB GPS 受信機</h3>
+<p>u-blox の USB GPS「マウス」（VK172 G-Mouse、VK-162 など）は配線も設定も不要です（ESP32-P4 ボード）。</p>
+<ul>
+  <li>ボードの <b>USB-A ソケット</b>に挿します。無線機もそこにつなぐときは小さな USB ハブを使います。RigDeck が USB ホストになるのは USB-A ソケットだけで、USB-C ポートはパソコン用です。</li>
+  <li>空が見える所に置きます。測位すると Clock ランプに「gps-usb」と出て、APRS がその位置を使います。デコードに一定の DT のずれがあれば「GPS sentence delay」を調整します。</li>
+</ul>
+<h3>伝搬（Propagation）</h3>
+<p>タッチ画面右上の<b>時計</b>をタップします（1.1.87 から）。伝搬画面には、UTC の時刻と日付、グリッドスクエア（または GPS 位置）での日の出と日の入り、そこが昼か夜か、NOAA 宇宙天気予報センター（SWPC）の太陽フラックスと惑星 K 指数、80、60、40、30、20、17、15、12、10、6 m のバンド見通し（緑 Excellent / Good、琥珀色 Fair、赤 Poor）を表示します。見通しはこれらの数値と昼夜からの推定で、予報ではありません。6 m のスポラディック E の開けは予想しません。ボードは画面を最初に開いたとき、その後 3 時間ごとと <b>Refresh</b> をタップしたときに NOAA に問い合わせます。自宅ネットワークにある間だけです。更新に失敗すると、最後の正しい値が画面に残ります。右上の <b>GPS</b> で GPS と時計の状態が開きます。</p>
+<figure><img src="img/screen-prop.png" width="1024" height="600" alt="伝搬画面：UTC 時計、日の出と日の入り、太陽フラックスと K 指数、見通しで色分けした 10 のバンドタイル" loading="lazy"><figcaption>伝搬（サンプルの太陽データ：フラックス 132、K 1）。</figcaption></figure>
+<figure style="max-width:340px"><img src="img/screen-prop-tall.png" width="600" height="1024" alt="縦長レイアウトの伝搬画面" loading="lazy"><figcaption>縦置きの伝搬画面。</figcaption></figure>
+<h3>GPS と時計の状態</h3>
+<figure><img src="img/screen-gps.png" width="1024" height="600" alt="GPS と時計の状態画面" loading="lazy"><figcaption>GPS と時計の状態。</figcaption></figure>
+<p>タッチ画面右上の <b>Clock</b> ランプ（または時計、次に <b>GPS</b>）をタップするか、Web ページで Settings, <b>GPS / Clock</b> を開きます（1.1.30 から）。時計と APRS が今何を使っているかと、各 GPS 源の報告内容を表示します：測位（2D / 3D）、使用中と見えている衛星（GPS、GLONASS、Galileo、BeiDou）、HDOP、位置とグリッドスクエア、高度、速度、送られた時刻とその経過時間。状態の表示中、RigDeck は無線機の GPS ポートを開いたままにして、詳細を最新に保ちます。</p>
+<h3>位置：APRS とグリッドスクエア</h3>
+<p>位置は、ボードの GPS モジュール、USB GPS 受信機、または無線機の GPS（IC-705：内蔵 GPS。FTX-1 は RigDeck に時刻は渡しますが位置は渡しません）から得ます。<b>APRS</b> のビーコンは、Settings, APRS に固定の緯度・経度がなければ、最近 10 分の最新の測位を使います。どちらもなければグリッドスクエアの中心です。</p>
+<p><b>Grid from GPS</b>（Settings, Station。最初はオフ、1.1.30 から）：RigDeck が測位からグリッドスクエアを 6 文字で設定します（FT8 のメッセージには最初の 4 文字、ログには 6 文字すべて）。1 分に 1 回確かめ、グリッドを変えるのは交信の合間だけで、交信の途中には変えません。コンソールログに「grid: EM69WS from USB GPS (was EM69TS)」と出ます。グリッドを入力した固定局ではオフのままにしてください。</p>
+
+<h2 id="wifi">Wi-Fi</h2>
+<ul>
+  <li>ボードの Wi-Fi は <b>2.4 GHz だけ</b>です。</li>
+  <li>スマートフォンはインターネットのないアクセスポイントから離れがちです。Android では<b>接続を維持</b>を選び、RigDeck のネットワークでモバイルデータへの切り替えをオフに。iPhone では <b>Wi-Fi アシスト</b>をオフにします。</li>
+  <li>RigDeck が自宅ネットワークにあるとき、アクセスポイント名（または RigDeck-XXXXXX）をネットワーク名として使うので、ルーターの一覧で見つけやすくなります。</li>
+  <li>頻繁に切れるときは、ボードの Wi-Fi チップを更新します：Settings, Device, Wi-Fi chip, <b>Install latest from the internet</b>（ブラウザーが RigDeck のサイトからファイルをダウンロード）、または書き込みページのファイルを選びます。更新後、Wi-Fi チップの行は 3.1.0 になるはずです。</li>
+</ul>
+
+<h3 id="https">セキュアページ（https） <span class="pill">BETA 1.1.71</span></h3>
+<p>ブラウザーがセキュアなページでしか許さない機能があります：<b>Share current log</b>（Log タブ：スマートフォンからログをメールで送る）と <b>Talk</b>（マイク、SSB / CW タブ）。RigDeck のセキュアページ <code>https://&lt;board&gt;/</code> はボードのメモリーを使うので、どちらかが必要なときだけ動かします。それ以外はすべて今までどおり通常のアドレスを使います。</p>
+<ul>
+  <li><b>Share：</b>通常のページで <b>Share current log</b> を押します。ボードがセキュアページを起動し、ブラウザーが Log タブで開きます。そこで <b>Share current log</b> をタップするとスマートフォンの共有メニュー（メール、メッセージ、ドライブ …）が出ます。メニューを閉じるとページは通常のアドレスに戻り、ボードはセキュアページを止めます。使わずに開いたままなら、ページを閉じて 1 分後に自動で止まります。1.1.79-beta から、セキュアページには <b>Share the current log</b>（または APRS メッセージの横の <b>Share</b> からなら APRS の受信箱 / 送信箱）の欄が 1 つと <b>Share</b> ボタンが出ます。</li>
+  <li><b>タッチ画面の Share</b>（1.1.79-beta から）：Logbook 画面（現在のログ）と APRS メッセージの横（表示中の箱）の <b>Share</b>。タッチ画面はスマートフォンの共有メニューを直接開けないので、セキュアページを起動してそのアドレスを QR コードで表示します：スマートフォンのカメラで読み取り（スマートフォンは同じ自宅ネットワークか RigDeck のアクセスポイントに接続）、初回は証明書についてのブラウザーの警告を受け入れ、開いたページで <b>Share</b> をタップします。</li>
+  <li><b>メモリーが足りないときの Share</b>（1.1.82-beta から）：セキュアページにはボードの内部メモリーが約 12 kB 必要です。空きが少ないと、Share は送信（FT8 / FT4、CW、チューン）を止めて最大 5 秒待ち、やり直します。それでも足りなければ、空き容量と、RigDeck を再起動すれば空くことを表示します。</li>
+  <li><b>Talk：</b>Settings, Radio, <b>Talk (phone microphone): On</b>。オンの間はセキュアページが動き続け、SSB / CW タブに Talk ボタンがあります。使うにはページを <code>https://&lt;board&gt;/</code> で開きます（ボタンにリンクがあります）。オフ（既定）：Talk ボタンもセキュアページもありません。</li>
+  <li>各ボードは自分の証明書を作ります。アドレス（アクセスポイントと自宅ネットワーク）とネットワーク名を含み、800 日有効です。アドレスが変わるか古いものの期限が近づくと新しく作ります。ブラウザーが知っている認証局ではなくボード自身が署名するので、<b>証明書ごとに最初の訪問で警告が出ます</b>（「この接続ではプライバシーが保護されません」など）。一度受け入れてください：iPhone では<b>詳細を表示</b>、次に<b>この Web サイトを閲覧</b>。他では「詳細設定」、次に「続行」。接続は暗号化されています。警告はブラウザーが証明書の作成者を確かめられないと言っているだけです。</li>
+  <li>セキュアページでは <b>Listen</b> は遅い経路（短いリクエスト、約 0.5 秒遅れ）を使います。ブラウザーはセキュアなページからボードの通常のポート 8002 を使わせないためです。</li>
+</ul>
+
+<h3 id="login">セキュアログイン <span class="pill">BETA 1.1.72</span></h3>
+<p>既定はオフ：アクセスポイントか自宅ネットワークにいる人は誰でも Web ページを使えます。Settings, Device, Secure login, <b>Turn on (set a password)</b> でオンにします：ボードが<a href="#https">セキュアページ</a>を起動し、そこでパスワードを入力し（2 回、6 文字以上）、ページはログインした状態で通常のアドレスに戻ります。以後：</p>
+<ul>
+  <li>ページを開くと <b>Log in (secure page)</b> だけが出ます。セキュアページに移り（ブラウザーの警告を一度受け入れる）、パスワードを入力します。その後ページは通常のアドレスに戻り、ボードはセキュアページを止めます。パスワード自体が暗号化されずに送られることはありません。</li>
+  <li>ログインはそのブラウザーで <b>30 日間</b>続き、ボードを再起動しても有効です。<b>Log out everywhere</b> は自分のものも含めすべてのログインを終わらせます。<b>New password</b> も同じです。続けて 5 回パスワードを間違えると、30 秒間は試せません。</li>
+  <li><b>全局ページ：</b>各ボードのタイルに自分のログインボタンがあります。セキュアページを別ウィンドウで開き、ログイン後に閉じてタイルに引き渡します（そのブラウザーで 30 日間）。</li>
+  <li>ログインなしでも開いたままのもの：他の RigDeck が使うもの（互いを見つける、共有の交信済みリスト）と、全局ページの局の一覧。</li>
+  <li><b>パスワードを忘れたら：</b>7 インチ画面ボードでは、タッチ画面で Secure login をオフにします（Settings, Device）。NANO では、書き込みページから「erase」付きで RigDeck を入れ直します（設定も消えます）。</li>
+</ul>
+
+<h3 id="k0dog">QSL カード犬 K0DOG</h3>
+<p><img src="img/k0dog.png" alt="K0DOG：無線機の前のオペレーター、シーズー、PSE QSL のスタンプを押した QSL カード" style="max-width:100%"></p>
+<p>CW トレーナーのゲームです：<b>K0DOG</b>（CW trainer タブの右上。新しいタブで開きます）を押します。ゲームはファームウェアには含まれていません：RigDeck が初めて自宅ネットワークにつながったとき（起動から数分後）このサイトから microSD カードにダウンロードし、最新に保ちます。ボタンはそれがそろうと現れます。microSD カードがなければ K0DOG ボタンはありません。あなたの飼い主が運用中で、あなたは QSL カードを書く局の犬です。</p>
+<ul>
+  <li>QSO を聞きます：相手局は設定した音程で、飼い主は少し低い音で。相手局の<b>コールサイン</b>、<b>飼い主が送る RST</b>、無線機に表示された<b>バンド</b>を書き取ります（S メーターはレポートと一致します）。オペレーターの<b>名前</b>はボーナス点です。</li>
+  <li><b>SEND QSL</b>（または Enter）：コールサインが正しければ、犬が前足でカードに <b>PSE QSL</b> のスタンプを押し、郵便受けから送り出します。🔁 Replay で QSO をもう一度再生、👃 Sniff でコールサインの文字をもう 1 つ教えてくれます（点は減ります）。</li>
+  <li>レベル：Puppy（18 wpm の文字、ゆっくりした間隔、短い QSO）、Good dog（20 wpm のラグチュー）、Top dog（QTH 付き 25 wpm）、Contest（28 wpm、5NN TU）。</li>
+  <li>ゲームごとに違う犬で、シーズーかマルチーズが最も多く出ます。ときどき相手局が猫や犬のサイン入りの自分の QSL カードで返事をくれ、それはあなたの<b>アルバム</b>に入ります（見ている間はゲームが止まります）。アルバムは microSD カードに保存されます。</li>
+  <li>あなたのログのコールサインが登場します。☰ には音声（ブラウザーの音声合成で犬と飼い主が話す）、音程、飼い主の側を鳴らすかどうかがあります。</li>
+  <li><a href="k0dog.html">このブラウザーで遊ぶ</a>こともできます（アルバムはそのブラウザーに保存）。</li>
+</ul>
+
+<h2 id="packet">パケット通信 <span class="pill">BETA</span></h2>
+<p><img src="img/web-packet.png" alt="Packet タブ：BBS に接続中、下にモニター" style="max-width:100%"></p>
+<p>パケットは APRS のモデム（FM で 1200 bps AFSK）を使うので、まずモードを <b>APRS</b> にします。すると Web ページの <b>Packet</b> タブに次のものがあります：</p>
+<ul>
+  <li><b>Radio</b>：無線機をパケット周波数（Settings, APRS。変更しなければ 145.010 MHz）に同調するボタンと、APRS に戻すボタン。無線機が APRS 周波数から離れている間、APRS ビーコンは止まります。</li>
+  <li><b>Terminal</b>：BBS、ノード、他の局に接続し（AX.25 コネクトモード）、必要ならデジピーター経由で、自由に入力します。Disconnect で終わります。<b>Enable TX</b> がオンの間は相手局からもあなたに接続できます（キーボード対キーボード）。望まなければ Settings でオフにします。</li>
+  <li><b>Unproto</b>：誰にでも送る 1 回きりの UI フレーム（CQ、ビーコン）。必要ならデジピーター経由で。</li>
+  <li><b>Monitor</b>：TNC 風に、受信・送信したすべてのパケット。チェックを入れると APRS を隠します。</li>
+  <li><b>KISS TNC</b>：パソコンのソフト（Winlink Express、Pat、YAAC、APRSIS32、Linux AX.25 …）がネットワーク経由で RigDeck のアドレスの <b>TCP ポート 8001</b> に接続し、TNC として使います。それらが送るものは <b>Enable TX</b> がオンの間だけ送信されます。アクセスポイントでも自宅ネットワークでも使えます。</li>
+  <li>パケットの call-SSID は、Settings, APRS で設定しなければあなたのコールサインです。</li>
+  <li><b>BBS</b>（microSD カードが必要）：Settings, APRS で <b>Packet BBS</b> をオンにすると、RigDeck は自分の call-SSID（別に設定しなければパケットのコールサインに <b>-1</b>。例：AC9HP-1）の小さなメールボックスになります。モードが APRS で <b>Enable TX</b> がオンの間、同時に 3 局まで応答します。メッセージはカード（RigDeck/bbs）に 1 件 1 ファイルで保存され、再起動後も残ります。
+    <ul>
+      <li>利用者は <b>?</b>（ヘルプ）、<b>L</b>（一覧）、<b>LM</b>（自分宛て）、<b>LB</b>（掲示）、<b>R n</b>（読む）、<b>RM</b>（新着を読む）、<b>S call</b>（送る。件名の行、本文、1 行に <b>/EX</b> だけ）、<b>SB ALL</b>（掲示）、<b>K n</b>（自分のものを削除）、<b>I</b>、<b>J</b>（受信した局）、<b>B</b>（終了）を入力します。</li>
+      <li>個人宛てのメールは送り主と宛先にだけ表示され、掲示（ALL、QST、CQ 宛て）は全員に表示されます。</li>
+      <li>Packet タブの BBS 欄には接続中の局とすべてのメッセージが出ます。シスオペとして自分で読む、削除する、投稿することができます。</li>
+      <li>最大 500 件：いっぱいになると、最も古い掲示と既読のメールが場所を空けます。</li>
+    </ul>
+  </li>
+</ul>
+
+<h2 id="multi">全局を 1 つのウィンドウで <span class="pill">BETA</span></h2>
+<p>自宅ネットワークに RigDeck が複数あれば、1 つのブラウザーウィンドウにすべてを表示できます。それぞれが完全な Web ページで、すべてのボタンが使えます。</p>
+<ul>
+  <li><b>http://&lt;どれかの RigDeck のアドレス&gt;/multi</b> を開き（Settings, Device に「every RigDeck in one window」のリンクがあります）、<b>Find stations</b> を押します。同じ自宅ネットワークの RigDeck は互いを見つけるので（各機が 30 秒ごとにネットワークで名乗ります）、最初から一覧が自動で埋まります。<b>+ Add station</b> でアドレスから追加できます。最大 10 台。自分のアクセスポイントだけにある機器は見つかりません。</li>
+  <li><b>Columns</b> と <b>Size</b> で画面に合わせます。◀ ▶ で順序を変え、⤢（または局のタイトルバーをダブルクリック）で 1 局をウィンドウいっぱいに、Esc で戻り、↗ で専用のタブに開きます。局が応答している間は点が緑です。</li>
+  <li><b>状態の列：</b>ボタンの下に局ごとのランプがあり、10 秒ごとに確かめます：<b>緑</b>は無線機が接続され（USB、CAT、音声）時計が合って動作中、<b>琥珀色</b>は応答しているが確認が必要なものがある（マウスを重ねると内容が出ます）、<b>赤</b>は応答なし。バンドと、送信中の局には赤い <b>TX</b>、「all 4 OK」のようなまとめも表示します。ランプをクリックするとその局を探し、ダブルクリックでウィンドウいっぱいにします。各局のタイトルバーにファームウェアの版が出ます。（完全な状態には 1.1.10 以降が必要です。古いものは応答すれば緑になります。）</li>
+  <li>一覧はそのブラウザーに保存されます。<b>Stations…</b> で一覧をコピーする、別のブラウザーに貼り付ける、一覧を含むブックマーク用リンクをコピーする、ができます。</li>
+  <li>RigDeck の代わりに、パソコンのファイルからページを開くこともできます：<a href="multi.html" download>multi.html を保存</a>してダブルクリック。このサイトから直接は使えません：ブラウザーは https のページの中に通常の http のページを表示しないためです。</li>
+  <li>一覧が正しく保たれるよう、ルーターで機器に固定アドレスを与えてください（DHCP 予約）。</li>
+</ul>
+
+<h2 id="update">更新と設定ファイル</h2>
+<h3>Wi-Fi での更新</h3>
+<p>Settings, <b>Update RigDeck</b>：</p>
+<ul>
+  <li><b>Install latest Stable</b> か <b>Install latest Beta</b> で、書き込みサイトからリリースを取得します。ブラウザーにインターネットが必要なので、先にボードを自宅ネットワークにつないでください。</li>
+  <li><b>更新のお知らせ：</b>RigDeck のサイトに新しいリリースがあると、タッチ画面と Web ページに水色の箱が出て、今の版と新しい版を表示します。Web ページでは <b>Install</b> で更新を始め、タッチ画面では <b>OK</b> で次のリリースまで閉じます。RigDeck は起動時と、自宅ネットワークにある間は 1 日 1 回確かめます（ブラウザーにインターネットがあれば Web ページ自身も確かめます）。Stable のリリースを知らせます。新しい Beta も知りたければ <b>Beta release notice</b>（Settings, Device）にチェックを入れます。この欄は変更しなければ Beta 版でオン、Stable 版でオフです。</li>
+  <li><b>Install this file</b> はダウンロードした <code>rigdeck-x.y.z.bin</code> を使います。</li>
+</ul>
+<p>RigDeck は送信を止め、設定とログを残したまま約 1 分で再起動します。新しい版が起動しなければ、ボードは自動で前の版に戻ります。</p>
+<h3>設定のエクスポートとインポート <span class="pill">BETA</span></h3>
+<p>Web ページの Settings, Device, <b>Settings file</b>：</p>
+<ul>
+  <li><b>Export settings</b> はパスワード以外のすべての設定を、RigDeck の名前のテキストファイルに保存します。</li>
+  <li>別の RigDeck で <b>Import settings</b> を使うと、違う設定がすべて一覧されます。チェックしたものが適用されます。その機器固有のもの（名前、アクセスポイント、自宅ネットワーク、TX レベルとオフセット、画面、GPS のピン）は最初チェックが外れています。</li>
+</ul>
+
+<h2 id="trouble">困ったときは</h2>
+<div class="tbl"><table>
+  <thead><tr><th>症状</th><th>試すこと</th></tr></thead>
+  <tbody>
+    <tr><td>デコードされない</td><td>Audio ランプと Audio in メーター（ノイズで −30〜−10 dBFS）を確かめます。Clock ランプと DT の列も確かめます：DT が大きければ時計がずれています。</td></tr>
+    <tr><td>送信するが出力が出ない</td><td>無線機のメニュー <b>DATA MOD: USB</b>（Icom）。TX audio level か USB MOD レベルを上げます。No CAT ではサウンドカードの VOX を確かめます。</td></tr>
+    <tr><td>一部のバンドだけ、送信すると無線機が切れる</td><td>ケーブルへの RF の回り込みが最も考えられます：USB ケーブルの両端にフェライト（ミックス 31）、同軸ケーブルにチョーク、同軸から離した短い USB ケーブル。出力を下げても試してください。RigDeck は自動で再接続します。</td></tr>
+    <tr><td>IC-705：画面が暗くなり、ボードが再起動する</td><td>無線機の充電と USB 電源入力をオフにします（<a href="#radio">IC-705</a> を参照）。</td></tr>
+    <tr><td>無線機が見つからない</td><td>最大 1 分待つか、Settings, Radio で無線機のメーカー系統を選びます。USB シリアルケーブルは CP210x、CH340（1.1.0 から）、FTDI（1.1.30 から）のチップが必要です。シリアルポートにつないだ Kenwood TS-2000 には Settings, Radio, CAT cable RTS: On も必要です。</td></tr>
+    <tr><td>タッチ画面が反応しない、画面が止まった</td><td>1.1.77-beta から、ボードは制御ループかタッチ画面が 30 秒動かないことに気づき、どのタスクがどこで待っていたかを記録して、自動で再起動します。再起動後のコンソールログにその記録（「last crash: stall」）と直前の行があります。そのログを送ってください。1 分以内に再起動しなければ、電源を切らずにボードのリセットボタンを押してください。電源を切ると記録が消えます。</td></tr>
+    <tr><td>「Set your callsign and grid」</td><td>Settings, Station：RigDeck が送信するには両方が必要です。</td></tr>
+    <tr><td>microSD カードが使われない</td><td>FAT32 で、起動時に入っている必要があります。Settings, Device の Format microSD card を使ってください。</td></tr>
+    <tr><td>開発者にログを頼まれた</td><td>Settings, Device, <b>Copy the console log to the microSD card</b> をオンにします（Beta 版では既定でオン、Stable 版ではオフ）。ファイルはそこに一覧され、ダウンロードできます。保存されたパスワードはコンソールログでは **** と表示されます（1.1.56 から）。</td></tr>
+  </tbody>
+</table></div>
+
+<footer>RigDeck by AC9HP · MIT ライセンス · <a href="https://github.com/wrmichael/RigDeck">github.com/wrmichael/RigDeck</a> · 画面はサンプルの局です。</footer>
+</main>
+</div>
+<script>
+// Mark the section in view in the contents list.
+(()=>{const links=[...document.querySelectorAll("nav.toc a")],secs=links.map(a=>document.querySelector(a.getAttribute("href")));
+ if(!("IntersectionObserver" in window))return;
+ const io=new IntersectionObserver(es=>{es.forEach(e=>{if(e.isIntersecting){links.forEach(l=>l.classList.toggle("here",l.getAttribute("href")==="#"+e.target.id));}});},{rootMargin:"0px 0px -70% 0px"});
+ secs.forEach(s=>s&&io.observe(s));})();
+</script>
+</body>
+</html>
+
