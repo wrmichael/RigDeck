@@ -1,5 +1,11 @@
 # Changes
 
+## 1.1.88-beta
+- A tap that opens a screen no longer also taps the new screen: after a screen change the touch is ignored
+  until the finger has been lifted for 0.2 s (Wayne: the clock opened Propagation and then the GPS screen, its
+  GPS button being under the clock; Back then landed on the header meter, the Display style screen).
+- Propagation: the GPS button moved away from the clock's place.
+
 ## 1.1.87-beta
 - **Propagation screen** (touch screen, tap the clock): UTC time and date, sunrise and sunset and day or night at
   the grid, solar flux and K index from NOAA SWPC, and a band outlook from 80 m to 6 m (60 m included), green /

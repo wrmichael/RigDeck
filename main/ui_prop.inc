@@ -126,7 +126,7 @@ void buildPropScreen() {
     lv_obj_t* head = box(scrProp, 0, 0, W, 64, PAN);
     button(head, 10, 8, 104, 48, LV_SYMBOL_LEFT " Back", onCloseProp);
     label(head, 134, 18, f20, TXT, "Propagation");
-    button(head, W - 150, 8, 140, 48, "GPS " LV_SYMBOL_RIGHT, onOpenGps);
+    button(head, TALL ? 300 : 330, 8, 140, 48, "GPS " LV_SYMBOL_RIGHT, onOpenGps);   // not under the clock that opened this
     pClock = label(scrProp, 16, 76, f36, TXT, "");
     pSun = label(scrProp, 16, 124, f20, DIM, "");
     lv_obj_set_width(pSun, W - 32);

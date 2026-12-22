@@ -3098,6 +3098,31 @@ static void showSplash() {
     lv_timer_create([](lv_timer_t* tt) { splashFade(gSplash); lv_timer_delete(tt); }, 3500, nullptr);
 }
 
+// Touch through a screen change: a tap that opens a screen could "tap" again on the new one (Wayne, 1.1.87: clock ->
+// Propagation -> its GPS button under the same spot; Back -> main -> the header meter). After a screen starts to
+// load, the touch reads as released until the finger has been off the glass for 200 ms, so the new screen only
+// takes a fresh tap.
+static lv_indev_read_cb_t s_touchRead = nullptr;
+static bool s_touchHold = false;
+static uint32_t s_touchUp = 0;
+static void guardedRead(lv_indev_t* in, lv_indev_data_t* d) {
+    s_touchRead(in, d);
+    if (!s_touchHold) return;
+    if (d->state == LV_INDEV_STATE_PRESSED) s_touchUp = lv_tick_get();
+    else if (lv_tick_elaps(s_touchUp) >= 200) { s_touchHold = false; return; }
+    d->state = LV_INDEV_STATE_RELEASED;
+}
+static void touchGuardInstall() {
+    if (s_touchRead) return;
+    lv_indev_t* in = lv_indev_get_next(nullptr);
+    while (in && lv_indev_get_type(in) != LV_INDEV_TYPE_POINTER) in = lv_indev_get_next(in);
+    if (!in || !lv_indev_get_read_cb(in)) return;
+    s_touchRead = lv_indev_get_read_cb(in);
+    lv_indev_set_read_cb(in, guardedRead);
+    lv_display_add_event_cb(lv_display_get_default(), [](lv_event_t*) { s_touchHold = true; s_touchUp = lv_tick_get(); },
+                            LV_EVENT_SCREEN_LOAD_START, nullptr);
+}
+
 extern "C" void ui_create(void) {
     layoutInit();
     gContrast = g_app->cfg.contrast;
@@ -3283,6 +3308,7 @@ extern "C" void ui_create(void) {
     buildTrainerScreen();
     buildGpsScreen();
     buildPropScreen();
+    touchGuardInstall();
     buildLogMapScreen();
     lv_timer_create(refresh, 200, nullptr);
     lv_timer_create(refreshWaterfall, 125, nullptr);
