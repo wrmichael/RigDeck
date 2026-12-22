@@ -75,7 +75,10 @@ roadmap) and Claude Code on Wayne's PC (builds, flashing, crash lookups). Both p
   upright stall (LVGL task blocked in ppa_do_scale_rotate_mirror, blocking PPA rotate with no time limit) is fixed
   in 480e7e4: main/ppa_soft.c wraps that call (-Wl,--wrap) and rotates with the CPU. First trip on it: no stall,
   358 TX lines, 43 kB DMA-capable lowest; Wayne: screen "good". .103 crashed (ipc0, store access fault) while
-  restarting from 1.1.85 after its OTA; the second OTA installed. .103 and .68 are NANO boards.
+  restarting from 1.1.85 after its OTA; the second OTA installed. Again on 1.1.86 -> 1.1.87 (same PC 0x4fc1a572 in ROM, RA 0x4013c432,
+  task ipc0, "Store access fault"): only .103, only on the restart after an OTA; the retry works. Not looked up
+  in the matching ELF yet (build_nano was rebuilt); next time copy build_nano\rigdeck-nano.elf before an OTA.
+- 1.1.87-beta released as Beta 2026-12-22 (PC session): Propagation screen (ui_prop.inc, spacewx.cpp). .103 and .68 are NANO boards.
 - **Orientation (Wayne, 2026-12-21, 1.1.86-beta):** Settings, Device, Orientation: cables at the bottom / top
   (setting uiRotate 0 / 180, after a restart; display.c turns the picture with the LVGL adapter's software rotation
   and flips the touch mirror). Wayne also offered a build-time choice; told him a setting is better (no extra
