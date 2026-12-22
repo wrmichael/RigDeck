@@ -71,6 +71,11 @@ roadmap) and Claude Code on Wayne's PC (builds, flashing, crash lookups). Both p
   Radio::meterSeen / meterTried / metersShown hide meters a radio does not answer (Wayne: "if a radio ... does not
   support the meters they can be hidden"); setting uiCtl (sliders / knob style). COMP / Id / Vd shown as % of the
   radio's 0..241 scale: volts / amps per model not checked. Not yet seen with a real radio transmitting.
+- **1.1.86-beta released as Beta 2026-12-21 (PC session, 47d8670); all five boards on it.** The mobile unit's
+  upright stall (LVGL task blocked in ppa_do_scale_rotate_mirror, blocking PPA rotate with no time limit) is fixed
+  in 480e7e4: main/ppa_soft.c wraps that call (-Wl,--wrap) and rotates with the CPU. First trip on it: no stall,
+  358 TX lines, 43 kB DMA-capable lowest; Wayne: screen "good". .103 crashed (ipc0, store access fault) while
+  restarting from 1.1.85 after its OTA; the second OTA installed. .103 and .68 are NANO boards.
 - **Orientation (Wayne, 2026-12-21, 1.1.86-beta):** Settings, Device, Orientation: cables at the bottom / top
   (setting uiRotate 0 / 180, after a restart; display.c turns the picture with the LVGL adapter's software rotation
   and flips the touch mirror). Wayne also offered a build-time choice; told him a setting is better (no extra
