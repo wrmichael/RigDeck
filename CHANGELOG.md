@@ -1,5 +1,11 @@
 # Changes
 
+## 1.1.92-beta
+- FM repeaters: edit and add repeaters on the touch screen too (Wayne): **Edit** (the repeater tapped last) and
+  **Add** open a form with the keyboard: name, output frequency, offset (or transmit frequency for a split),
+  tone frequency, grid or latitude / longitude, comment; shift, tone and mode are buttons that step through
+  their choices.
+
 ## 1.1.91-beta
 - FM repeaters (Wayne): four **home** buttons across the top of the repeater screen for the repeaters used every
   day: select a repeater and press Home (the web page's Repeaters tab has a Home button on each row too); a tap

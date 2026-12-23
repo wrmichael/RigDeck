@@ -235,7 +235,7 @@ int main() {
         tap(438, 578);                                // "Plain CQ" (the POTA question, centred when tall)
         run(39);
         savePpm("test/out/ui/t1_main.ppm");
-        static const char* scr[] = {"radio", "settings", "device", "keyboard", "orient", "style", "aprs", "log", "logger", "trainer", "gps", "prop", "logmap", "logedit", "style_themes", "style_knobs", "trainer1", "trainer2", "trainer4", "trainer5", "rpt"};
+        static const char* scr[] = {"radio", "settings", "device", "keyboard", "orient", "style", "aprs", "log", "logger", "trainer", "gps", "prop", "logmap", "logedit", "style_themes", "style_knobs", "trainer1", "trainer2", "trainer4", "trainer5", "rpt", "rptedit"};
         for (const char* n : scr) {
             ui_open(n);
             run(2);
@@ -371,6 +371,11 @@ int main() {
     tap(200, 246);
     run(1);
     savePpm("test/out/ui/62_rpt_used.ppm");
+    tap(1024 - 4 * 112 + 50, 600 - 66 + 33);         // Edit (K9BBB still selected)
+    run(1);
+    savePpm("test/out/ui/63_rpt_edit.ppm");
+    tap(70, 32);                                      // Back
+    run(0.5);
     ui_open("main");
     run(1);
 

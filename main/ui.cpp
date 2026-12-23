@@ -130,6 +130,7 @@ void onOpenProp(lv_event_t*);
 void buildRptScreen();                            // FM repeaters (ui_rpt.inc)
 void onOpenRpt(lv_event_t*);
 void refreshRpt(bool force);
+void buildRptEditScreen();
 void refreshProp(bool force);
 void buildGpsScreen();                            // GPS and clock status (ui_gps.inc)
 void buildLogMapScreen();                         // contacts map (ui_logmap.inc)
@@ -2906,6 +2907,7 @@ void ui_open(const char* what) {                       // the simulator's screen
     else if (w == "gps") onOpenGps(nullptr);
     else if (w == "prop") onOpenProp(nullptr);
     else if (w == "rpt") onOpenRpt(nullptr);
+    else if (w == "rptedit") { onOpenRpt(nullptr); onRptEdit(nullptr); }
     else if (w == "main") lv_screen_load(scrMain);
     else if (w == "style") onOpenStyle(nullptr);
     else if (w == "style_themes" || w == "style_knobs") {
@@ -3323,6 +3325,7 @@ extern "C" void ui_create(void) {
     buildGpsScreen();
     buildPropScreen();
     buildRptScreen();
+    buildRptEditScreen();
     touchGuardInstall();
     buildLogMapScreen();
     lv_timer_create(refresh, 200, nullptr);
