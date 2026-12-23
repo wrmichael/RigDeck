@@ -135,6 +135,17 @@ static void savePpm(const char* path) {
 #define CONFIRM_Y 350
 #endif
 static App app;
+// Sample FM repeaters (made-up names, central Indiana frequencies) for the repeater screen's pictures.
+static void simRepeaters() {
+    app.rptImport("Location,Name,Frequency,Duplex,Offset,Tone,rToneFreq,cToneFreq,DtcsCode,DtcsPolarity,RxDtcsCode,CrossMode,Mode,TStep,Skip,Power,Comment,URCALL,RPT1CALL,RPT2CALL,DVCODE,Grid\n"
+                  "1,W9AAA,146.940000,-,0.600000,Tone,88.5,88.5,023,NN,023,Tone->Tone,FM,5.00,,50W,Downtown,,,,,EM69TS\n"
+                  "2,K9BBB,444.100000,+,5.000000,TSQL,100.0,131.8,023,NN,023,Tone->Tone,FM,5.00,,50W,,,,,,EM69TT\n"
+                  "3,N9CCC,147.120000,+,0.600000,Tone,107.2,88.5,023,NN,023,Tone->Tone,FM,5.00,,50W,North side,,,,,EM69UW\n"
+                  "4,W9DDD,53.130000,-,1.000000,Tone,107.2,88.5,023,NN,023,Tone->Tone,FM,5.00,,50W,6 m,,,,,EM79AQ\n"
+                  "5,K9EEE,29.620000,-,0.100000,,88.5,88.5,023,NN,023,Tone->Tone,FM,5.00,,50W,10 m,,,,,EN60\n"
+                  "6,W9FFF,224.500000,-,1.600000,Tone,103.5,88.5,023,NN,023,Tone->Tone,FM,5.00,,50W,1.25 m,,,,,EM69\n"
+                  "7,KB9GGG,145.330000,-,0.600000,Tone,151.4,88.5,023,NN,023,Tone->Tone,FM,5.00,,50W,No position given,,,,,\n", true);
+}
 static FakeRadio radio;
 static BandSim band;
 static bool answerMe = false;
@@ -212,6 +223,7 @@ int main() {
 
     ui_bind(&app);
     ui_create();
+    simRepeaters();
     if (tall) {                                       // upright: screenshots of each screen, no tapping script
         run(1);
         savePpm("test/out/ui/t0_start.ppm");
@@ -220,7 +232,7 @@ int main() {
         tap(438, 578);                                // "Plain CQ" (the POTA question, centred when tall)
         run(39);
         savePpm("test/out/ui/t1_main.ppm");
-        static const char* scr[] = {"radio", "settings", "device", "keyboard", "orient", "style", "aprs", "log", "logger", "trainer", "gps", "prop", "logmap", "logedit", "style_themes", "style_knobs", "trainer1", "trainer2", "trainer4", "trainer5"};
+        static const char* scr[] = {"radio", "settings", "device", "keyboard", "orient", "style", "aprs", "log", "logger", "trainer", "gps", "prop", "logmap", "logedit", "style_themes", "style_knobs", "trainer1", "trainer2", "trainer4", "trainer5", "rpt"};
         for (const char* n : scr) {
             ui_open(n);
             run(2);
@@ -248,10 +260,10 @@ int main() {
     CHECK(state().find("\"decId\":0,") == std::string::npos);       // something was decoded
 
     // Bottom bar: tap the 40 m band button -> radio retunes.
-    tap(520, 568);
+    tap(380 + 53 * 3 + 26, 568);                      // 40 m (band buttons from x 380, 53 px each)
     run(1);
     CHECK(radio.freq == 7074000);
-    tap(636, 568);                                    // back to 20 m
+    tap(380 + 53 * 5 + 26, 568);                                  // back to 20 m
     run(1);
     CHECK(radio.freq == 14074000);
 
@@ -350,6 +362,12 @@ int main() {
     ui_open("prop");                                  // Propagation (ham clock), NOAA values from the stub below
     run(2);
     savePpm("test/out/ui/60_prop.ppm");
+    ui_open("rpt");                                   // FM repeaters (sample list), then a tap on the second row
+    run(1);
+    savePpm("test/out/ui/61_rpt.ppm");
+    tap(200, 172);
+    run(1);
+    savePpm("test/out/ui/62_rpt_used.ppm");
     ui_open("main");
     run(1);
 
@@ -405,7 +423,7 @@ int main() {
     CHECK(radio.freq == 14200000);
     tap(70, 36);                                      // Back
     run(0.5);
-    tap(636, 568);                                    // 20 m on the operating screen: back to USB-D on the FT8 frequency
+    tap(380 + 53 * 5 + 26, 568);                                  // 20 m on the operating screen: back to USB-D on the FT8 frequency
     run(1.5);
     CHECK(radio.freq == 14074000 && radio.mode == 1 && radio.dataMode == 1);
     tap(10 + 78 * 2 + 39, 568);                       // CW mode button

@@ -11,4 +11,4 @@ target_compile_options(${COMPONENT_LIB} PRIVATE -Wno-error -Wno-format)
 # Compiled for size (the 7B image must fit the 3 MB factory partition). Not the per-sample signal processing
 # (aprs.cpp demodulator, ftx, psk31, cwx, dsp) nor mapdata (the map drawing): those stay at the speed setting.
 set_source_files_properties(dxhours.cpp bbs.cpp cat.cpp settings.cpp adif.cpp app.cpp ax25.cpp worked.cpp qso.cpp
-    peers.cpp civ.cpp nmea.cpp netlog.cpp PROPERTIES COMPILE_OPTIONS "-Os")
+    peers.cpp civ.cpp nmea.cpp netlog.cpp repeater.cpp PROPERTIES COMPILE_OPTIONS "-Os")

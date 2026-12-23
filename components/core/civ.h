@@ -86,6 +86,13 @@ public:
     void setUsbData();                                 // USB + DATA mode (USB-D), filter 1
     void ptt(bool on);                                 // sent ahead of anything queued
     void setRfPower(int percent);
+    // FM repeater (the repeater screen): receive frequency, FM, shift '+' / '-' (offHz) or none, CTCSS tone (tenths of Hz)
+    // as encode only (toneMode 1) or tone squelch (2), off (0). Returns what this radio could not be told ("" = all of it).
+    // Icom CI-V: 0F 10/11/12 duplex, 0D offset (100 Hz units, 3 BCD bytes, least significant first), 1B 00 / 1B 01
+    // tone (3 BCD bytes, most significant first), 16 42 / 16 43 tone / tone squelch on (Hamlib icom.c, IC-705 / IC-9700).
+    // Yaesu: OS0 shift, CN00nnn tone number (50 tones from 67.0 Hz), CT0 n (2 encode, 1 encode + decode) (Hamlib
+    // newcat.c, ftx1_ctcss.c); the offset stays the radio's own (its menu), as the menu numbers differ per model.
+    std::string setRepeater(uint64_t rxHz, char dup, uint64_t offHz, int toneMode, int toneDhz);
     void requestId();
 
     // Front-panel style control (the "radio" screen). Values are read back by polling while

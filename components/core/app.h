@@ -26,6 +26,7 @@
 #include "bbs.h"
 #include "worked.h"
 #include "dxhours.h"
+#include "repeater.h"
 
 enum DigiMode { DM_FT8 = 0, DM_FT4 = 1, DM_PSK31 = 2, DM_CW = 3, DM_APRS = 4 };   // DM_CW = "FT-CW": FT8-style contacts in Morse (cwx.h)
 
@@ -221,6 +222,13 @@ public:
     struct AprsMsgView { int64_t utc = 0; std::string from, to, text; bool out = false, acked = false; int tries = 0; uint32_t n = 0; };
     // The mailbox as text for an email: box "in", "out" or "" (both), oldest first. Empty: nothing in it.
     std::string aprsMailText(const std::string& box);
+    // FM repeaters (1.1.90-beta): a CHIRP CSV file (web page upload, or RigDeck/repeaters_import.csv on the card at
+    // start) added to the list, or replacing it. Returns the command reply (JSON).
+    std::string rptImport(const std::string& csv, bool replace);
+    std::string rptExport();                                      // the list as a CHIRP CSV file
+    struct RptRow { Repeater r; RptView v; };
+    // The touch screen's list: as rptView orders it, with a line about the radio and where distances are from.
+    std::vector<RptRow> rptRows(bool showHidden, std::string& head, int& hidden);
     struct AprsView {
         std::string me, src; bool havePos = false; double lat = 0, lon = 0;
         bool dcd = false, txEn = false; int queued = 0, nextS = -1; uint32_t freq = 0, seq = 0;
@@ -397,6 +405,17 @@ private:
     std::deque<AprsMsg> aprsMsgs_;
     uint32_t aprsMsgN_ = 0;
     void aprsMsgAdd(AprsMsg m);
+    // FM repeaters (Wayne, 2026-12-22): the operator's list, kept on the card as RigDeck/repeaters.csv (CHIRP CSV
+    // with RigDeck's Grid / Lat / Lon / Hidden columns); no card: until a restart. mtx_ held.
+    std::vector<Repeater> rpt_;
+    int rptNextId_ = 1;
+    std::string rptNote_;                                         // what the last "use" could not set on the radio
+    std::string rptPath() const { return logDir_ + "/repeaters.csv"; }
+    void rptSave();
+    void rptLoad();
+    void rptAddAll(std::vector<Repeater>& in, bool replace);
+    Repeater* rptFind(int id);
+    std::string rptJson(bool showHidden);
     std::string mailboxPath() const { return logDir_ + "/mailbox.txt"; }
     void mailboxSave();
     void mailboxLoad();

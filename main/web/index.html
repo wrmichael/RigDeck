@@ -181,7 +181,7 @@ table.imp th{color:var(--dim);font-weight:500}
 <button id="tl" type="button" title="Transmit status. While this page is open and in view you count as present; tap to restart the watchdog after it was hidden."><i></i><i></i><i></i><span>TX off</span></button>
 <div id="txline"></div>
 <nav>
-  <button data-tab="op" class="on">Operate</button><button data-tab="qlog">SSB / CW log</button><button data-tab="log">Log</button><button data-tab="cwt">CW trainer</button><button data-tab="pkt">Packet</button><button data-tab="set">Settings</button>
+  <button data-tab="op" class="on">Operate</button><button data-tab="qlog">SSB / CW log</button><button data-tab="log">Log</button><button data-tab="cwt">CW trainer</button><button data-tab="pkt">Packet</button><button data-tab="rpt">Repeaters</button><button data-tab="set">Settings</button>
 </nav>
 <main>
 <section id="tab-op">
@@ -466,6 +466,38 @@ table.imp th{color:var(--dim);font-weight:500}
     <pre id="pkMon" style="height:260px;overflow:auto;background:#0b1014;border:1px solid var(--line);border-radius:6px;padding:8px;margin:0;font:12.5px/1.35 var(--mono);white-space:pre-wrap;word-break:break-all"></pre>
   </div>
 </section>
+<section id="tab-rpt" class="hide">
+  <div class="pan" style="margin-bottom:10px">
+    <h3>FM repeaters</h3>
+    <div id="rpHead" class="dim" style="margin-bottom:6px"></div>
+    <div class="row" style="flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px">
+      <label class="btnlike"><input type="file" id="rpFile" accept=".csv,text/csv,text/plain" style="display:none"><span role="button" tabindex="0" id="rpFileB">Load a CHIRP CSV file…</span></label>
+      <label><input type="checkbox" id="rpReplace"> replace the list</label>
+      <a href="/repeaters.csv" download>Download the list (CHIRP CSV)</a>
+      <label><input type="checkbox" id="rpHid"> show hidden</label>
+      <button type="button" id="rpNew">Add a repeater</button>
+    </div>
+    <div class="dim" style="margin-bottom:6px">Click a repeater to set the radio to it (frequency, FM, shift, offset, tone). CHIRP: File, Export; RepeaterBook: its CHIRP export. CHIRP files have no positions: give a repeater a grid square (or latitude, longitude) and it is listed by distance. Repeaters the radio cannot receive are not listed.</div>
+    <div class="tblwrap"><table class="aprs"><thead><tr><th>Name</th><th class="n">MHz</th><th>Shift</th><th>Tone</th><th>Band</th><th class="n">km</th><th>Position</th><th></th><th></th></tr></thead><tbody id="rpRows"></tbody></table></div>
+    <div id="rpNote" class="dim" style="margin-top:6px"></div>
+  </div>
+  <div class="pan" id="rpEdit" hidden>
+    <h3 id="rpEditH">Add a repeater</h3>
+    <div class="row" style="flex-wrap:wrap;gap:8px">
+      <label>Name <input id="rpName" size="12"></label>
+      <label>Output MHz <input id="rpRx" size="10" inputmode="decimal"></label>
+      <label>Shift <select id="rpDup"><option value="">simplex</option><option value="-">−</option><option value="+">+</option><option value="split">split</option><option value="off">receive only</option></select></label>
+      <label><span id="rpOffL">Offset MHz</span> <input id="rpOff" size="9" inputmode="decimal"></label>
+      <label>Tone <select id="rpTone"><option value="">none</option><option value="Tone">Tone (encode)</option><option value="TSQL">Tone squelch</option></select></label>
+      <label>Tone Hz <input id="rpRt" size="6" inputmode="decimal" value="88.5"></label>
+      <label>Mode <select id="rpMode"><option>FM</option><option>NFM</option><option>AM</option></select></label>
+      <label>Grid or lat, lon <input id="rpPos" size="14"></label>
+      <label>Comment <input id="rpCm" size="24"></label>
+    </div>
+    <div class="row" style="gap:8px;margin-top:8px"><button type="button" id="rpSave">Save</button><button type="button" id="rpCancel">Cancel</button></div>
+  </div>
+</section>
+
 <section id="tab-set" class="hide">
   <div class="subnav" id="setNav"><button type="button" data-st="station">Station</button><button type="button" data-st="radio">Radio</button><button type="button" data-st="ft8">FT8</button><button type="button" data-st="cw">CW</button><button type="button" data-st="aprs">APRS / Packet</button><button type="button" data-st="log">Logging</button><button type="button" data-st="gps">GPS / Clock</button><button type="button" data-st="net">Network</button><button type="button" data-st="dev">Device</button><button type="button" data-st="diag">Diagnostics</button></div>
   <div class="pan">
@@ -785,6 +817,66 @@ async function cmd(c,args){
     return j;
   }catch(e){banner("No connection to the device");return {ok:false};}
 }
+
+// ---- FM repeaters ----
+const RP={list:[],edit:0};
+function rpMhz(hz){return (hz/1e6).toFixed(4);}
+function rpShift(r){return r.dup==="+"||r.dup==="-"?r.dup+(r.off/1e6).toString():r.dup==="split"?"split "+rpMhz(r.tx):r.dup==="off"?"RX only":"simplex";}
+function rpToneT(r){const t=r.tm===2?r.ct:r.rt;return r.tm===1?"T "+(t/10).toFixed(1):r.tm===2?"TSQ "+(t/10).toFixed(1):r.tm===3?"other":"";}
+async function rpLoad(){
+  if(demo) return;
+  let j;try{j=await (await fetch("/api/cmd",{method:"POST",body:new URLSearchParams({c:"rptlist",hidden:$("rpHid").checked?"1":"0"})})).json();}catch(e){return;}
+  if(!j.ok) return;
+  RP.list=j.list;
+  $("rpHead").textContent=(j.radio?j.radio+(j.known?": the repeaters it can receive":": bands not known to RigDeck, every repeater listed"):"No radio connected: every repeater listed")+
+    (j.from?", distances from "+j.from:"")+" · "+j.total+" in the list"+(j.hidden?", "+j.hidden+" hidden":"")+(j.card?"":" · no microSD card: kept until a restart");
+  $("rpRows").innerHTML=j.list.map(r=>`<tr data-id="${r.id}" style="cursor:pointer${r.hid?";opacity:.55":""}"><td>${esc(r.name||"-")}${r.rxonly?' <span class="dim">RX only</span>':""}</td><td class="n">${rpMhz(r.rx)}</td><td>${esc(rpShift(r))}</td><td>${rpToneT(r)}</td><td>${esc(r.band)}</td><td class="n">${r.km>=0?(r.km<10?r.km.toFixed(1):Math.round(r.km)):""}</td><td>${esc(r.pos)}</td>`+
+    `<td><button type="button" data-ed="${r.id}">Edit</button> <button type="button" data-hd="${r.id}" data-v="${r.hid?0:1}">${r.hid?"Unhide":"Hide"}</button></td><td><button type="button" data-dl="${r.id}">✕</button></td></tr>`).join("")||
+    '<tr><td colspan="9" class="dim">No repeaters. Load a CHIRP CSV file or add one.</td></tr>';
+}
+$("rpHid").onchange=rpLoad;
+$("rpRows").addEventListener("click",async e=>{
+  const b=e.target.closest("button");
+  if(b&&b.dataset.ed){rpOpen(RP.list.find(x=>x.id==b.dataset.ed));return;}
+  if(b&&b.dataset.hd){await cmd("rpthide",{id:b.dataset.hd,v:b.dataset.v});rpLoad();return;}
+  if(b&&b.dataset.dl){const r=RP.list.find(x=>x.id==b.dataset.dl);if(r&&confirm("Delete "+(r.name||rpMhz(r.rx))+"?")){await cmd("rptdel",{id:b.dataset.dl});rpLoad();}return;}
+  const tr=e.target.closest("tr[data-id]");if(!tr) return;
+  const r=RP.list.find(x=>x.id==tr.dataset.id);
+  const j=await cmd("rptuse",{id:tr.dataset.id});
+  if(j.ok) $("rpNote").textContent="Radio set to "+(r?(r.name||"")+" "+rpMhz(r.rx)+" MHz":"the repeater")+(j.note?" ("+j.note+")":"");
+});
+function rpOpen(r){
+  RP.edit=r?r.id:0;
+  $("rpEditH").textContent=r?"Edit "+(r.name||rpMhz(r.rx)):"Add a repeater";
+  $("rpName").value=r?r.name:"";$("rpRx").value=r?rpMhz(r.rx):"";$("rpDup").value=r?r.dup:"-";
+  $("rpOff").value=r?(r.dup==="split"?rpMhz(r.tx):r.dup==="+"||r.dup==="-"?(r.off/1e6).toString():""):"0.6";
+  $("rpTone").value=r?(r.tm===1?"Tone":r.tm===2?"TSQL":""):"";$("rpRt").value=r?((r.tm===2?r.ct:r.rt)/10).toFixed(1):"88.5";
+  $("rpMode").value=r&&["FM","NFM","AM"].includes(r.mode)?r.mode:"FM";$("rpPos").value=r?r.pos:"";$("rpCm").value=r?r.cm:"";
+  rpDupL();$("rpEdit").hidden=false;$("rpName").focus();
+}
+function rpDupL(){$("rpOffL").textContent=$("rpDup").value==="split"?"Transmit MHz":"Offset MHz";}
+$("rpDup").onchange=rpDupL;
+$("rpNew").onclick=()=>rpOpen(null);
+$("rpCancel").onclick=()=>{$("rpEdit").hidden=true;};
+$("rpSave").onclick=async()=>{
+  const t=$("rpRt").value;
+  const a={name:$("rpName").value,rx:$("rpRx").value,dup:$("rpDup").value,off:$("rpOff").value,tone:$("rpTone").value,rt:t,ct:t,mode:$("rpMode").value,pos:$("rpPos").value,cm:$("rpCm").value};
+  if(RP.edit) a.id=RP.edit;
+  const j=await cmd(RP.edit?"rptedit":"rptadd",a);
+  if(j.ok){$("rpEdit").hidden=true;rpLoad();}
+};
+$("rpFileB").onclick=()=>$("rpFile").click();
+$("rpFileB").onkeydown=e=>{if(e.key==="Enter"||e.key===" ")$("rpFile").click();};
+$("rpFile").onchange=async()=>{
+  const f=$("rpFile").files[0];if(!f) return;
+  $("rpNote").textContent="Loading "+f.name+" …";
+  try{
+    const r=await fetch("/api/rptimport"+($("rpReplace").checked?"?replace=1":""),{method:"POST",body:await f.text()});
+    const j=await r.json();
+    $("rpNote").textContent=j.ok?f.name+": "+j.n+" repeater(s) loaded"+(j.skipped?", "+j.skipped+" not FM skipped":"")+", "+j.total+" in the list"+(j.note?" ("+j.note+")":""):"Not loaded: "+(j.err||"error");
+  }catch(e){$("rpNote").textContent="Not loaded: no connection to the device";}
+  $("rpFile").value="";rpLoad();
+};
 let bannerT=0;
 function banner(t){const b=$("banner");b.textContent=t;b.style.display=t?"block":"none";clearTimeout(bannerT);if(t)bannerT=setTimeout(()=>banner(""),6000);}
 function hhmmss(ms){return new Date(ms).toISOString().substr(11,8);}
@@ -1098,7 +1190,8 @@ wf.addEventListener("click",e=>{
 document.querySelector("nav").addEventListener("click",e=>{
   const t=e.target.dataset.tab; if(!t) return;
   document.querySelectorAll("nav button").forEach(b=>b.className=b.dataset.tab===t?"on":"");
-  ["op","qlog","log","cwt","pkt","set"].forEach(x=>$("tab-"+x).classList.toggle("hide",x!==t));
+  ["op","qlog","log","cwt","pkt","rpt","set"].forEach(x=>$("tab-"+x).classList.toggle("hide",x!==t));
+  if(t==="rpt") rpLoad();
   if(t!=="cwt") ctStop();
   if(t==="log"&&!LG.edit) lgLoad();
   if(t==="set"){ loadConsoleLogs(); mapInfo(); }

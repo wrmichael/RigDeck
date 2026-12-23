@@ -100,6 +100,7 @@ void App::begin(const std::string& dataDir, const std::string& logDir) {
     alcLoad();
     trackedLoad();
     mailboxLoad();
+    rptLoad();
     radio.addr = (uint8_t)cfg.civAddr;
     seq.now = [] { return clk::utcMs(); };
     seq.workedBefore = [this](const std::string& call) {        // called with mtx_ held
@@ -1693,6 +1694,128 @@ void App::mailboxSave() {
     remove(path.c_str());
     rename(tmp.c_str(), path.c_str());
 }
+// ---- FM repeaters --------------------------------------------------------------------------------------------
+static std::string readAll(const std::string& path, size_t max) {
+    FILE* f = fopen(path.c_str(), "r");
+    if (!f) return {};
+    std::string s;
+    char b[1024];
+    size_t n;
+    while ((n = fread(b, 1, sizeof b, f)) > 0 && s.size() < max) s.append(b, n);
+    fclose(f);
+    return s;
+}
+void App::rptSave() {
+    if (!logOnSd_) return;                                         // no card: the list lasts until a restart
+    std::string path = rptPath(), tmp = path + ".new";
+    remove(tmp.c_str());
+    if (rpt_.empty()) { remove(path.c_str()); return; }
+    if (!appendFile(tmp, rptToChirp(rpt_))) return;
+    remove(path.c_str());
+    rename(tmp.c_str(), path.c_str());
+}
+void App::rptAddAll(std::vector<Repeater>& in, bool replace) {
+    if (replace) rpt_.clear();
+    for (auto& r : in) {
+        bool dupe = false;                                         // the same repeater again: its row is updated
+        for (auto& o : rpt_)
+            if (o.rxHz == r.rxHz && o.name == r.name) {
+                int id = o.id; bool hid = o.hidden, pos = o.hasPos; double la = o.lat, lo = o.lon; std::string g = o.grid;
+                o = r; o.id = id;
+                if (!r.hasPos && pos) { o.hasPos = true; o.lat = la; o.lon = lo; o.grid = g; }   // keep a position given by hand
+                o.hidden = hid || r.hidden;
+                dupe = true;
+                break;
+            }
+        if (!dupe) { r.id = rptNextId_++; rpt_.push_back(r); }
+    }
+}
+void App::rptLoad() {
+    rpt_.clear();
+    if (!logOnSd_) return;
+    std::vector<Repeater> in;
+    int skipped = 0;
+    std::string why, t = readAll(rptPath(), 1 << 20);
+    if (!t.empty() && rptParseChirp(t, in, skipped, why)) rptAddAll(in, true);
+    std::string imp = logDir_ + "/repeaters_import.csv";          // a CHIRP file copied onto the card by hand
+    t = readAll(imp, 1 << 20);
+    if (!t.empty()) {
+        if (rptParseChirp(t, in, skipped, why)) {
+            rptAddAll(in, false);
+            rptSave();
+            logLine("repeaters: " + std::to_string(in.size()) + " from repeaters_import.csv" + (skipped ? " (" + std::to_string(skipped) + " not FM, skipped)" : ""));
+        } else logLine("repeaters: repeaters_import.csv not read: " + why);
+        std::string done = imp + ".done";
+        remove(done.c_str());
+        rename(imp.c_str(), done.c_str());
+    }
+    if (!rpt_.empty()) logLine("repeaters: " + std::to_string(rpt_.size()) + " on the card");
+}
+Repeater* App::rptFind(int id) {
+    for (auto& r : rpt_) if (r.id == id) return &r;
+    return nullptr;
+}
+std::string App::rptImport(const std::string& csv, bool replace) {
+    std::vector<Repeater> in;
+    int skipped = 0;
+    std::string why;
+    if (!rptParseChirp(csv, in, skipped, why)) return "{\"ok\":false,\"err\":" + jstr(why) + "}";
+    std::lock_guard<std::mutex> lk(mtx_);
+    rptAddAll(in, replace);
+    rptSave();
+    logLine("repeaters: " + std::to_string(in.size()) + " imported" + (replace ? " (list replaced)" : "") + (skipped ? ", " + std::to_string(skipped) + " not FM skipped" : ""));
+    return "{\"ok\":true,\"n\":" + std::to_string(in.size()) + ",\"skipped\":" + std::to_string(skipped) + ",\"total\":" + std::to_string(rpt_.size()) +
+           (logOnSd_ ? "" : ",\"note\":\"no microSD card: kept until a restart\"") + "}";
+}
+std::string App::rptExport() {
+    std::lock_guard<std::mutex> lk(mtx_);
+    return rptToChirp(rpt_);
+}
+std::vector<App::RptRow> App::rptRows(bool showHidden, std::string& head, int& hidden) {
+    std::lock_guard<std::mutex> lk(mtx_);
+    double la = 0, lo = 0;
+    std::string src;
+    bool me = aprsMyPos(la, lo, src);
+    std::string model = radio.connected() ? radio.modelName() : "";
+    RadioFm fm = radioFm(model);
+    std::vector<RptRow> out;
+    for (auto& v : rptView(rpt_, fm, me, la, lo, showHidden)) out.push_back({rpt_[v.idx], v});
+    hidden = 0;
+    for (auto& r : rpt_) if (r.hidden) hidden++;
+    head = model.empty() ? "No radio connected: every repeater shown" : !fm.known ? model + ": bands not known to RigDeck, every repeater shown"
+         : !fm.rx ? model + " has no FM" : model + ": repeaters it can receive";
+    if (me) head += ", distance from " + src;
+    if (!logOnSd_) head += " (no microSD card: the list lasts until a restart)";
+    return out;
+}
+std::string App::rptJson(bool showHidden) {
+    double la = 0, lo = 0;
+    std::string src;
+    bool me = aprsMyPos(la, lo, src);
+    std::string model = radio.connected() ? radio.modelName() : "";
+    RadioFm fm = radioFm(model);
+    auto v = rptView(rpt_, fm, me, la, lo, showHidden);
+    int hidden = 0;
+    for (auto& r : rpt_) if (r.hidden) hidden++;
+    char b[160];
+    std::string o = "{\"ok\":true,\"radio\":" + jstr(model) + ",\"known\":" + (fm.known ? "true" : "false") +
+                    ",\"total\":" + std::to_string(rpt_.size()) + ",\"hidden\":" + std::to_string(hidden) +
+                    ",\"card\":" + (logOnSd_ ? "true" : "false") + ",\"from\":" + jstr(me ? src : "") + ",\"note\":" + jstr(rptNote_) + ",\"list\":[";
+    for (size_t i = 0; i < v.size(); i++) {
+        const Repeater& r = rpt_[v[i].idx];
+        const char* dup = r.dup == '+' ? "+" : r.dup == '-' ? "-" : r.dup == 's' ? "split" : r.dup == 'o' ? "off" : "";
+        snprintf(b, sizeof b, "%s{\"id\":%d,\"rx\":%llu,\"tx\":%llu,\"off\":%llu,\"tm\":%d,\"rt\":%d,\"ct\":%d,\"km\":%.1f,\"rxonly\":%s,\"hid\":%s,",
+                 i ? "," : "", r.id, (unsigned long long)r.rxHz, (unsigned long long)r.txHz(), (unsigned long long)r.offHz, r.toneMode, r.rTone, r.cTone,
+                 v[i].km, v[i].rxOnly ? "true" : "false", r.hidden ? "true" : "false");
+        o += b;
+        std::string pos = r.grid;
+        if (r.hasPos && pos.empty()) { snprintf(b, sizeof b, "%.5f, %.5f", r.lat, r.lon); pos = b; }
+        o += "\"dup\":" + jstr(dup) + ",\"name\":" + jstr(r.name) + ",\"mode\":" + jstr(r.mode) + ",\"cm\":" + jstr(r.comment) +
+             ",\"band\":" + jstr(rptBandName(r.rxHz)) + ",\"pos\":" + jstr(pos) + "}";
+    }
+    return o + "]}";
+}
+
 void App::mailboxLoad() {
     aprsMsgs_.clear();
     if (!logOnSd_) return;
@@ -2746,6 +2869,59 @@ std::string App::command(const std::string& c, const std::map<std::string, std::
         if (c == "rmode") radio.setMode((uint8_t)strtol(arg(a, "m").c_str(), nullptr, 16), (uint8_t)atoi(arg(a, "fil", "1").c_str()));
         else if (c == "rdata") radio.setData(arg(a, "v") == "1");
         else radio.vfo((uint8_t)strtol(arg(a, "v").c_str(), nullptr, 16));
+        return ok();
+    }
+    // ---- FM repeaters ----
+    if (c == "rptlist") return rptJson(arg(a, "hidden") == "1");
+    if (c == "rptuse") {
+        Repeater* r = rptFind(atoi(arg(a, "id").c_str()));
+        if (!r) return err("no such repeater");
+        if (txState_ == ST_TX) return err("not while transmitting");
+        if (!radio.connected() && radio.proto.load() != RP_NONE) return err("no radio connected");
+        seq.txEnabled = false;                                       // no automatic transmissions in FM
+        seq.clearQso();
+        modeWant_ = 0;                                               // FM is the operator's choice: no USB-D re-check
+        rptNote_ = radio.setRepeater(r->rxHz, r->dup, r->offHz, r->toneMode, r->txTone());
+        if (radio.proto.load() != RP_NONE) radio.freq = r->rxHz;
+        char b[96];
+        snprintf(b, sizeof b, "repeater: %s %.4f MHz %s%s", r->name.c_str(), r->rxHz / 1e6, r->dup == '+' ? "+" : r->dup == '-' ? "-" : "",
+                 r->toneMode ? (" tone " + std::to_string(r->txTone() / 10) + "." + std::to_string(r->txTone() % 10)).c_str() : "");
+        logLine(std::string(b) + (rptNote_.empty() ? "" : " (" + rptNote_ + ")"));
+        return "{\"ok\":true,\"note\":" + jstr(rptNote_) + "}";
+    }
+    if (c == "rpthide" || c == "rptdel") {
+        int id = atoi(arg(a, "id").c_str());
+        if (c == "rptdel" && arg(a, "all") == "yes") { rpt_.clear(); rptSave(); logLine("repeaters: list cleared"); return ok(); }
+        for (size_t i = 0; i < rpt_.size(); i++)
+            if (rpt_[i].id == id) {
+                if (c == "rptdel") rpt_.erase(rpt_.begin() + i); else rpt_[i].hidden = arg(a, "v", "1") == "1";
+                rptSave();
+                return ok();
+            }
+        return err("no such repeater");
+    }
+    if (c == "rptadd" || c == "rptedit") {
+        Repeater n;
+        Repeater* r = c == "rptedit" ? rptFind(atoi(arg(a, "id").c_str())) : &n;
+        if (!r) return err("no such repeater");
+        Repeater t = *r;
+        std::string why;
+        if (!rptFromFields(t, arg(a, "rx"), arg(a, "dup"), arg(a, "off"), arg(a, "tone"), arg(a, "rt"), arg(a, "ct"), why)) return err(why);
+        if (!rptSetPos(t, arg(a, "pos"), why)) return err(why);
+        t.name = arg(a, "name");
+        t.comment = arg(a, "cm");
+        std::string m = arg(a, "mode");
+        t.mode = m.empty() ? "FM" : m;                               // FM unless the operator says otherwise (Wayne)
+        if (c == "rptadd") { t.id = rptNextId_++; rpt_.push_back(t); } else *r = t;
+        rptSave();
+        return "{\"ok\":true,\"id\":" + std::to_string(t.id) + "}";
+    }
+    if (c == "rptpos") {                                             // touch screen: a grid square or lat, lon for one
+        Repeater* r = rptFind(atoi(arg(a, "id").c_str()));
+        if (!r) return err("no such repeater");
+        std::string why;
+        if (!rptSetPos(*r, arg(a, "pos"), why)) return err(why);
+        rptSave();
         return ok();
     }
     if (c == "rdigital") {                                           // back to the digital setup (leaving SSB/CW)

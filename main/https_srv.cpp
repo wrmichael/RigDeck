@@ -232,7 +232,7 @@ static bool startLocked(const char* why, std::string* err = nullptr) {
     cfg.httpd.stack_size = 10240;
     cfg.httpd.task_caps = MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT;   // its stack in PSRAM: each request borrows an
                                                      // internal one (auth.cpp gate: flash writes need that)
-    cfg.httpd.max_uri_handlers = 40;
+    cfg.httpd.max_uri_handlers = 48;
     cfg.httpd.max_open_sockets = 4;                  // a page at once: state, waterfall, Listen, Talk
     cfg.httpd.recv_wait_timeout = 30;                // as port 80: a firmware upload pauses while flash is erased
     cfg.httpd.lru_purge_enable = true;

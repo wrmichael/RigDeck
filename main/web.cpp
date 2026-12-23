@@ -149,6 +149,29 @@ static esp_err_t hCmd(httpd_req_t* req) {
     return sendJson(req, s_app->command(c, a));
 }
 
+// FM repeaters: a CHIRP CSV file as the request body (?replace=1 replaces the list), and the list as a CHIRP CSV.
+static esp_err_t hRptImport(httpd_req_t* req) {
+    WebBusy wb("repeater import");
+    if (req->content_len > 512 * 1024) return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "file too big (512 kB at most)");
+    std::string body(req->content_len, 0);
+    size_t got = 0;
+    while (got < body.size()) {
+        int r = httpd_req_recv(req, &body[got], body.size() - got);
+        if (r <= 0) return ESP_FAIL;
+        got += r;
+    }
+    std::map<std::string, std::string> a;
+    parseForm(query(req), a);
+    return sendJson(req, s_app->rptImport(body, a["replace"] == "1"));
+}
+static esp_err_t hRptExport(httpd_req_t* req) {
+    WebBusy wb("repeater export");
+    std::string csv = s_app->rptExport();
+    httpd_resp_set_type(req, "text/csv");
+    httpd_resp_set_hdr(req, "Content-Disposition", "attachment; filename=\"repeaters.csv\"");
+    return httpd_resp_send(req, csv.data(), csv.size());
+}
+
 // Listening: the received audio since byte position ?pos=N, as 12 kHz 8-bit mu-law. The first 4 bytes are the
 // new end position (little endian); the page asks again a few times a second.
 static esp_err_t hAudio(httpd_req_t* req) {
@@ -313,6 +336,8 @@ static void registerAll(httpd_handle_t srv) {
         {"/api/audio", HTTP_GET, hAudio, nullptr},
         {"/screenshot.bmp", HTTP_GET, hScreenshot, nullptr},
         {"/api/mic", HTTP_POST, hMic, nullptr},
+        {"/api/rptimport", HTTP_POST, hRptImport, nullptr},
+        {"/repeaters.csv", HTTP_GET, hRptExport, nullptr},
 #if CONFIG_ESP_HTTPS_SERVER_ENABLE
         {"/api/https", HTTP_POST, hHttps, nullptr},
 #endif
@@ -341,7 +366,7 @@ void web_start(App& app) {
     auth_init(app);
     httpd_config_t cfg = HTTPD_DEFAULT_CONFIG();
     cfg.stack_size = 10240;
-    cfg.max_uri_handlers = 40;
+    cfg.max_uri_handlers = 48;
     cfg.recv_wait_timeout = 30;                      // a firmware upload pauses while the Wi-Fi chip erases
     cfg.lru_purge_enable = true;
     httpd_handle_t srv = nullptr;

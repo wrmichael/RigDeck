@@ -150,6 +150,56 @@ void Radio::setMode(uint8_t m, uint8_t fil) {
     send(0x1A, {0x06});
 }
 
+static const int kCtcss[] = {670, 693, 719, 744, 770, 797, 825, 854, 885, 915, 948, 974, 1000, 1035, 1072, 1109, 1148,
+                              1188, 1230, 1273, 1318, 1365, 1413, 1462, 1514, 1567, 1598, 1622, 1655, 1679, 1713, 1738,
+                              1773, 1799, 1835, 1862, 1899, 1928, 1966, 1995, 2035, 2065, 2107, 2181, 2257, 2291, 2336,
+                              2418, 2503, 2541};
+
+std::string Radio::setRepeater(uint64_t rxHz, char dup, uint64_t offHz, int toneMode, int toneDhz) {
+    int p = proto.load();
+    if (p == RP_NONE) { freq = rxHz; mode = 0x05; return "no CAT: set the radio by hand"; }
+    if (p == RP_QMX) return "this radio has no FM";
+    std::string miss;
+    setFreq(rxHz);
+    setMode(0x05, 1);                                    // FM
+    setData(false);
+    if (dup == 's') miss = "split (set the transmit frequency on the radio)";
+    if (p == RP_CIV) {
+        send(0x0F, {(uint8_t)(dup == '+' ? 0x12 : dup == '-' ? 0x11 : 0x10)});
+        if (dup == '+' || dup == '-') {
+            unsigned v = (unsigned)(offHz / 100);
+            uint8_t b[3];
+            for (int i = 0; i < 3; i++) { b[i] = (uint8_t)((v % 10) | (((v / 10) % 10) << 4)); v /= 100; }
+            send(0x0D, {b[0], b[1], b[2]});
+        }
+        if (toneMode == 1 || toneMode == 2) {
+            int t = toneDhz;
+            std::vector<uint8_t> d = {(uint8_t)(toneMode == 1 ? 0x00 : 0x01), (uint8_t)(((t / 100000) % 10) << 4 | ((t / 10000) % 10)),
+                                      (uint8_t)(((t / 1000) % 10) << 4 | ((t / 100) % 10)), (uint8_t)(((t / 10) % 10) << 4 | (t % 10))};
+            send(0x1B, d);
+            if (toneMode == 2) { d[0] = 0x00; send(0x1B, d); }   // tone squelch: the same tone sent
+        }
+        send(0x16, {0x42, (uint8_t)(toneMode == 1 ? 1 : 0)});
+        send(0x16, {0x43, (uint8_t)(toneMode == 2 ? 1 : 0)});
+        return miss;
+    }
+    if (p == RP_YAESU) {
+        sendText(std::string("OS0") + (dup == '+' ? "1" : dup == '-' ? "2" : "0") + ";");
+        if (toneMode == 1 || toneMode == 2) {
+            int idx = -1;
+            for (int i = 0; i < (int)(sizeof kCtcss / sizeof kCtcss[0]); i++) if (kCtcss[i] == toneDhz) idx = i;
+            if (idx < 0) { sendText("CT00;"); return (miss.empty() ? "" : miss + "; ") + "tone not in the radio's list"; }
+            char b[16];
+            snprintf(b, sizeof b, "CN00%03d;", idx);
+            sendText(b);
+            sendText(toneMode == 1 ? "CT02;" : "CT01;");
+        } else sendText("CT00;");
+        std::string o = "offset: the radio's own for this band";
+        return miss.empty() ? o : miss + "; " + o;
+    }
+    return (miss.empty() ? "" : miss + "; ") + "shift and tone not set on this radio";
+}
+
 void Radio::setData(bool on) {
     if (proto == RP_NONE) { dataMode = on ? 1 : 0; return; }
     if (isText()) return tSetData(on);

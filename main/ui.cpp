@@ -91,7 +91,7 @@ const BandDef kBands[] = {{"160", 1840000, 0, 1835000}, {"80", 3573000, 3575000,
 uint32_t bandFreq(int i, int mode) { return mode == DM_FT4 ? kBands[i].ft4 : (mode == DM_CW ? kBands[i].cw : kBands[i].ft8); }
 const int kNumBands = sizeof kBands / sizeof kBands[0];
 const char* kBandMap[kNumBands + 2];                  // + a line break (upright: two rows)
-const char* kModeMap[] = {"FT8", "FT4", "CW", "APRS", ""};   // CW = FT-CW: FT8-style contacts in Morse
+const char* kModeMap[] = {"FT8", "FT4", "CW", "APRS", "RPT", ""};   // RPT: FM repeaters (ui_rpt.inc)   // CW = FT-CW: FT8-style contacts in Morse
 int modeIndex(int mode) { return mode == DM_CW ? 2 : mode == DM_APRS ? 3 : (mode == DM_FT8 || mode == DM_FT4 ? mode : -1); }
 const char* kOpMap[] = {"Manual", "Auto CQ", "Auto hunt", ""};   // hunt = answer CQs automatically
 
@@ -127,6 +127,9 @@ lv_obj_t* spkButton(lv_obj_t* parent, int x, int y, int w, int h);   // speaker 
 void refreshSpk(const App::UiState& s);
 void buildPropScreen();                           // Propagation / ham clock (ui_prop.inc)
 void onOpenProp(lv_event_t*);
+void buildRptScreen();                            // FM repeaters (ui_rpt.inc)
+void onOpenRpt(lv_event_t*);
+void refreshRpt(bool force);
 void refreshProp(bool force);
 void buildGpsScreen();                            // GPS and clock status (ui_gps.inc)
 void buildLogMapScreen();                         // contacts map (ui_logmap.inc)
@@ -290,6 +293,7 @@ void onMode(lv_event_t* e) {
     uint32_t id = lv_buttonmatrix_get_selected_button((lv_obj_t*)lv_event_get_target(e));
     if (id < 4 && cmd("mode", {{"m", kModeMap[id]}})) { rows.clear(); lv_table_set_row_count(table, 0); }
     if (id == 3) onOpenAprs(nullptr);
+    if (id == 4) onOpenRpt(nullptr);
     shownMode = -1;
     shownBand = -2;
 }
@@ -2737,6 +2741,7 @@ void refresh(lv_timer_t*) {
     refreshTrainer();
     refreshGps(false);
     refreshProp(false);
+    refreshRpt(false);
     refreshSettings(s);
     if (lv_screen_active() == scrLog) {
         if (s.logN != shownLogN || s.logAll != shownLogAll) {       // a contact was logged while the logbook is open
@@ -2853,6 +2858,7 @@ void buildLut() {                                    // black, blue, cyan, yello
 #include "ui_trainer.inc"
 #include "ui_gps.inc"
 #include "ui_prop.inc"
+#include "ui_rpt.inc"
 #include "ui_logmap.inc"
 #include "ui_style.inc"
 
@@ -2892,6 +2898,7 @@ void ui_open(const char* what) {                       // the simulator's screen
     else if (w == "trainer") onOpenTrainer(nullptr);
     else if (w == "gps") onOpenGps(nullptr);
     else if (w == "prop") onOpenProp(nullptr);
+    else if (w == "rpt") onOpenRpt(nullptr);
     else if (w == "main") lv_screen_load(scrMain);
     else if (w == "style") onOpenStyle(nullptr);
     else if (w == "style_themes" || w == "style_knobs") {
@@ -3293,10 +3300,10 @@ extern "C" void ui_create(void) {
         kBandMap[n] = "";
         mxBand = matrix(bot, 10, 60, W - 20, BOT_H - 64, kBandMap, onBand);
     } else {
-        mxMode = matrix(bot, 10, 8, 296, BOT_H - 16, kModeMap, onMode);
+        mxMode = matrix(bot, 10, 8, 360, BOT_H - 16, kModeMap, onMode);
         for (int i = 0; i < kNumBands; i++) kBandMap[i] = kBands[i].name;
         kBandMap[kNumBands] = "";
-        mxBand = matrix(bot, 316, 8, W - 316 - 10, BOT_H - 16, kBandMap, onBand);
+        mxBand = matrix(bot, 380, 8, W - 380 - 10, BOT_H - 16, kBandMap, onBand);
     }
 
     buildLogScreen();
@@ -3308,6 +3315,7 @@ extern "C" void ui_create(void) {
     buildTrainerScreen();
     buildGpsScreen();
     buildPropScreen();
+    buildRptScreen();
     touchGuardInstall();
     buildLogMapScreen();
     lv_timer_create(refresh, 200, nullptr);

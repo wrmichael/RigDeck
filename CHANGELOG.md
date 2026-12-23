@@ -1,5 +1,19 @@
 # Changes
 
+## 1.1.90-beta
+- FM repeaters (Wayne): **RPT** in the mode row opens a list of your repeaters; a tap sets the radio to one:
+  frequency, FM, shift, offset and CTCSS tone (tone or tone squelch). The list is kept on the microSD card
+  (RigDeck/repeaters.csv, a CHIRP CSV file). Load it on the web page's new **Repeaters** tab from a CHIRP CSV file
+  (CHIRP's export, or RepeaterBook's CHIRP export), or copy the file onto the card as RigDeck/repeaters_import.csv;
+  add, edit, hide and delete repeaters there; Hide and Delete on the touch screen too. CHIRP files carry no
+  positions: a repeater given a grid square (or latitude, longitude) is listed by distance from the GPS position
+  (or your grid), closest first. Repeaters on bands the radio cannot receive are not listed; those it can
+  receive but not transmit on are marked "RX only" (bands per model: Icom, Yaesu, Kenwood, Elecraft; other
+  radios: every repeater listed). Icom radios get shift, offset and tone; Yaesu radios shift and tone, the offset
+  being the radio's own for the band; other radios frequency and FM only. Not yet tried on a radio.
+  No download from RepeaterBook: its API is for approved applications only and does not allow keeping a list on
+  the device.
+
 ## 1.1.89-beta
 - Turned screen: the picture slid up and wrapped round on the mobile unit (1.1.86-1.1.88, Wayne's photos):
   rotating every update with the processor took too much of the memory the display reads from. The chip's
