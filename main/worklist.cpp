@@ -1,5 +1,7 @@
 // Shared worked-before list over the home network (components/core/worked.h, App::wl*).
 // Master: GET /api/wl?op=since|csv|adif, POST /api/wl?op=add|claim (body: lines).
+// Also shared between the units: the do-not-work list and the repeater list (App::shared*): GET op=sharedt (change
+// times), GET op=shared&k=dnw|rpt ("<time>" line, then the contents), POST op=shared&k=..&t=<time> (body: contents).
 // Copy: a task that, every 5 s while the home network is up, sends its queued contacts and its contact in progress
 // to the master and fetches the entries it does not have yet (plain HTTP on the home network). While the signal is
 // weak (a mobile unit leaving) it pauses, and after a failure it waits longer before the next try.
@@ -21,6 +23,7 @@
 #include "esp_http_server.h"
 #include "esp_http_client.h"
 #include "esp_log.h"
+#include "esp_timer.h"
 #include "app.h"
 #include "worked.h"
 
@@ -86,6 +89,16 @@ static void shortTimeouts(httpd_req_t* req) {
 static esp_err_t hGet(httpd_req_t* req) {
     std::string op = qv(req, "op");
     if (op == "csv" || op == "adif") return sendList(req, op == "adif");
+    if (op == "sharedt") {
+        shortTimeouts(req);
+        return sendText(req, "dnw " + std::to_string(s_app->sharedTime("dnw")) + "\nrpt " + std::to_string(s_app->sharedTime("rpt")) + "\n");
+    }
+    if (op == "shared") {
+        shortTimeouts(req);
+        uint64_t t = 0;
+        std::string body = s_app->sharedGet(qv(req, "k"), t);
+        return sendText(req, std::to_string(t) + "\n" + body);
+    }
     if (op == "since") {
         shortTimeouts(req);
         return sendText(req, s_app->wlSince(qv(req, "call"), (uint32_t)strtoul(qv(req, "epoch").c_str(), nullptr, 10),
@@ -106,6 +119,10 @@ static esp_err_t hPost(httpd_req_t* req) {
         got += (size_t)n;
     }
     if (op == "add") return sendText(req, s_app->wlAdd(qv(req, "call"), body));
+    if (op == "shared") {
+        s_app->sharedPut(qv(req, "k"), body, strtoull(qv(req, "t").c_str(), nullptr, 10));
+        return sendText(req, "OK\n");
+    }
     if (op == "claim") {
         while (!body.empty() && (body.back() == '\n' || body.back() == '\r')) body.pop_back();
         return sendText(req, s_app->wlClaim(qv(req, "unit"), body.size() < 60 ? body : std::string()));
@@ -159,6 +176,34 @@ static std::string urlPart(const std::string& s) {
     return o;
 }
 
+// The do-not-work list and the repeater list: the newer side's goes to the other; equal times with different
+// contents (lists from before sharing, both time 1) are merged here and the merge sent to the master.
+static void sharedSync(const std::string& base) {
+    std::string times;
+    if (!ask(base + "&op=sharedt", nullptr, times).empty()) return;
+    for (const char* k : {"dnw", "rpt"}) {
+        size_t p = times.find(std::string(k) + " ");
+        if (p == std::string::npos) continue;               // an older master
+        uint64_t mt = strtoull(times.c_str() + p + 4, nullptr, 10), lt = s_app->sharedTime(k);
+        std::string key = k;
+        if (mt > lt || (mt == lt && mt == 1)) {
+            std::string ans;
+            if (!ask(base + "&op=shared&k=" + key, nullptr, ans).empty()) continue;
+            size_t nl = ans.find('\n');
+            if (nl == std::string::npos) continue;
+            uint64_t t = strtoull(ans.c_str(), nullptr, 10);
+            std::string merged;
+            if (s_app->sharedPut(key, ans.substr(nl + 1), t, &merged) && t == lt) lt = mt = 0;   // merged: send it back
+            else continue;
+        }
+        if (lt > mt || (lt == 0 && mt == 0)) {
+            uint64_t t = 0;
+            std::string mine = s_app->sharedGet(key, t), ans;
+            if (t > mt) ask(base + "&op=shared&k=" + key + "&t=" + std::to_string(t), &mine, ans);
+        }
+    }
+}
+
 static const int kWeakDbm = -80;                       // below this the copy does not sync (it is leaving / far off)
 static const int kGoodDbm = -75;                       // ... and starts again only above this (no on / off at the edge)
 
@@ -196,6 +241,9 @@ static void syncTask(void*) {
             if (e.empty()) {
                 std::string claimBody = s.claim;
                 ask(base + "&op=claim&unit=" + urlPart(unit), &claimBody, r.claims);   // claims are a help, not required
+                static uint32_t lastShared = 0;
+                uint32_t nowS = (uint32_t)(esp_timer_get_time() / 1000000);
+                if (!lastShared || nowS - lastShared >= 30) { lastShared = nowS; sharedSync(base); }
             }
             r.ok = e.empty();
             r.err = e;

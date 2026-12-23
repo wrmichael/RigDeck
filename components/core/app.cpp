@@ -101,6 +101,7 @@ void App::begin(const std::string& dataDir, const std::string& logDir) {
     trackedLoad();
     mailboxLoad();
     rptLoad();
+    sharedLoad();
     radio.addr = (uint8_t)cfg.civAddr;
     seq.now = [] { return clk::utcMs(); };
     seq.workedBefore = [this](const std::string& call) {        // called with mtx_ held
@@ -1710,6 +1711,7 @@ void App::rptSave() {
     std::string path = rptPath(), tmp = path + ".new";
     remove(tmp.c_str());
     if (rpt_.empty()) { remove(path.c_str()); return; }
+    if (!sharedAdopting_) { rptTime_ = clk::valid() ? (uint64_t)clk::utcMs() : rptTime_ + 1; sharedSave(); }
     if (!appendFile(tmp, rptToChirp(rpt_))) return;
     remove(path.c_str());
     rename(tmp.c_str(), path.c_str());
@@ -1767,6 +1769,90 @@ std::string App::rptImport(const std::string& csv, bool replace) {
     logLine("repeaters: " + std::to_string(in.size()) + " imported" + (replace ? " (list replaced)" : "") + (skipped ? ", " + std::to_string(skipped) + " not FM skipped" : ""));
     return "{\"ok\":true,\"n\":" + std::to_string(in.size()) + ",\"skipped\":" + std::to_string(skipped) + ",\"total\":" + std::to_string(rpt_.size()) +
            (logOnSd_ ? "" : ",\"note\":\"no microSD card: kept until a restart\"") + "}";
+}
+// ---- shared items (do-not-work list, repeaters) --------------------------------------------------------------------
+void App::sharedLoad() {
+    FILE* f = fopen((dir_ + "/shared.txt").c_str(), "r");
+    char k[16];
+    unsigned long long t;
+    if (f) {
+        while (fscanf(f, "%15s %llu", k, &t) == 2) {
+            if (!strcmp(k, "dnw")) dnwTime_ = t;
+            else if (!strcmp(k, "rpt")) rptTime_ = t;
+        }
+        fclose(f);
+    }
+    dnwSeen_ = cfg.dnw;
+    if (!dnwTime_ && !cfg.dnw.empty()) dnwTime_ = 1;                  // lists from before sharing: oldest of all
+    if (!rptTime_ && !rpt_.empty()) rptTime_ = 1;
+}
+void App::sharedSave() {
+    std::string p = dir_ + "/shared.txt";
+    remove(p.c_str());
+    appendFile(p, "dnw " + std::to_string(dnwTime_) + "\nrpt " + std::to_string(rptTime_) + "\n");
+}
+void App::sharedStampDnw() {
+    if (dnwSeen_ == cfg.dnw) return;
+    dnwSeen_ = cfg.dnw;
+    dnwTime_ = clk::valid() ? (uint64_t)clk::utcMs() : dnwTime_ + 1;
+    sharedSave();
+}
+uint64_t App::sharedTime(const std::string& key) {
+    std::lock_guard<std::mutex> lk(mtx_);
+    sharedStampDnw();
+    return key == "dnw" ? dnwTime_ : key == "rpt" ? rptTime_ : 0;
+}
+std::string App::sharedGet(const std::string& key, uint64_t& t) {
+    std::lock_guard<std::mutex> lk(mtx_);
+    sharedStampDnw();
+    t = key == "dnw" ? dnwTime_ : key == "rpt" ? rptTime_ : 0;
+    return key == "dnw" ? cfg.dnw : key == "rpt" ? rptToChirp(rpt_) : std::string();
+}
+static std::string dnwMerge(const std::string& a, const std::string& b) {
+    std::vector<std::string> o;
+    for (const std::string* s : {&a, &b}) {
+        std::string w;
+        for (size_t i = 0; i <= s->size(); i++) {
+            char c = i < s->size() ? (*s)[i] : ',';
+            if (c == ',' || c == ' ' || c == '\n' || c == '\r' || c == ';') {
+                if (!w.empty() && std::find(o.begin(), o.end(), w) == o.end()) o.push_back(w);
+                w.clear();
+            } else w += (char)toupper((unsigned char)c);
+        }
+    }
+    std::string r;
+    for (auto& w : o) r += (r.empty() ? "" : ",") + w;
+    return r;
+}
+bool App::sharedPut(const std::string& key, const std::string& text, uint64_t t, std::string* merged) {
+    std::lock_guard<std::mutex> lk(mtx_);
+    sharedStampDnw();
+    uint64_t& mine = key == "dnw" ? dnwTime_ : rptTime_;
+    if (key != "dnw" && key != "rpt") return false;
+    std::string cur = key == "dnw" ? cfg.dnw : rptToChirp(rpt_);
+    if (t < mine || text == cur) return false;
+    bool tie = t == mine;
+    uint64_t nt = tie ? std::max<uint64_t>(clk::valid() ? (uint64_t)clk::utcMs() : 0, t + 1) : t;   // a merge is newer than both
+    sharedAdopting_ = true;
+    if (key == "dnw") {
+        cfg.dnw = tie ? dnwMerge(cur, text) : text;
+        dnwSeen_ = cfg.dnw;
+        cfg.save(dir_ + "/settings.txt");
+        if (merged) *merged = cfg.dnw;
+    } else {
+        std::vector<Repeater> in;
+        int skipped = 0;
+        std::string why;
+        if (!rptParseChirp(text, in, skipped, why) && !text.empty()) { sharedAdopting_ = false; return false; }
+        rptAddAll(in, !tie);                                       // a tie: added to ours (merged)
+        rptSave();
+        if (merged) *merged = rptToChirp(rpt_);
+    }
+    sharedAdopting_ = false;
+    mine = nt;
+    sharedSave();
+    if (logFn) logFn((std::string("shared: ") + (key == "dnw" ? "do-not-work list" : "repeater list") + (tie ? " merged" : " taken") + " from the other unit").c_str());
+    return true;
 }
 std::string App::rptExport() {
     std::lock_guard<std::mutex> lk(mtx_);

@@ -8,6 +8,9 @@
 - DX: a call with a state / event tag after it (W1AW/4KY, W1AW/4GA) counts as the home country, not as the
   country of the tag's first two characters (4K Azerbaijan, 4G Philippines; Wayne, W1AW stations). Real 4K / 4G
   calls and portable prefixes (W1ABC/4K) are unchanged.
+- Shared between units (Wayne): RigDecks that share a worked-before list (master and copies) now share the
+  do-not-work list and the FM repeater list (home repeaters included) too. A copy checks with the master every
+  30 s on the home network; the later change wins; the first time two different lists meet they are joined.
 
 ## 1.1.91-beta
 - FM repeaters (Wayne): four **home** buttons across the top of the repeater screen for the repeaters used every

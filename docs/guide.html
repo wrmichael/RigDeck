@@ -274,10 +274,11 @@ footer{margin-top:56px;color:var(--dim);font-size:14px}
   <li>Each station call has its own list. Only the calls entered in <b>Station calls that use the shared list</b> use one (separated by commas, e.g. <code>AC9HP, AC9HP/M</code>); any other call, such as a club call or a special event call, uses its own log only.</li>
   <li><b>Import a log</b> (on the master's web page): choose an ADIF file, any size (a log of 300,000 contacts works); the browser reads it, keeps the call, band, mode and latest date of each, and shows how many there are by the station call they were made with. Pick the ones to add and they go to the board in pieces. Importing the same file again adds nothing twice.</li>
   <li><b>Download the list</b> as CSV or ADIF (call, band, mode, date).</li>
+  <li><b>Also shared</b> between the master and its copies: the <b>do-not-work list</b> and the <b>FM repeater list</b> (with its home repeaters). A change on any unit reaches the others within about a minute while they are on the home network; when two units changed the same list, the later change wins. The first time two units with different lists meet, the lists are joined.</li>
 </ul>
 <p>The list is not your log: it is a separate file (<code>worked_&lt;CALL&gt;.txt</code> in the RigDeck folder on the card), and your log files are not changed by it. The do-not-work list below still applies to stations you never want to work.</p>
 <h3>Do-not-work list</h3>
-<p>Calls listed here are never called or answered, in any mode. If one answers your CQ it is ignored and RigDeck keeps calling. Their decodes are greyed out on the web page, and tapping one shows a message instead of calling.</p>
+<p>Calls listed here are never called or answered, in any mode. Units that share a worked-before list share this list too. If one answers your CQ it is ignored and RigDeck keeps calling. Their decodes are greyed out on the web page, and tapping one shows a message instead of calling.</p>
 <ul>
   <li><code>W1ABC</code> also covers W1ABC/P and VE3/W1ABC.</li>
   <li><code>XX9*</code> covers every call that starts with XX9.</li>

@@ -232,6 +232,14 @@ public:
     // The repeater the radio was last set to (false: none since the start), and what could not be set.
     bool rptCurrent(Repeater& r, std::string& note);
     std::vector<Repeater> rptHomes();                             // the home repeaters (up to four), in list order
+    // --- Shared between the units of a worked-before group (the copy syncs with the master, worklist.cpp) ----------
+    // Items: "dnw" (the do-not-work list) and "rpt" (the repeater list). Each has a change time (UTC ms); the newer
+    // one wins; on a tie with different contents (two lists before the first sync) the two are merged.
+    uint64_t sharedTime(const std::string& key);                  // 0: unknown item
+    std::string sharedGet(const std::string& key, uint64_t& t);
+    // An item from the other side with its change time; true when it was taken (newer, or merged: then t is the
+    // new time and out has the merged contents to send back).
+    bool sharedPut(const std::string& key, const std::string& text, uint64_t t, std::string* merged = nullptr);
     struct AprsView {
         std::string me, src; bool havePos = false; double lat = 0, lon = 0;
         bool dcd = false, txEn = false; int queued = 0, nextS = -1; uint32_t freq = 0, seq = 0;
@@ -414,6 +422,12 @@ private:
     int rptNextId_ = 1;
     std::string rptNote_;                                         // what the last "use" could not set on the radio
     int rptCur_ = 0;                                              // id of the repeater the radio was last set to
+    uint64_t dnwTime_ = 0, rptTime_ = 0;                          // change times of the shared items (shared.txt)
+    std::string dnwSeen_;                                         // the do-not-work list as last stamped
+    bool sharedAdopting_ = false;                                 // taking the other side's: no new change time
+    void sharedLoad();
+    void sharedSave();
+    void sharedStampDnw();                                        // mtx_ held: a changed do-not-work list gets a time
     std::string rptPath() const { return logDir_ + "/repeaters.csv"; }
     void rptSave();
     void rptLoad();
