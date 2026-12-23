@@ -5,6 +5,9 @@
   **Add** open a form with the keyboard: name, output frequency, offset (or transmit frequency for a split),
   tone frequency, grid or latitude / longitude, comment; shift, tone and mode are buttons that step through
   their choices.
+- DX: a call with a state / event tag after it (W1AW/4KY, W1AW/4GA) counts as the home country, not as the
+  country of the tag's first two characters (4K Azerbaijan, 4G Philippines; Wayne, W1AW stations). Real 4K / 4G
+  calls and portable prefixes (W1ABC/4K) are unchanged.
 
 ## 1.1.91-beta
 - FM repeaters (Wayne): four **home** buttons across the top of the repeater screen for the repeaters used every

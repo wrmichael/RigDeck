@@ -38,6 +38,10 @@ static const char* kCty =
     "    JA,JE,JR;\n"
     "Fed. Rep. of Germany:     14:  28:  EU:   51.00:   -10.00:    -1.0:  DL:\n"
     "    DA,DL;\n"
+    "Azerbaijan:               21:  29:  AS:   40.45:   -47.37:    -4.0:  4J:\n"
+    "    4J,4K;\n"
+    "Philippines:              27:  50:  OC:   13.00:  -122.00:    -8.0:  4I:\n"
+    "    4D,4E,4F,4G,4H,4I;\n"
     "Bouvet:                   38:  67:  AF:  -54.42:    -3.38:    -1.0:  3Y/b:\n"
     "    =3Y/LB5SH;\n"
     "Not DXCC:                 14:  28:  EU:   51.00:   -10.00:    -1.0:  *DL0X:\n"
@@ -57,7 +61,7 @@ int main() {
     CtyDat c;
     CHECK(!c.ok() && c.lookup("W1ABC") == -1);
     CHECK(c.loadText(kCty));
-    CHECK(c.entities() == 7);                                         // the '*' one is left out
+    CHECK(c.entities() == 9);                                         // the '*' one is left out
     auto ent = [&](const char* call) { return c.prefix(c.lookup(call)); };
     CHECK(ent("W1ABC") == "K");
     CHECK(ent("ac9hp") == "K");
@@ -68,6 +72,8 @@ int main() {
     CHECK(ent("VE3/W1ABC/P") == "VE");
     CHECK(ent("W1ABC/P") == "K");
     CHECK(ent("W1ABC/4") == "K");
+    CHECK(ent("W1AW/4KY") == "K" && ent("W1AW/4GA") == "K");   // state tags, not 4K / 4G
+    CHECK(ent("4K6AB") == "4J" && ent("4G1ABC") == "4I" && ent("W1ABC/4K") == "4J");   // real Azerbaijan / Philippines
     CHECK(c.lookup("W1ABC/MM") == -1);
     CHECK(ent("KG4AB") == "KG4");                                     // 2 letters: Guantanamo
     CHECK(ent("KG4ABD") == "K");                                      // 3 letters: USA
@@ -185,7 +191,7 @@ int main() {
 
         // decodes from a new entity are marked
         std::string st = a.stateJson(0, 0, false, 0);
-        CHECK(st.find("\"cty\":7") != std::string::npos && st.find("\"act\":true") != std::string::npos);
+        CHECK(st.find("\"cty\":9") != std::string::npos && st.find("\"act\":true") != std::string::npos);
 
         // a contact logged now counts at once
         CHECK(okr(a.command("logqso", {{"call", "DL3CCC"}})));

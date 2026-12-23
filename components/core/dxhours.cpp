@@ -156,6 +156,14 @@ int CtyDat::lookup(std::string_view call) const {
         parts.pop_back();
     }
     if (parts.size() == 1) return bare(parts[0]);
+    // W1AW/4KY, W1AW/4GA (special-event / state suffixes): a digit and two or more letters after a whole call is a
+    // call area and a tag, not a prefix (read as one, "4K" would be Azerbaijan and "4G" the Philippines).
+    if (parts.size() == 2 && parts[1].size() >= 3 && parts[1].size() <= 4 && isdigit((unsigned char)parts[1][0]) &&
+        parts[0].size() >= 4) {
+        bool tag = true;
+        for (size_t k = 1; k < parts[1].size(); k++) tag = tag && isalpha((unsigned char)parts[1][k]);
+        if (tag) return bare(parts[0]);
+    }
     // KH6/W1ABC, W1ABC/KH6: the shorter part is the prefix of where the station is.
     const std::string& pre = parts[1].size() < parts[0].size() ? parts[1] : parts[0];
     const std::string& home = &pre == &parts[0] ? parts[1] : parts[0];
