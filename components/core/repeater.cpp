@@ -148,7 +148,7 @@ bool rptParseChirp(const std::string& text, std::vector<Repeater>& out, int& ski
     };
     int cFreq = col("Frequency"), cName = col("Name"), cDup = col("Duplex"), cOff = col("Offset"), cTone = col("Tone"),
         cRt = col("rToneFreq"), cCt = col("cToneFreq"), cMode = col("Mode"), cCom = col("Comment"),
-        cGrid = col("Grid"), cLat = col("Lat"), cLon = col("Lon"), cHid = col("Hidden");
+        cGrid = col("Grid"), cLat = col("Lat"), cLon = col("Lon"), cHid = col("Hidden"), cHome = col("Home");
     if (cFreq < 0) { why = "not a CHIRP CSV file (no Frequency column)"; return false; }
     for (size_t i = h + 1; i < lines.size(); i++) {
         if (lines[i].find_first_not_of(" \t\r") == std::string::npos) continue;
@@ -167,6 +167,7 @@ bool rptParseChirp(const std::string& text, std::vector<Repeater>& out, int& ski
         if (!la.empty() && !lo.empty()) rptSetPos(r, la + "," + lo, w);
         else if (!g.empty()) rptSetPos(r, g, w);
         r.hidden = get(cHid) == "1" || lower(get(cHid)) == "yes";
+        r.home = get(cHome) == "1" || lower(get(cHome)) == "yes";
         out.push_back(r);
     }
     if (out.empty()) { why = skipped ? "no FM repeaters in the file" : "no rows in the file"; return false; }
@@ -175,7 +176,7 @@ bool rptParseChirp(const std::string& text, std::vector<Repeater>& out, int& ski
 
 std::string rptToChirp(const std::vector<Repeater>& list) {
     std::string o = "Location,Name,Frequency,Duplex,Offset,Tone,rToneFreq,cToneFreq,DtcsCode,DtcsPolarity,RxDtcsCode,"
-                    "CrossMode,Mode,TStep,Skip,Power,Comment,URCALL,RPT1CALL,RPT2CALL,DVCODE,Grid,Lat,Lon,Hidden\n";
+                    "CrossMode,Mode,TStep,Skip,Power,Comment,URCALL,RPT1CALL,RPT2CALL,DVCODE,Grid,Lat,Lon,Hidden,Home\n";
     char b[96];
     int n = 0;
     for (const auto& r : list) {
@@ -190,7 +191,8 @@ std::string rptToChirp(const std::vector<Repeater>& list) {
         o += csvField(r.grid) + ",";
         if (r.hasPos && r.grid.empty()) { snprintf(b, sizeof b, "%.5f,%.5f", r.lat, r.lon); o += b; }
         else o += ",";
-        o += r.hidden ? ",1\n" : ",\n";
+        o += r.hidden ? ",1" : ",";
+        o += r.home ? ",1\n" : ",\n";
     }
     return o;
 }

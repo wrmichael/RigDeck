@@ -1,6 +1,6 @@
 // FM repeaters: a list of the operator's repeaters kept on the microSD card (RigDeck/repeaters.csv), read from and
 // written as a CHIRP CSV file, so a file exported from CHIRP or RepeaterBook ("CHIRP" export) loads as it is and the
-// card's file opens in CHIRP. RigDeck adds four columns CHIRP does not have (Grid, Lat, Lon, Hidden), after CHIRP's.
+// card's file opens in CHIRP. RigDeck adds five columns CHIRP does not have (Grid, Lat, Lon, Hidden, Home), after CHIRP's.
 // CHIRP files carry no position: each repeater can be given a grid square or latitude / longitude by hand, and those
 // with one are listed closest first.
 #pragma once
@@ -19,6 +19,7 @@ struct Repeater {
     bool hasPos = false;
     double lat = 0, lon = 0;
     bool hidden = false;
+    bool home = false;                // a "home" repeater: one of the four buttons on the repeater screen
     uint64_t txHz() const {
         if (dup == '+') return rxHz + offHz;
         if (dup == '-') return rxHz > offHz ? rxHz - offHz : 0;

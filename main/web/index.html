@@ -477,7 +477,7 @@ table.imp th{color:var(--dim);font-weight:500}
       <label><input type="checkbox" id="rpHid"> show hidden</label>
       <button type="button" id="rpNew">Add a repeater</button>
     </div>
-    <div class="dim" style="margin-bottom:6px">Click a repeater to set the radio to it (frequency, FM, shift, offset, tone). CHIRP: File, Export; RepeaterBook: its CHIRP export. CHIRP files have no positions: give a repeater a grid square (or latitude, longitude) and it is listed by distance. Repeaters the radio cannot receive are not listed.</div>
+    <div class="dim" style="margin-bottom:6px">Click a repeater to set the radio to it (frequency, FM, shift, offset, tone); ▶ marks the one it is set to. Home (up to four) puts a repeater on the touch screen's home buttons. CHIRP: File, Export; RepeaterBook: its CHIRP export. CHIRP files have no positions: give a repeater a grid square (or latitude, longitude) and it is listed by distance. Repeaters the radio cannot receive are not listed.</div>
     <div class="tblwrap"><table class="aprs"><thead><tr><th>Name</th><th class="n">MHz</th><th>Shift</th><th>Tone</th><th>Band</th><th class="n">km</th><th>Position</th><th></th><th></th></tr></thead><tbody id="rpRows"></tbody></table></div>
     <div id="rpNote" class="dim" style="margin-top:6px"></div>
   </div>
@@ -830,14 +830,15 @@ async function rpLoad(){
   RP.list=j.list;
   $("rpHead").textContent=(j.radio?j.radio+(j.known?": the repeaters it can receive":": bands not known to RigDeck, every repeater listed"):"No radio connected: every repeater listed")+
     (j.from?", distances from "+j.from:"")+" · "+j.total+" in the list"+(j.hidden?", "+j.hidden+" hidden":"")+(j.card?"":" · no microSD card: kept until a restart");
-  $("rpRows").innerHTML=j.list.map(r=>`<tr data-id="${r.id}" style="cursor:pointer${r.hid?";opacity:.55":""}"><td>${esc(r.name||"-")}${r.rxonly?' <span class="dim">RX only</span>':""}</td><td class="n">${rpMhz(r.rx)}</td><td>${esc(rpShift(r))}</td><td>${rpToneT(r)}</td><td>${esc(r.band)}</td><td class="n">${r.km>=0?(r.km<10?r.km.toFixed(1):Math.round(r.km)):""}</td><td>${esc(r.pos)}</td>`+
-    `<td><button type="button" data-ed="${r.id}">Edit</button> <button type="button" data-hd="${r.id}" data-v="${r.hid?0:1}">${r.hid?"Unhide":"Hide"}</button></td><td><button type="button" data-dl="${r.id}">✕</button></td></tr>`).join("")||
+  $("rpRows").innerHTML=j.list.map(r=>`<tr data-id="${r.id}" style="cursor:pointer${r.hid?";opacity:.55":""}"><td>${r.cur?"▶ ":""}${esc(r.name||"-")}${r.rxonly?' <span class="dim">RX only</span>':""}</td><td class="n">${rpMhz(r.rx)}</td><td>${esc(rpShift(r))}</td><td>${rpToneT(r)}</td><td>${esc(r.band)}</td><td class="n">${r.km>=0?(r.km<10?r.km.toFixed(1):Math.round(r.km)):""}</td><td>${esc(r.pos)}</td>`+
+    `<td><button type="button" data-hm="${r.id}" data-v="${r.home?0:1}" title="Home repeaters: the four buttons on the touch screen">${r.home?"★ Home":"☆ Home"}</button> <button type="button" data-ed="${r.id}">Edit</button> <button type="button" data-hd="${r.id}" data-v="${r.hid?0:1}">${r.hid?"Unhide":"Hide"}</button></td><td><button type="button" data-dl="${r.id}">✕</button></td></tr>`).join("")||
     '<tr><td colspan="9" class="dim">No repeaters. Load a CHIRP CSV file or add one.</td></tr>';
 }
 $("rpHid").onchange=rpLoad;
 $("rpRows").addEventListener("click",async e=>{
   const b=e.target.closest("button");
   if(b&&b.dataset.ed){rpOpen(RP.list.find(x=>x.id==b.dataset.ed));return;}
+  if(b&&b.dataset.hm){await cmd("rpthome",{id:b.dataset.hm,v:b.dataset.v});rpLoad();return;}
   if(b&&b.dataset.hd){await cmd("rpthide",{id:b.dataset.hd,v:b.dataset.v});rpLoad();return;}
   if(b&&b.dataset.dl){const r=RP.list.find(x=>x.id==b.dataset.dl);if(r&&confirm("Delete "+(r.name||rpMhz(r.rx))+"?")){await cmd("rptdel",{id:b.dataset.dl});rpLoad();}return;}
   const tr=e.target.closest("tr[data-id]");if(!tr) return;

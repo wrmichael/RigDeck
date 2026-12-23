@@ -59,13 +59,15 @@ int main() {
     CHECK(rptView(l, radioFm("IC-705"), false, 0, 0, false).size() == 3);
     CHECK(rptView(l, radioFm("IC-705"), false, 0, 0, true).size() == 4);
 
-    // round trip through RigDeck's file (CHIRP columns + Grid, Lat, Lon, Hidden)
+    // round trip through RigDeck's file (CHIRP columns + Grid, Lat, Lon, Hidden, Home)
+    l[1].home = true;
     std::string out = rptToChirp(l);
     std::vector<Repeater> l2;
     CHECK(rptParseChirp(out, l2, skipped, why) && l2.size() == l.size() && skipped == 0);
     for (size_t i = 0; i < l.size() && i < l2.size(); i++) {
         CHECK(l2[i].name == l[i].name && l2[i].rxHz == l[i].rxHz && l2[i].dup == l[i].dup && l2[i].offHz == l[i].offHz);
         CHECK(l2[i].toneMode == l[i].toneMode && l2[i].rTone == l[i].rTone && l2[i].cTone == l[i].cTone);
+        CHECK(l2[i].home == l[i].home && l2[i].hidden == l[i].hidden);
         CHECK(l2[i].hasPos == l[i].hasPos && l2[i].grid == l[i].grid && l2[i].hidden == l[i].hidden);
         if (l[i].hasPos) CHECK(fabs(l2[i].lat - l[i].lat) < 0.001 && fabs(l2[i].lon - l[i].lon) < 0.001);
     }

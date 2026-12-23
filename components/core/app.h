@@ -229,6 +229,9 @@ public:
     struct RptRow { Repeater r; RptView v; };
     // The touch screen's list: as rptView orders it, with a line about the radio and where distances are from.
     std::vector<RptRow> rptRows(bool showHidden, std::string& head, int& hidden);
+    // The repeater the radio was last set to (false: none since the start), and what could not be set.
+    bool rptCurrent(Repeater& r, std::string& note);
+    std::vector<Repeater> rptHomes();                             // the home repeaters (up to four), in list order
     struct AprsView {
         std::string me, src; bool havePos = false; double lat = 0, lon = 0;
         bool dcd = false, txEn = false; int queued = 0, nextS = -1; uint32_t freq = 0, seq = 0;
@@ -406,10 +409,11 @@ private:
     uint32_t aprsMsgN_ = 0;
     void aprsMsgAdd(AprsMsg m);
     // FM repeaters (Wayne, 2026-12-22): the operator's list, kept on the card as RigDeck/repeaters.csv (CHIRP CSV
-    // with RigDeck's Grid / Lat / Lon / Hidden columns); no card: until a restart. mtx_ held.
+    // with RigDeck's Grid / Lat / Lon / Hidden / Home columns); no card: until a restart. mtx_ held.
     std::vector<Repeater> rpt_;
     int rptNextId_ = 1;
     std::string rptNote_;                                         // what the last "use" could not set on the radio
+    int rptCur_ = 0;                                              // id of the repeater the radio was last set to
     std::string rptPath() const { return logDir_ + "/repeaters.csv"; }
     void rptSave();
     void rptLoad();

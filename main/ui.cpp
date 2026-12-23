@@ -2691,6 +2691,13 @@ void refresh(lv_timer_t*) {
     else if (s.wd) { setText(lStatus, "TX watchdog stopped auto TX - touch Enable TX"); setTextColor(lStatus, AMB); }
     else if (s.civ && s.rmode >= 0 && (s.rmode != 1 || s.data != 1)) { setText(lStatus, "Radio is not in USB-D: tap a band button"); setTextColor(lStatus, AMB); }
     else { setText(lStatus, s.status); setTextColor(lStatus, DIM); }
+    {   // the status gives way to the TX / Next text on its left (they shared the line and were drawn over each other)
+        lv_point_t sz;
+        lv_text_get_size(&sz, lv_label_get_text(lTx), &lv_font_montserrat_20, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+        int room = W - 14 - (14 + sz.x + 24);
+        int want = std::max(0, std::min(TALL ? W - 170 : 470, room));
+        if (lv_obj_get_width(lStatus) != want) { lv_obj_set_width(lStatus, want); lv_obj_align(lStatus, LV_ALIGN_RIGHT_MID, -14, 0); }
+    }
 
     // controls
     setText(lTxEn, s.txEn ? "TX enabled" : "Enable TX");
@@ -2858,9 +2865,9 @@ void buildLut() {                                    // black, blue, cyan, yello
 #include "ui_trainer.inc"
 #include "ui_gps.inc"
 #include "ui_prop.inc"
-#include "ui_rpt.inc"
 #include "ui_logmap.inc"
 #include "ui_style.inc"
+#include "ui_rpt.inc"                                 // after ui_style.inc: it uses the meters and knobs
 
 }  // namespace
 
@@ -3208,7 +3215,7 @@ extern "C" void ui_create(void) {
     lv_obj_t* line = box(scr, 0, LINE_Y, W, LINE_H, PAN);
     lTx = label(line, 14, 6, f20, DIM, "Receiving");
     lStatus = label(line, 0, 0, f16, DIM);
-    lv_obj_set_width(lStatus, TALL ? W - 170 : 470);
+    lv_obj_set_size(lStatus, TALL ? W - 170 : 470, lv_font_get_line_height(f16));   // one line: a long note ends in "..."
     lv_label_set_long_mode(lStatus, LV_LABEL_LONG_MODE_DOTS);
     lv_obj_set_style_text_align(lStatus, LV_TEXT_ALIGN_RIGHT, 0);
     lv_obj_align(lStatus, LV_ALIGN_RIGHT_MID, -14, 0);

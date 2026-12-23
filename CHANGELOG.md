@@ -1,5 +1,16 @@
 # Changes
 
+## 1.1.91-beta
+- FM repeaters (Wayne): four **home** buttons across the top of the repeater screen for the repeaters used every
+  day: select a repeater and press Home (the web page's Repeaters tab has a Home button on each row too); a tap
+  on a home button sets the radio to it, and the one it is set to is shown in amber. Beside the list: what the
+  radio was last set to (receive and transmit frequency, shift, tone, and what could not be set), the signal /
+  power and SWR meters and AF gain and squelch, in the meter style and sliders or knobs chosen under Display
+  style. The home mark is kept in RigDeck/repeaters.csv (a "Home" column after CHIRP's).
+- Touch screen: a long message on the transmit line (e.g. the ALC one) was drawn over three lines on top of the
+  "Next:" text (Wayne's photo, mobile unit). It stays on one line now, beside the transmit text, ending in "..."
+  when it does not fit.
+
 ## 1.1.90-beta
 - FM repeaters (Wayne): **RPT** in the mode row opens a list of your repeaters; a tap sets the radio to one:
   frequency, FM, shift, offset and CTCSS tone (tone or tone squelch). The list is kept on the microSD card

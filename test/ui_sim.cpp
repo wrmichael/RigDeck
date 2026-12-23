@@ -145,6 +145,9 @@ static void simRepeaters() {
                   "5,K9EEE,29.620000,-,0.100000,,88.5,88.5,023,NN,023,Tone->Tone,FM,5.00,,50W,10 m,,,,,EN60\n"
                   "6,W9FFF,224.500000,-,1.600000,Tone,103.5,88.5,023,NN,023,Tone->Tone,FM,5.00,,50W,1.25 m,,,,,EM69\n"
                   "7,KB9GGG,145.330000,-,0.600000,Tone,151.4,88.5,023,NN,023,Tone->Tone,FM,5.00,,50W,No position given,,,,,\n", true);
+    std::string l = app.command("rptlist", {});              // the first two (closest) as home repeaters
+    for (int id : {1, 3}) app.command("rpthome", {{"id", std::to_string(id)}, {"v", "1"}});
+    (void)l;
 }
 static FakeRadio radio;
 static BandSim band;
@@ -365,7 +368,7 @@ int main() {
     ui_open("rpt");                                   // FM repeaters (sample list), then a tap on the second row
     run(1);
     savePpm("test/out/ui/61_rpt.ppm");
-    tap(200, 172);
+    tap(200, 246);
     run(1);
     savePpm("test/out/ui/62_rpt_used.ppm");
     ui_open("main");

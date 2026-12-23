@@ -1720,10 +1720,11 @@ void App::rptAddAll(std::vector<Repeater>& in, bool replace) {
         bool dupe = false;                                         // the same repeater again: its row is updated
         for (auto& o : rpt_)
             if (o.rxHz == r.rxHz && o.name == r.name) {
-                int id = o.id; bool hid = o.hidden, pos = o.hasPos; double la = o.lat, lo = o.lon; std::string g = o.grid;
+                int id = o.id; bool hid = o.hidden, home = o.home, pos = o.hasPos; double la = o.lat, lo = o.lon; std::string g = o.grid;
                 o = r; o.id = id;
                 if (!r.hasPos && pos) { o.hasPos = true; o.lat = la; o.lon = lo; o.grid = g; }   // keep a position given by hand
                 o.hidden = hid || r.hidden;
+                o.home = home || r.home;
                 dupe = true;
                 break;
             }
@@ -1771,6 +1772,20 @@ std::string App::rptExport() {
     std::lock_guard<std::mutex> lk(mtx_);
     return rptToChirp(rpt_);
 }
+std::vector<Repeater> App::rptHomes() {
+    std::lock_guard<std::mutex> lk(mtx_);
+    std::vector<Repeater> o;
+    for (auto& r : rpt_) if (r.home && o.size() < 4) o.push_back(r);
+    return o;
+}
+bool App::rptCurrent(Repeater& r, std::string& note) {
+    std::lock_guard<std::mutex> lk(mtx_);
+    Repeater* p = rptCur_ ? rptFind(rptCur_) : nullptr;
+    if (!p) return false;
+    r = *p;
+    note = rptNote_;
+    return true;
+}
 std::vector<App::RptRow> App::rptRows(bool showHidden, std::string& head, int& hidden) {
     std::lock_guard<std::mutex> lk(mtx_);
     double la = 0, lo = 0;
@@ -1811,7 +1826,7 @@ std::string App::rptJson(bool showHidden) {
         std::string pos = r.grid;
         if (r.hasPos && pos.empty()) { snprintf(b, sizeof b, "%.5f, %.5f", r.lat, r.lon); pos = b; }
         o += "\"dup\":" + jstr(dup) + ",\"name\":" + jstr(r.name) + ",\"mode\":" + jstr(r.mode) + ",\"cm\":" + jstr(r.comment) +
-             ",\"band\":" + jstr(rptBandName(r.rxHz)) + ",\"pos\":" + jstr(pos) + "}";
+             ",\"band\":" + jstr(rptBandName(r.rxHz)) + ",\"pos\":" + jstr(pos) + ",\"home\":" + (r.home ? "true" : "false") + ",\"cur\":" + (r.id == rptCur_ ? "true" : "false") + "}";
     }
     return o + "]}";
 }
@@ -2882,12 +2897,26 @@ std::string App::command(const std::string& c, const std::map<std::string, std::
         seq.clearQso();
         modeWant_ = 0;                                               // FM is the operator's choice: no USB-D re-check
         rptNote_ = radio.setRepeater(r->rxHz, r->dup, r->offHz, r->toneMode, r->txTone());
+        rptCur_ = r->id;
         if (radio.proto.load() != RP_NONE) radio.freq = r->rxHz;
         char b[96];
         snprintf(b, sizeof b, "repeater: %s %.4f MHz %s%s", r->name.c_str(), r->rxHz / 1e6, r->dup == '+' ? "+" : r->dup == '-' ? "-" : "",
                  r->toneMode ? (" tone " + std::to_string(r->txTone() / 10) + "." + std::to_string(r->txTone() % 10)).c_str() : "");
         logLine(std::string(b) + (rptNote_.empty() ? "" : " (" + rptNote_ + ")"));
         return "{\"ok\":true,\"note\":" + jstr(rptNote_) + "}";
+    }
+    if (c == "rpthome") {                                            // a home repeater (the four buttons), v=1 / 0
+        Repeater* r = rptFind(atoi(arg(a, "id").c_str()));
+        if (!r) return err("no such repeater");
+        bool on = arg(a, "v", "1") == "1";
+        if (on && !r->home) {
+            int n = 0;
+            for (auto& x : rpt_) if (x.home) n++;
+            if (n >= 4) return err("four home repeaters already: take one off first");
+        }
+        r->home = on;
+        rptSave();
+        return ok();
     }
     if (c == "rpthide" || c == "rptdel") {
         int id = atoi(arg(a, "id").c_str());
