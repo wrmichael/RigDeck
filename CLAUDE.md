@@ -185,6 +185,15 @@ roadmap) and Claude Code on Wayne's PC (builds, flashing, crash lookups). Both p
   shows up: set `s_card->host.unaligned_multi_block_rw_max_chunk_size = 4` (2 kB) in sdcard.c after the map has
   loaded (mapfile.cpp loadTask), so the startup map load keeps 8 kB chunks.
 
+## Roadmap (not scheduled; build only when the need comes)
+- **RepeaterBook download for FM repeater mode (Wayne, 2026-12-23: "roadmap it. we can build later if the need
+  comes").** Today repeaters come in by CHIRP CSV import only. RepeaterBook's API (since 2026-03-03) needs an
+  approved app: Wayne would apply (repeaterbook.com/api/token_request.php) as a non-commercial radio-programming
+  tool; each user enters their own `rbuapp_` token (header X-RB-App-Token), no shared key in the firmware; User-Agent
+  with app name + a contact address Wayne gives (not his own e-mail unless he says so); back off on 429; keep only
+  what is needed (export.php by state_id, filter by GPS / radio bands). Sharing between units must be stated in the
+  application. Not CHIRP's mirror (data.chirpmyradio.com): it is CHIRP's, not ours to use.
+
 ## DX hours (done in 1.1.61-beta; the brief it was built from)
 Wayne's decisions (2026-12-11 / 12-15):
 - **DX hours** = time windows the operator sets. During them **Auto hunt answers only stations from a DXCC entity
