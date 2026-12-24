@@ -273,7 +273,11 @@ void drawNeedle(lv_layer_t* L, const lv_area_t& a, const Reading& r, float pos, 
         dLine(L, cx + ca * R, cy + sa * R, cx + ca * (R - (big ? 9 : 6)), cy + sa * (R - (big ? 9 : 6)), ci, 2);
         if (big) {
             int tx = (int)(cx + ca * (R + 14)), ty = (int)(cy + sa * (R + 14));
-            dText(L, tx - 24, ty - 10, tx + 24, ty + 10, r.ticks[i].txt, &lv_font_montserrat_16, ci);
+            int x1 = tx - 24, x2 = tx + 24;              // kept inside the face: "100" was cut to "10" on a narrow meter
+            if (x2 > a.x2 - 3) { x1 -= x2 - (a.x2 - 3); x2 = a.x2 - 3; }
+            if (x1 < a.x1 + 3) { x2 += a.x1 + 3 - x1; x1 = a.x1 + 3; }
+            lv_text_align_t al = tx + 24 > a.x2 - 3 ? LV_TEXT_ALIGN_RIGHT : tx - 24 < a.x1 + 3 ? LV_TEXT_ALIGN_LEFT : LV_TEXT_ALIGN_CENTER;
+            dText(L, x1, ty - 10, x2, ty + 10, r.ticks[i].txt, &lv_font_montserrat_16, ci, al);
         }
     }
     if (big) dText(L, a.x1 + 8, a.y2 - 26, a.x1 + 120, a.y2 - 6, r.tx ? "TX" : "RX", &lv_font_montserrat_16, ci, LV_TEXT_ALIGN_LEFT);
@@ -420,8 +424,11 @@ void gaugeDraw(lv_event_t* e) {
         const char* nm = kind == MK_SIG || kind == MK_S ? "S" : kind == MK_PO ? "Po" : kind == MK_SWR ? "SWR" : kind == MK_ALC ? "ALC" : "";
         lv_area_t b;
         lv_obj_get_coords(o, &b);
-        int cy = (b.y1 + b.y2) / 2;
-        dText(L, b.x1, cy - 17, b.x2, cy + 17, nm, &lv_font_montserrat_28, lv_color_hex(0xffffff), LV_TEXT_ALIGN_CENTER, 56);
+        // Centred on the face, a little larger (Wayne); dark ink on the light faces (vintage, LCD), white on the dark.
+        bool light = g->style == MS_VINTAGE || g->style == MS_LCD;
+        int cy = b.y1 + (b.y2 - b.y1) * 62 / 100;           // below the arc (Wayne), above the TX / reading row
+        dText(L, b.x1, cy - 16, b.x2, cy + 16, nm, &lv_font_montserrat_28, lv_color_hex(light ? 0x2a1a08 : 0xffffff),
+              LV_TEXT_ALIGN_CENTER, light ? 70 : 60);
     }
     if (g->sub) {                                       // audio level (RX) / ALC (TX)
         float f = gMv.tx ? gMv.alc : gMv.aud;

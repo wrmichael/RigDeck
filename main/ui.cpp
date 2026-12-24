@@ -3283,14 +3283,14 @@ extern "C" void ui_create(void) {
     button(pan, 2 * (bw + 6), cy, bw, ch, "Log QSO", onLogDx, nullptr, 0x1f5a3a);   // log now, even unfinished, then CQ
     button(pan, 3 * (bw + 6), cy, PW - 3 * (bw + 6), ch, "Clear", onClear);
     if (TALL) {
-        const int gy = 166, gh = 82, gw = (PW - 128 - 8 - 12) / 3;
+        const int gy = 164, gh = 88, gw = (PW - 128 - 8 - 12) / 3;
         const int kinds[3] = {MK_SIG, MK_SWR, MK_ALC};
         for (int i = 0; i < 3; i++) {
             mGauge[i] = gauge(pan, i * (gw + 6), gy, gw, gh, rpStyle(), kinds[i]);
             ((Gauge*)lv_obj_get_user_data(mGauge[i]))->mark = true;
         }
         spkButton(pan, PW - 128, gy + 19, 128, 44);
-        lQso = label(pan, 4, 256, f16, TXT, "No QSO in progress");
+        lQso = label(pan, 4, 258, f16, TXT, "No QSO in progress");
         lv_obj_set_width(lQso, PW - 110);
         lv_label_set_long_mode(lQso, LV_LABEL_LONG_MODE_DOTS);
         lMeters = label(pan, 0, 0, f16, DIM);

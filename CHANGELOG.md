@@ -1,5 +1,10 @@
 # Changes
 
+## 1.1.94-beta
+- Upright main screen meters (Wayne, from the mobile unit): the names (S / Po, SWR, ALC) are larger, centred
+  under the arc, and drawn dark on the light faces (vintage, LCD) so they show; the meters are a little taller.
+- Needle meters: the scale's end numbers stay inside the face ("100" was cut to "10" on a narrow meter).
+
 ## 1.1.93-beta
 - Upright main screen (Wayne): three meters under the CQ / Tune / Log QSO / Clear buttons: S (Po while
   transmitting), SWR and ALC, in the chosen meter style, each with its name drawn faintly across it. The buttons

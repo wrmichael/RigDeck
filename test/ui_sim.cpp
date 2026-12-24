@@ -235,6 +235,10 @@ int main() {
         tap(438, 578);                                // "Plain CQ" (the POTA question, centred when tall)
         run(39);
         savePpm("test/out/ui/t1_main.ppm");
+        app.command("set", {{"uiMeter", "2"}});       // the meters under the CQ buttons, vintage style
+        run(2);
+        savePpm("test/out/ui/t1_main_vintage.ppm");
+        app.command("set", {{"uiMeter", "0"}});
         static const char* scr[] = {"radio", "settings", "device", "keyboard", "orient", "style", "aprs", "log", "logger", "trainer", "gps", "prop", "logmap", "logedit", "style_themes", "style_knobs", "trainer1", "trainer2", "trainer4", "trainer5", "rpt", "rptedit"};
         for (const char* n : scr) {
             ui_open(n);
