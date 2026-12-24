@@ -1,5 +1,11 @@
 # Changes
 
+## 1.1.93-beta
+- Upright main screen (Wayne): three meters under the CQ / Tune / Log QSO / Clear buttons: S (Po while
+  transmitting), SWR and ALC, in the chosen meter style, each with its name drawn faintly across it. The buttons
+  above are thinner to make room, the QSO shows on one line under the meters, and the meter text line is gone.
+  The wide layout is unchanged.
+
 ## 1.1.92-beta
 - FM repeaters: edit and add repeaters on the touch screen too (Wayne): **Edit** (the repeater tapped last) and
   **Add** open a form with the keyboard: name, output frequency, offset (or transmit frequency for a split),

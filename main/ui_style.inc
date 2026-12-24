@@ -161,6 +161,7 @@ Reading reading(const MeterVals& v, int kind) {
 struct Gauge {
     int style, kind;
     bool sub;                                          // a thin second bar at the bottom: audio (RX) / ALC (TX)
+    bool mark = false;                                 // the meter's name drawn faintly across its face (Wayne)
     float shown = 0, peak = 0;                         // the needle's position (eased), the LED peak hold
     uint32_t peakAt = 0;
 };
@@ -413,6 +414,14 @@ void gaugeDraw(lv_event_t* e) {
         }
         break;
     }
+    }
+    if (g->mark) {                                      // a watermark: what the meter shows, faint, across the middle
+        int kind = g->kind == MK_SIG && gMv.tx ? MK_PO : g->kind;
+        const char* nm = kind == MK_SIG || kind == MK_S ? "S" : kind == MK_PO ? "Po" : kind == MK_SWR ? "SWR" : kind == MK_ALC ? "ALC" : "";
+        lv_area_t b;
+        lv_obj_get_coords(o, &b);
+        int cy = (b.y1 + b.y2) / 2;
+        dText(L, b.x1, cy - 17, b.x2, cy + 17, nm, &lv_font_montserrat_28, lv_color_hex(0xffffff), LV_TEXT_ALIGN_CENTER, 56);
     }
     if (g->sub) {                                       // audio level (RX) / ALC (TX)
         float f = gMv.tx ? gMv.alc : gMv.aud;

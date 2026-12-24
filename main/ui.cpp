@@ -101,6 +101,10 @@ lv_obj_t *gDxBadge, *gDxBadgeLbl;                     // DX hours badge in the h
 std::string gDxDetail;                                 // what a tap on it shows
 void onDxBadge(lv_event_t*);
 lv_obj_t *lRig, *lFreq, *lSub, *barS, *lS, *barLvl, *lLvl, *lDot[4], *lClock, *lCall, *barSlot, *canvas, *marker, *lTx, *lStatus;
+lv_obj_t* mGauge[3];                                   // upright main screen: S/Po, SWR, ALC meters (Wayne)
+void gaugeUpdate(lv_obj_t* o);
+void gaugeSetStyle(lv_obj_t* o, int style);
+int rpStyle();
 lv_obj_t *lAprsGo, *table, *bTxEn, *lTxEn, *bTune, *lTune, *mxOp, *mxMode, *mxBand, *lQso, *lMeters, *bPar, *lPar, *lLogBtn, *lPsk;
 lv_obj_t *cwStrip, *lCwDec, *lCwDecInfo;              // CW decoder strip under the band activity (FT-CW mode)
 bool shownCwStrip = false;
@@ -2722,7 +2726,8 @@ void refresh(lv_timer_t*) {
         char rs[8] = "-", rr[8] = "-";
         if (s.rptSent > -99) snprintf(rs, sizeof rs, "%+03d", s.rptSent);
         if (s.rptRcvd > -99) snprintf(rr, sizeof rr, "%+03d", s.rptRcvd);
-        snprintf(b, sizeof b, "%s %s\nsent %s   rcvd %s   try %d", s.dx.c_str(), s.grid.c_str(), rs, rr, s.tries);
+        snprintf(b, sizeof b, TALL ? "%s %s   sent %s  rcvd %s  try %d" : "%s %s\nsent %s   rcvd %s   try %d",
+                 s.dx.c_str(), s.grid.c_str(), rs, rr, s.tries);
         setText(lQso, b);
     }
     if (tx) {
@@ -2730,6 +2735,7 @@ void refresh(lv_timer_t*) {
         snprintf(b, sizeof b, "ALC %d%%   SWR %.1f   TX %d Hz", std::min(100, s.alc * 100 / s.alcFull), swr, s.txFreq);
     } else snprintf(b, sizeof b, "TX audio %d Hz   decode %d ms", s.txFreq, s.decodeMs);
     setText(lMeters, b);
+    if (TALL) for (lv_obj_t* g : mGauge) { gaugeSetStyle(g, rpStyle()); gaugeUpdate(g); }
     {   // APRS on the second receiver: the APRS screen while FT runs
         // (and with map tracking on: the map, without APRS)
         bool show = (g_app->cfg.aprsSub > 0 || g_app->cfg.aprsTrack > 0) && s.mode != DM_APRS;
@@ -3264,20 +3270,38 @@ extern "C" void ui_create(void) {
     // control panel
     const int PW = W - PANEL_X - 10;
     lv_obj_t* pan = box(scr, PANEL_X, PANEL_Y, W - PANEL_X, PANEL_H, BG);
-    bTxEn = button(pan, 0, 8, PW / 2 - 4, 64, "Enable TX", onTxEn, &lTxEn);
+    // Upright: thinner buttons, and a row of meters (S/Po, SWR, ALC, names as watermarks) with the speaker
+    // switch beside them; the QSO on one line under them (Wayne, 2026-12-24). The meter text line is not shown.
+    const int bh = TALL ? 50 : 64, oy = TALL ? 64 : 82, oh = TALL ? 44 : 52, cy = TALL ? 114 : 144, ch = TALL ? 44 : 52;
+    bTxEn = button(pan, 0, 8, PW / 2 - 4, bh, "Enable TX", onTxEn, &lTxEn);
     lv_obj_t* lHalt;
-    button(pan, PW / 2 + 4, 8, PW / 2 - 4, 64, "HALT TX", onHalt, &lHalt, 0x7a2020);
-    mxOp = matrix(pan, 0, 82, PW, 52, kOpMap, onOp);
+    button(pan, PW / 2 + 4, 8, PW / 2 - 4, bh, "HALT TX", onHalt, &lHalt, 0x7a2020);
+    mxOp = matrix(pan, 0, oy, PW, oh, kOpMap, onOp);
     int bw = (PW - 18) / 4;
-    bCq = button(pan, 0, 144, bw, 52, "CQ", onCq, &lCq);
-    bTune = button(pan, bw + 6, 144, bw, 52, "Tune", onTune, &lTune);
-    button(pan, 2 * (bw + 6), 144, bw, 52, "Log QSO", onLogDx, nullptr, 0x1f5a3a);   // log now, even unfinished, then CQ
-    button(pan, 3 * (bw + 6), 144, PW - 3 * (bw + 6), 52, "Clear", onClear);
-    lQso = label(pan, 4, 204, f20, TXT, "No QSO in progress");
-    lv_obj_set_width(lQso, PW - 138);
-    lv_label_set_long_mode(lQso, LV_LABEL_LONG_MODE_WRAP);
-    spkButton(pan, PW - 128, 200, 128, 44);
-    lMeters = label(pan, 4, 258, f16, DIM);
+    bCq = button(pan, 0, cy, bw, ch, "CQ", onCq, &lCq);
+    bTune = button(pan, bw + 6, cy, bw, ch, "Tune", onTune, &lTune);
+    button(pan, 2 * (bw + 6), cy, bw, ch, "Log QSO", onLogDx, nullptr, 0x1f5a3a);   // log now, even unfinished, then CQ
+    button(pan, 3 * (bw + 6), cy, PW - 3 * (bw + 6), ch, "Clear", onClear);
+    if (TALL) {
+        const int gy = 166, gh = 82, gw = (PW - 128 - 8 - 12) / 3;
+        const int kinds[3] = {MK_SIG, MK_SWR, MK_ALC};
+        for (int i = 0; i < 3; i++) {
+            mGauge[i] = gauge(pan, i * (gw + 6), gy, gw, gh, rpStyle(), kinds[i]);
+            ((Gauge*)lv_obj_get_user_data(mGauge[i]))->mark = true;
+        }
+        spkButton(pan, PW - 128, gy + 19, 128, 44);
+        lQso = label(pan, 4, 256, f16, TXT, "No QSO in progress");
+        lv_obj_set_width(lQso, PW - 110);
+        lv_label_set_long_mode(lQso, LV_LABEL_LONG_MODE_DOTS);
+        lMeters = label(pan, 0, 0, f16, DIM);
+        lv_obj_add_flag(lMeters, LV_OBJ_FLAG_HIDDEN);
+    } else {
+        lQso = label(pan, 4, 204, f20, TXT, "No QSO in progress");
+        lv_obj_set_width(lQso, PW - 138);
+        lv_label_set_long_mode(lQso, LV_LABEL_LONG_MODE_WRAP);
+        spkButton(pan, PW - 128, 200, 128, 44);
+        lMeters = label(pan, 4, 258, f16, DIM);
+    }
     lAprsGo = label(pan, 0, 0, f16, AMB, "APRS " LV_SYMBOL_RIGHT);   // APRS on the second receiver: its screen
     lv_obj_align(lAprsGo, LV_ALIGN_TOP_RIGHT, -6, 258);
     lv_obj_add_flag(lAprsGo, LV_OBJ_FLAG_CLICKABLE);
