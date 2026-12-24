@@ -281,7 +281,7 @@ int main() {
     CHECK(state().find("\"freq\":1500,") != std::string::npos);
 
     // Operation buttons: Auto CQ, then Enable TX -> it calls CQ in the next even slot.
-    tap(628 + 195, 190 + 82 + 26);
+    tap(628 + 195, 190 + 64 + 22);
     CHECK(state().find("\"op\":1") != std::string::npos);
     tap(628 + 90, 190 + 8 + 30);
     CHECK(state().find("\"en\":true") != std::string::npos);

@@ -1,5 +1,11 @@
 # Changes
 
+## 1.1.97-beta
+- Meters on every screen used while transmitting (Wayne): the wide main screen now has the S / Po, SWR and ALC
+  meters across the control panel, with thinner buttons above them; the QSO line and the speaker switch are
+  under them, and the meter text line is gone. The APRS screen shows them under the station details (wide) or
+  beside the buttons (upright). The SSB/CW screen (CW), the Repeaters screen and the Radio page already had them.
+
 ## 1.1.96-beta
 - Touch screen freeze (the mobile unit, 1.1.95, 2026-12-24): the screen stopped for 59 s while drawing the status
   note beside TX ("Update finished: this firmware is now kept") and the stall detector restarted the board. The

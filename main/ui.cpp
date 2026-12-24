@@ -1877,6 +1877,7 @@ int shownBright = -1;
 
 // ---- APRS screen: map of heard stations (outlines from Natural Earth, built in), station list, messages ----
 lv_obj_t *aTrailLbl = nullptr, *aTrailKey = nullptr;
+lv_obj_t* aMet[3];                                     // APRS screen meters
 lv_obj_t *aMapNote = nullptr, *aMapBtnLbl = nullptr, *scrAprs, *aCanvas, *aTabs, *aStaTable, *aMsgBox, *aMsgList, *aTo, *aText, *aKb, *aDetail, *aStatus, *aTitle, *aTxLbl, *aTxBtn, *aZoomLbl;
 lv_obj_t* aPane[3];
 lv_obj_t* aCallLbl[40];
@@ -2288,6 +2289,7 @@ void aRefresh() {
     else if (st.nextS >= 0) { snprintf(b, sizeof b, ".  Next beacon %d:%02d", st.nextS / 60, st.nextS % 60); t += b; }
     else t += ".  Position: " + st.src;
     setText(aStatus, t);
+    meterRowUpdate(aMet);
     setText(aTxLbl, st.txEn ? "TX enabled" : "Enable TX");
     lv_obj_set_style_bg_color(aTxBtn, C(st.txEn ? 0x1f6b45 : PAN2), 0);
     bool redraw = st.seq != aShownSeq || aZoom != aShownZoom || lv_tick_elaps(aLastDraw) > 15000;
@@ -2537,6 +2539,10 @@ void buildAprsScreen() {
     aDetail = label(side, 12, 10, f20, TXT, "");
     lv_obj_set_width(aDetail, TALL ? sw - bw - 36 : sw - 24);
     lv_label_set_long_mode(aDetail, LV_LABEL_LONG_MODE_WRAP);
+    // the meters (S / Po, SWR, ALC) under the details: wide above the buttons, upright beside them (Wayne)
+    lv_obj_set_height(aDetail, TALL ? sh - 112 : sh - 216);
+    if (TALL) meterRow(side, 12, sh - 96, sw - bw - 36, 84, aMet);
+    else meterRow(side, 12, sh - 200, sw - 24, 76, aMet);
     aTrackBtn = button(side, bx, TALL ? 12 : sh - 116, bw, 48, "Track call", onAprsTrack, &aTrackLbl, 0x3a2f12);
     lv_obj_set_style_text_color(aTrackLbl, C(AMB), 0);
     lv_obj_add_flag(aTrackBtn, LV_OBJ_FLAG_HIDDEN);
@@ -2791,7 +2797,7 @@ void refresh(lv_timer_t*) {
         char rs[8] = "-", rr[8] = "-";
         if (s.rptSent > -99) snprintf(rs, sizeof rs, "%+03d", s.rptSent);
         if (s.rptRcvd > -99) snprintf(rr, sizeof rr, "%+03d", s.rptRcvd);
-        snprintf(b, sizeof b, TALL ? "%s %s   sent %s  rcvd %s  try %d" : "%s %s\nsent %s   rcvd %s   try %d",
+        snprintf(b, sizeof b, "%s %s   sent %s  rcvd %s  try %d",
                  s.dx.c_str(), s.grid.c_str(), rs, rr, s.tries);
         setText(lQso, b);
     }
@@ -2800,7 +2806,7 @@ void refresh(lv_timer_t*) {
         snprintf(b, sizeof b, "ALC %d%%   SWR %.1f   TX %d Hz", std::min(100, s.alc * 100 / s.alcFull), swr, s.txFreq);
     } else snprintf(b, sizeof b, "TX audio %d Hz   decode %d ms", s.txFreq, s.decodeMs);
     setText(lMeters, b);
-    if (TALL) meterRowUpdate(mGauge);
+    meterRowUpdate(mGauge);
     {   // APRS on the second receiver: the APRS screen while FT runs
         // (and with map tracking on: the map, without APRS)
         bool show = (g_app->cfg.aprsSub > 0 || g_app->cfg.aprsTrack > 0) && s.mode != DM_APRS;
@@ -3339,7 +3345,7 @@ extern "C" void ui_create(void) {
     lv_obj_t* pan = box(scr, PANEL_X, PANEL_Y, W - PANEL_X, PANEL_H, BG);
     // Upright: thinner buttons, and a row of meters (S/Po, SWR, ALC, names as watermarks) with the speaker
     // switch beside them; the QSO on one line under them (Wayne, 2026-12-24). The meter text line is not shown.
-    const int bh = TALL ? 50 : 64, oy = TALL ? 64 : 82, oh = TALL ? 44 : 52, cy = TALL ? 114 : 144, ch = TALL ? 44 : 52;
+    const int bh = 50, oy = 64, oh = 44, cy = 114, ch = 44;   // thinner buttons: room for the meters
     bTxEn = button(pan, 0, 8, PW / 2 - 4, bh, "Enable TX", onTxEn, &lTxEn);
     lv_obj_t* lHalt;
     button(pan, PW / 2 + 4, 8, PW / 2 - 4, bh, "HALT TX", onHalt, &lHalt, 0x7a2020);
@@ -3358,15 +3364,17 @@ extern "C" void ui_create(void) {
         dotsMode(lQso);
         lMeters = label(pan, 0, 0, f16, DIM);
         lv_obj_add_flag(lMeters, LV_OBJ_FLAG_HIDDEN);
-    } else {
-        lQso = label(pan, 4, 204, f20, TXT, "No QSO in progress");
-        lv_obj_set_width(lQso, PW - 138);
-        lv_label_set_long_mode(lQso, LV_LABEL_LONG_MODE_WRAP);
-        spkButton(pan, PW - 128, 200, 128, 44);
-        lMeters = label(pan, 4, 258, f16, DIM);
+    } else {                                            // wide: the meters across the panel, the QSO and speaker under them
+        meterRow(pan, 0, 166, PW, 70, mGauge);
+        lQso = label(pan, 4, 248, f16, TXT, "No QSO in progress");
+        lv_obj_set_width(lQso, PW - 220);
+        dotsMode(lQso);
+        spkButton(pan, PW - 128, 240, 128, 40);
+        lMeters = label(pan, 0, 0, f16, DIM);
+        lv_obj_add_flag(lMeters, LV_OBJ_FLAG_HIDDEN);
     }
     lAprsGo = label(pan, 0, 0, f16, AMB, "APRS " LV_SYMBOL_RIGHT);   // APRS on the second receiver: its screen
-    lv_obj_align(lAprsGo, LV_ALIGN_TOP_RIGHT, -6, 258);
+    lv_obj_align(lAprsGo, LV_ALIGN_TOP_RIGHT, TALL ? -6 : -140, TALL ? 258 : 250);
     lv_obj_add_flag(lAprsGo, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_set_ext_click_area(lAprsGo, 14);
     lv_obj_add_event_cb(lAprsGo, onOpenAprs, LV_EVENT_CLICKED, nullptr);
