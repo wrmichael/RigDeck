@@ -105,6 +105,8 @@ lv_obj_t* mGauge[3];                                   // upright main screen: S
 void gaugeUpdate(lv_obj_t* o);
 void gaugeSetStyle(lv_obj_t* o, int style);
 int rpStyle();
+void meterRow(lv_obj_t* parent, int x, int y, int w, int h, lv_obj_t** out);
+void meterRowUpdate(lv_obj_t** g);
 lv_obj_t *lAprsGo, *table, *bTxEn, *lTxEn, *bTune, *lTune, *mxOp, *mxMode, *mxBand, *lQso, *lMeters, *bPar, *lPar, *lLogBtn, *lPsk;
 lv_obj_t *cwStrip, *lCwDec, *lCwDecInfo;              // CW decoder strip under the band activity (FT-CW mode)
 bool shownCwStrip = false;
@@ -915,7 +917,13 @@ void refreshRadioScreen(const App::UiState& s) {
 // The keyboard is a custom layout (callsign characters, no shift), the macros go out through the
 // radio's own keyer, and the contact is written with whatever frequency and mode the radio reports.
 lv_obj_t *gStopLbl, *gInfo, *gSsb, *gCw, *gWpm, *gStatus, *gRecent, *gDupe, *gKb, *gMacroLbl[6], *gMsetLbl;
-lv_obj_t *gDec, *gDecInfo;                            // CW decoder copy, shown instead of recent contacts in CW
+lv_obj_t *gDec, *gDecInfo, *gLMet[3], *gMetBtn, *gMetBtnL;
+bool gMetShow = false;                                 // wide: Meter / Decode swaps them
+bool gDecHide = false;                                 // upright: both fit; a button hides each (Wayne)
+lv_obj_t *gDecBtn, *gDecBtnL;
+int gLRy = 0;
+//                                 // SSB/CW screen in CW: meters instead of the decoder (Wayne)
+                           // CW decoder copy, shown instead of recent contacts in CW
 std::string gShownDec;
 lv_obj_t *gField[6];                                  // call, sent, rcvd, name, note, frequency
 // Frequency and mode follow the radio until the operator types a frequency or taps SSB / CW; what
@@ -1170,6 +1178,20 @@ void buildLoggerScreen() {
     lv_obj_add_event_cb(gDec, onCwDecClear, LV_EVENT_CLICKED, nullptr);
     lv_obj_add_flag(gDec, LV_OBJ_FLAG_HIDDEN);
     lv_obj_add_flag(gDecInfo, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_size(gDecInfo, TALL ? W - 300 : W - 150, 22);
+    lv_label_set_long_mode(gDecInfo, LV_LABEL_LONG_MODE_DOTS);
+    // Wide: Meter / Decode puts the meters in the decoder's place and back. Upright both fit: Meters and Decoder
+    // each hide or show their own part (Wayne, 2026-12-24).
+    gLRy = ry;
+    meterRow(scrLogger, 14, ry + (TALL ? 24 : 0), W - 28, TALL ? 104 : 78, gLMet);
+    for (lv_obj_t* g : gLMet) lv_obj_add_flag(g, LV_OBJ_FLAG_HIDDEN);
+    gMetBtn = button(scrLogger, W - (TALL ? 282 : 130), ry - 6, TALL ? 130 : 116, 32, "Meter", [](lv_event_t*) { gMetShow = !gMetShow; gShownDec.clear(); }, &gMetBtnL);
+    lv_obj_set_style_text_font(gMetBtnL, f16, 0);
+    gDecBtn = button(scrLogger, W - 144, ry - 6, 130, 32, "Decoder", [](lv_event_t*) { gDecHide = !gDecHide; gShownDec.clear(); }, &gDecBtnL);
+    lv_obj_set_style_text_font(gDecBtnL, f16, 0);
+    lv_obj_add_flag(gDecBtn, LV_OBJ_FLAG_HIDDEN);
+    if (TALL) gMetShow = true;                          // upright: the meters on unless hidden
+    lv_obj_add_flag(gMetBtn, LV_OBJ_FLAG_HIDDEN);
 
     // keyboard
     gKb = lv_keyboard_create(scrLogger);
@@ -1255,16 +1277,24 @@ void refreshLogger(const App::UiState& s) {
         setText(gRecent, t + b);
     }
     bool cwActive = gLogMode ? gLogMode == 'C' : (s.rmode == 3 || s.rmode == 7);
-    if (cwActive == lv_obj_has_flag(gDec, LV_OBJ_FLAG_HIDDEN)) {
-        if (cwActive) {
-            lv_obj_remove_flag(gDec, LV_OBJ_FLAG_HIDDEN);
-            lv_obj_remove_flag(gDecInfo, LV_OBJ_FLAG_HIDDEN);
-            lv_obj_add_flag(gRecent, LV_OBJ_FLAG_HIDDEN);
-        } else {
-            lv_obj_add_flag(gDec, LV_OBJ_FLAG_HIDDEN);
-            lv_obj_add_flag(gDecInfo, LV_OBJ_FLAG_HIDDEN);
-            lv_obj_remove_flag(gRecent, LV_OBJ_FLAG_HIDDEN);
-        }
+    {   // CW: the decoder or the meters (Meter / Decode button); otherwise the recent contacts
+        bool dec = cwActive && (TALL ? !gDecHide : !gMetShow), met = cwActive && gMetShow;
+        auto vis = [](lv_obj_t* o, bool on) {
+            if (on == lv_obj_has_flag(o, LV_OBJ_FLAG_HIDDEN)) { if (on) lv_obj_remove_flag(o, LV_OBJ_FLAG_HIDDEN); else lv_obj_add_flag(o, LV_OBJ_FLAG_HIDDEN); }
+        };
+        vis(gDec, dec);
+        vis(gDecInfo, cwActive);
+        vis(gRecent, !cwActive);
+        vis(gMetBtn, cwActive);
+        vis(gDecBtn, cwActive && TALL);
+        for (lv_obj_t* g : gLMet) vis(g, met);
+        if (TALL) {                                     // the decoder under the meters, or in their place when hidden
+            setText(gMetBtnL, gMetShow ? "Hide meters" : "Meters");
+            setText(gDecBtnL, gDecHide ? "Decoder" : "Hide decoder");
+            int dy = gLRy + 22 + (met ? 110 : 0);
+            if (lv_obj_get_y(gDec) != dy) { lv_obj_set_y(gDec, dy); lv_obj_set_height(gDec, met ? 200 - 110 + 22 : 200); }
+        } else setText(gMetBtnL, gMetShow ? "Decode" : "Meter");
+        if (met) meterRowUpdate(gLMet);
     }
     if (cwActive) {
         snprintf(b, sizeof b, "CW decoder: %d Hz, %d wpm%s  (tap the text to clear)", s.cwDecFreq, s.cwDecWpm, s.cwDecKey ? "  KEY" : "");
@@ -2735,7 +2765,7 @@ void refresh(lv_timer_t*) {
         snprintf(b, sizeof b, "ALC %d%%   SWR %.1f   TX %d Hz", std::min(100, s.alc * 100 / s.alcFull), swr, s.txFreq);
     } else snprintf(b, sizeof b, "TX audio %d Hz   decode %d ms", s.txFreq, s.decodeMs);
     setText(lMeters, b);
-    if (TALL) for (lv_obj_t* g : mGauge) { gaugeSetStyle(g, rpStyle()); gaugeUpdate(g); }
+    if (TALL) meterRowUpdate(mGauge);
     {   // APRS on the second receiver: the APRS screen while FT runs
         // (and with map tracking on: the map, without APRS)
         bool show = (g_app->cfg.aprsSub > 0 || g_app->cfg.aprsTrack > 0) && s.mode != DM_APRS;
@@ -2909,6 +2939,8 @@ void ui_open(const char* what) {                       // the simulator's screen
     else if (w == "aprs") onOpenAprs(nullptr);
     else if (w == "log") onOpenLog(nullptr);
     else if (w == "logger") onOpenLogger(nullptr);
+    else if (w == "logmeter") gMetShow = true;          // simulator: the SSB/CW screen's Meter / Decode button
+    else if (w == "logdecode") gMetShow = TALL;
     else if (w == "trainer") onOpenTrainer(nullptr);
     else if (w == "gps") onOpenGps(nullptr);
     else if (w == "prop") onOpenProp(nullptr);
@@ -3283,12 +3315,8 @@ extern "C" void ui_create(void) {
     button(pan, 2 * (bw + 6), cy, bw, ch, "Log QSO", onLogDx, nullptr, 0x1f5a3a);   // log now, even unfinished, then CQ
     button(pan, 3 * (bw + 6), cy, PW - 3 * (bw + 6), ch, "Clear", onClear);
     if (TALL) {
-        const int gy = 164, gh = 88, gw = (PW - 128 - 8 - 12) / 3;
-        const int kinds[3] = {MK_SIG, MK_SWR, MK_ALC};
-        for (int i = 0; i < 3; i++) {
-            mGauge[i] = gauge(pan, i * (gw + 6), gy, gw, gh, rpStyle(), kinds[i]);
-            ((Gauge*)lv_obj_get_user_data(mGauge[i]))->mark = true;
-        }
+        const int gy = 164, gh = 88;
+        meterRow(pan, 0, gy, PW - 128 - 8 + 6, gh, mGauge);
         spkButton(pan, PW - 128, gy + 19, 128, 44);
         lQso = label(pan, 4, 258, f16, TXT, "No QSO in progress");
         lv_obj_set_width(lQso, PW - 110);

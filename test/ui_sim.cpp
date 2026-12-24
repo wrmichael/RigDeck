@@ -239,7 +239,7 @@ int main() {
         run(2);
         savePpm("test/out/ui/t1_main_vintage.ppm");
         app.command("set", {{"uiMeter", "0"}});
-        static const char* scr[] = {"radio", "settings", "device", "keyboard", "orient", "style", "aprs", "log", "logger", "trainer", "gps", "prop", "logmap", "logedit", "style_themes", "style_knobs", "trainer1", "trainer2", "trainer4", "trainer5", "rpt", "rptedit"};
+        static const char* scr[] = {"radio", "settings", "device", "keyboard", "orient", "style", "aprs", "log", "logger", "logmeter", "trainer", "gps", "prop", "logmap", "logedit", "style_themes", "style_knobs", "trainer1", "trainer2", "trainer4", "trainer5", "rpt", "rptedit"};
         for (const char* n : scr) {
             ui_open(n);
             run(2);
@@ -452,6 +452,11 @@ int main() {
     run(1);
     CHECK(radio.mode == 3);
     savePpm("test/out/ui/16_logger.ppm");
+    ui_open("logmeter");                              // Meter: the meters in the decoder's place
+    run(1);
+    savePpm("test/out/ui/16b_logger_meter.ppm");
+    ui_open("logdecode");
+    run(1);
     // keyboard rows (290 px high, bottom of the screen): type K1ABC
     auto key = [](int row, double units, double total) {
         static const int ys[5] = {339, 397, 455, 513, 571};

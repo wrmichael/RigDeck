@@ -467,6 +467,17 @@ void gaugeUpdate(lv_obj_t* o) {
     if (was != g->shown || pk != g->peak || g->style == MS_LCD || g->style == MS_NIXIE || g->style == MS_ORIGINAL || g->sub)
         lv_obj_invalidate(o);
 }
+// Three meters in a row, S (Po while transmitting), SWR and ALC, their names as watermarks, in the chosen style:
+// the upright main screen and the SSB/CW screen's Meter view (Wayne, 2026-12-24).
+void meterRow(lv_obj_t* parent, int x, int y, int w, int h, lv_obj_t** out) {
+    const int kinds[3] = {MK_SIG, MK_SWR, MK_ALC}, gw = (w - 12) / 3;
+    for (int i = 0; i < 3; i++) {
+        out[i] = gauge(parent, x + i * (gw + 6), y, gw, h, rpStyle(), kinds[i]);
+        ((Gauge*)lv_obj_get_user_data(out[i]))->mark = true;
+    }
+}
+void gaugeSetStyle(lv_obj_t* o, int style);
+void meterRowUpdate(lv_obj_t** g) { for (int i = 0; i < 3; i++) { gaugeSetStyle(g[i], rpStyle()); gaugeUpdate(g[i]); } }
 void gaugeSetStyle(lv_obj_t* o, int style) {
     Gauge* g = (Gauge*)lv_obj_get_user_data(o);
     if (g && g->style != style) { g->style = style; lv_obj_invalidate(o); }

@@ -1,5 +1,10 @@
 # Changes
 
+## 1.1.95-beta
+- SSB/CW screen in CW (Wayne): meters (S / Po, SWR, ALC, in the chosen meter style). Wide, **Meter** puts them in
+  the CW decoder's place and **Decode** brings the decoder back. Upright both fit: the meters over the decoder,
+  with **Hide meters** and **Hide decoder** buttons for each.
+
 ## 1.1.94-beta
 - Upright main screen meters (Wayne, from the mobile unit): the names (S / Po, SWR, ALC) are larger, centred
   under the arc, and drawn dark on the light faces (vintage, LCD) so they show; the meters are a little taller.
