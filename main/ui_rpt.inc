@@ -249,7 +249,7 @@ void buildRptScreen() {
     }
     rHead = label(scrRpt, 12, hy + hh + 6, f16, DIM, "");
     lv_obj_set_size(rHead, W - 24, 20);
-    lv_label_set_long_mode(rHead, LV_LABEL_LONG_MODE_DOTS);
+    dotsMode(rHead);
 
     // right of the list (under it when upright): what is set, the meters, AF and squelch
     const int barH = 66, pw = 390, ph = 360;
@@ -410,7 +410,7 @@ void buildRptEditScreen() {
     button(head, 10, 8, 104, 48, LV_SYMBOL_LEFT " Back", onReBack);
     reTitle = label(head, 130, 18, f20, TXT, "");
     lv_obj_set_width(reTitle, W - 130 - 150);
-    lv_label_set_long_mode(reTitle, LV_LABEL_LONG_MODE_DOTS);
+    dotsMode(reTitle);
     button(head, W - 140, 8, 130, 48, "Save", onReSave, nullptr, 0x1f6b45);
     // fields: name, output MHz, offset (or transmit MHz for split), tone Hz, grid or "lat, lon", comment
     struct P { int x, y, w; };

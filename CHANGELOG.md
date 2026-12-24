@@ -1,5 +1,13 @@
 # Changes
 
+## 1.1.96-beta
+- Touch screen freeze (the mobile unit, 1.1.95, 2026-12-24): the screen stopped for 59 s while drawing the status
+  note beside TX ("Update finished: this firmware is now kept") and the stall detector restarted the board. The
+  label used LVGL's "dots" mode, which writes the "..." into the label's text in place whenever the label is
+  measured, while the drawing threads may be reading that text; the 1.1.78 freeze (a macro label) was on a dots
+  label too. RigDeck now shortens such texts itself and gives LVGL the finished copy; no label uses dots mode.
+  Not proven to be the cause: watch for another "last crash: stall".
+
 ## 1.1.95-beta
 - SSB/CW screen in CW (Wayne): meters (S / Po, SWR, ALC, in the chosen meter style). Wide, **Meter** puts them in
   the CW decoder's place and **Decode** brings the decoder back. Upright both fit: the meters over the decoder,

@@ -158,7 +158,42 @@ int shownOp = -1, shownMode = -1, shownBand = -2;
 std::string noteText;
 uint32_t noteUntil = 0;
 
+// Labels that end a long text in "...": RigDeck shortens the text itself and gives LVGL the finished copy (clip
+// mode). LVGL's own dots mode writes the dots into the label's text in place whenever it measures the label, while
+// the two drawing threads may be reading that text: the touch screen froze twice inside the text drawing
+// (1.1.78: a macro label; 1.1.95, the mobile unit: the status note), each time on a dots label.
+struct FitText { std::string full; int w = -1; };
+std::map<lv_obj_t*, FitText> gFit;
+std::string fitDots(lv_obj_t* l, const std::string& s, int w) {
+    const lv_font_t* f = lv_obj_get_style_text_font(l, LV_PART_MAIN);
+    int32_t ls = lv_obj_get_style_text_letter_space(l, LV_PART_MAIN);
+    auto width = [&](const std::string& t) { lv_point_t p; lv_text_get_size(&p, t.c_str(), f, ls, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE); return (int)p.x; };
+    if (w <= 0 || width(s) <= w) return s;
+    std::string t = s;
+    while (!t.empty()) {
+        size_t n = t.size() - 1;
+        while (n > 0 && ((unsigned char)t[n] & 0xC0) == 0x80) n--;   // whole UTF-8 characters
+        t.resize(n);
+        if (width(t + "...") <= w) break;
+    }
+    return t + "...";
+}
+void dotsMode(lv_obj_t* l) {                           // instead of dotsMode(l)
+    lv_label_set_long_mode(l, LV_LABEL_LONG_MODE_CLIP);
+    gFit[l].full = lv_label_get_text(l);
+    gFit[l].w = -1;
+}
 void setText(lv_obj_t* l, const std::string& s) {
+    auto it = gFit.find(l);
+    if (it != gFit.end()) {
+        int w = lv_obj_get_width(l);
+        if (it->second.full == s && it->second.w == w) return;
+        it->second.full = s;
+        it->second.w = w;
+        std::string t = fitDots(l, s, w);
+        if (strcmp(lv_label_get_text(l), t.c_str()) != 0) lv_label_set_text(l, t.c_str());
+        return;
+    }
     if (strcmp(lv_label_get_text(l), s.c_str()) != 0) lv_label_set_text(l, s.c_str());
 }
 void setTextColor(lv_obj_t* o, uint32_t rgb) {
@@ -610,7 +645,7 @@ void buildLogScreen() {
     button(head, 10, 8, 130, 48, LV_SYMBOL_LEFT "  Back", onCloseLog);
     label(head, 160, 16, f28, TXT, "Logbook");
     lLogCounts = label(head, TALL ? 310 : 320, 22, f20, AMB);
-    if (TALL) { lv_obj_set_width(lLogCounts, W - 320); lv_label_set_long_mode(lLogCounts, LV_LABEL_LONG_MODE_DOTS); }
+    if (TALL) { lv_obj_set_width(lLogCounts, W - 320); dotsMode(lLogCounts); }
     button(head, TALL ? 330 : W - 250, r2, TALL ? 260 : 240, 48, LV_SYMBOL_REFRESH "  Undo delete", onUndoDelete);
     button(head, TALL ? 170 : W - 380, r2, TALL ? 152 : 120, 48, LV_SYMBOL_GPS "  Map", onOpenLogMap);
     button(head, TALL ? 10 : W - 500, r2, TALL ? 152 : 112, 48, LV_SYMBOL_UPLOAD " Share", onShareLog);
@@ -1137,7 +1172,7 @@ void buildLoggerScreen() {
     const int setW = 130, mcols = TALL ? 3 : 6, mw = (W - 20 - setW - 6 * mcols) / mcols;
     const int my = fy + (TALL ? 132 : 66);              // the macros' first row
     button(scrLogger, 10, my, setW, TALL ? 110 : 52, "", onMacroSet, &gMsetLbl, 0x3a2f12);
-    lv_label_set_long_mode(gMsetLbl, LV_LABEL_LONG_MODE_DOTS);
+    dotsMode(gMsetLbl);
     lv_obj_set_width(gMsetLbl, setW - 12);
     lv_obj_set_style_text_align(gMsetLbl, LV_TEXT_ALIGN_CENTER, 0);
     lv_obj_set_style_text_color(gMsetLbl, C(AMB), 0);
@@ -1147,7 +1182,7 @@ void buildLoggerScreen() {
         lv_obj_add_event_cb(mb, onMacro, LV_EVENT_CLICKED, (void*)(intptr_t)(i + 1));
         lv_obj_add_event_cb(mb, onMacro, LV_EVENT_LONG_PRESSED, (void*)(intptr_t)(i + 1));   // long press: repeat
         lv_obj_add_event_cb(mb, onMacro, LV_EVENT_PRESSED, (void*)(intptr_t)(i + 1));
-        lv_label_set_long_mode(gMacroLbl[i], LV_LABEL_LONG_MODE_DOTS);
+        dotsMode(gMacroLbl[i]);
         lv_obj_set_width(gMacroLbl[i], mw - 12);
         lv_obj_set_style_text_align(gMacroLbl[i], LV_TEXT_ALIGN_CENTER, 0);
     }
@@ -1157,11 +1192,11 @@ void buildLoggerScreen() {
     const int iy = my + (TALL ? 116 : 62), ry = iy + (TALL ? 54 : 26);   // ry: the recent contacts / CW decoder
     gInfo = label(scrLogger, 14, iy, f16, DIM);
     lv_obj_set_width(gInfo, TALL ? W - 170 : 330);
-    lv_label_set_long_mode(gInfo, LV_LABEL_LONG_MODE_DOTS);
+    dotsMode(gInfo);
     gDupe = label(scrLogger, TALL ? 14 : 350, TALL ? iy + 26 : iy - 2, f20, TXC);
     gStatus = label(scrLogger, 0, iy - 2, f16, DIM);
     lv_obj_set_size(gStatus, 230, 22);
-    lv_label_set_long_mode(gStatus, LV_LABEL_LONG_MODE_DOTS);
+    dotsMode(gStatus);
     lv_obj_set_style_text_align(gStatus, LV_TEXT_ALIGN_RIGHT, 0);
     lv_obj_set_pos(gStatus, TALL ? W - 244 : W - 374, TALL ? iy + 28 : iy);
     spkButton(scrLogger, W - 134, iy - 6, 124, 30);
@@ -1179,7 +1214,7 @@ void buildLoggerScreen() {
     lv_obj_add_flag(gDec, LV_OBJ_FLAG_HIDDEN);
     lv_obj_add_flag(gDecInfo, LV_OBJ_FLAG_HIDDEN);
     lv_obj_set_size(gDecInfo, TALL ? W - 300 : W - 150, 22);
-    lv_label_set_long_mode(gDecInfo, LV_LABEL_LONG_MODE_DOTS);
+    dotsMode(gDecInfo);
     // Wide: Meter / Decode puts the meters in the decoder's place and back. Upright both fit: Meters and Decoder
     // each hide or show their own part (Wayne, 2026-12-24).
     gLRy = ry;
@@ -1613,7 +1648,7 @@ void buildSettingsScreen() {
     label(head, 132, 38, &lv_font_montserrat_16, DIM, ("RigDeck " + g_app->fwVersion).c_str());
     sStatus = label(head, TALL ? 14 : 270, TALL ? 76 : 22, f16, DIM);
     lv_obj_set_width(sStatus, TALL ? W - 28 : 440);
-    lv_label_set_long_mode(sStatus, LV_LABEL_LONG_MODE_DOTS);
+    dotsMode(sStatus);
     button(head, W - 300, 8, 140, 48, "Restart", onSettingsRestart);
     lv_obj_t* lSave;
     button(head, W - 150, 8, 140, 48, LV_SYMBOL_SAVE " Save", onSettingsSave, &lSave, 0x1f6b45);
@@ -1651,7 +1686,7 @@ void buildSettingsScreen() {
         lv_obj_t* l = label(pg, 0, TALL ? y : y + 14, f20, DIM, f.label);
         lv_obj_set_width(l, TALL ? pw : 320);
         const int wx = TALL ? 0 : 330, wy = TALL ? y + 28 : y, ww = TALL ? pw : 470;   // the box
-        lv_label_set_long_mode(l, LV_LABEL_LONG_MODE_DOTS);
+        dotsMode(l);
         if (f.kind == SK_DROP) {
             lv_obj_t* dd = lv_dropdown_create(pg);
             lv_obj_set_pos(dd, wx, wy);
@@ -2369,7 +2404,7 @@ void buildAprsScreen() {
     button(head, 10, 8, 104, 48, LV_SYMBOL_LEFT " Back", onCloseAprs);
     aTitle = label(head, 126, 6, f20, AMB, "");
     aStatus = label(head, 126, 36, f16, DIM, "");
-    if (TALL) { lv_obj_set_width(aStatus, W - 136); lv_label_set_long_mode(aStatus, LV_LABEL_LONG_MODE_DOTS); }
+    if (TALL) { lv_obj_set_width(aStatus, W - 136); dotsMode(aStatus); }
     aTxBtn = button(head, TALL ? 10 : 616, r2, TALL ? 190 : 150, 48, "Enable TX", onTxEn, &aTxLbl);
     button(head, TALL ? 208 : 774, r2, TALL ? 180 : 110, 48, "HALT TX", onHalt, nullptr, 0x7a2020);
     lv_obj_t* lb;
@@ -3256,7 +3291,7 @@ extern "C" void ui_create(void) {
     lTx = label(line, 14, 6, f20, DIM, "Receiving");
     lStatus = label(line, 0, 0, f16, DIM);
     lv_obj_set_size(lStatus, TALL ? W - 170 : 470, lv_font_get_line_height(f16));   // one line: a long note ends in "..."
-    lv_label_set_long_mode(lStatus, LV_LABEL_LONG_MODE_DOTS);
+    dotsMode(lStatus);
     lv_obj_set_style_text_align(lStatus, LV_TEXT_ALIGN_RIGHT, 0);
     lv_obj_align(lStatus, LV_ALIGN_RIGHT_MID, -14, 0);
 
@@ -3320,7 +3355,7 @@ extern "C" void ui_create(void) {
         spkButton(pan, PW - 128, gy + 19, 128, 44);
         lQso = label(pan, 4, 258, f16, TXT, "No QSO in progress");
         lv_obj_set_width(lQso, PW - 110);
-        lv_label_set_long_mode(lQso, LV_LABEL_LONG_MODE_DOTS);
+        dotsMode(lQso);
         lMeters = label(pan, 0, 0, f16, DIM);
         lv_obj_add_flag(lMeters, LV_OBJ_FLAG_HIDDEN);
     } else {
