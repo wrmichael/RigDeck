@@ -17,6 +17,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "esp_log.h"
+#include "esp_heap_caps.h"
 #include "esp_tls.h"
 #include "esp_crt_bundle.h"
 #include "esp_app_desc.h"
@@ -238,6 +239,14 @@ static std::string withoutAddresses(const std::string& s) {
 static Job* s_job = nullptr;
 
 static void task(void*) {
+    // The secure connection to the mail server needs internal DMA-capable RAM, and Share's secure page uses it too:
+    // on the mobile unit it went to 0 kB while both ran (2026-12-25). Wait up to 20 s for 14 kB.
+    auto dmaFree = [] { return heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA); };
+    if (dmaFree() < 14 * 1024) {
+        ESP_LOGW(TAG, "waiting for memory: internal DMA-capable %u kB free", (unsigned)(dmaFree() / 1024));
+        msg("Email: waiting for memory ...");
+        for (int i = 0; i < 40 && dmaFree() < 14 * 1024; i++) vTaskDelay(pdMS_TO_TICKS(500));
+    }
     std::string e = send(*s_job);
     size_t nTo = addresses(s_job->to).size();
     if (e.empty()) {

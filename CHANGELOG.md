@@ -1,5 +1,12 @@
 # Changes
 
+## 1.1.101-beta
+- Share and email with little memory (Wayne, after the mobile unit stopped loading its page on 2026-12-25: internal
+  DMA-capable RAM went to 0 kB while the secure page sent the log, an email started and the plain page kept
+  polling). When that RAM is below 8 kB the page's status and waterfall requests get a short "busy" answer and the
+  page asks again 3 s later; an email waits (up to 20 s, "Email: waiting for memory ...") until 14 kB are free
+  before it opens its secure connection to the mail server.
+
 ## 1.1.100-beta
 - The Radio page has the meter strip under its header too (Wayne: the meters in the same place on every page); its
   own S bar in the header is gone, and the knobs size themselves to the room left. The front-panel meters below stay.

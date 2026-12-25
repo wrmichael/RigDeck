@@ -8,6 +8,7 @@
 #include <cstdio>
 #include <cctype>
 #include "esp_heap_caps.h"
+#include "esp_timer.h"
 #include "esp_http_server.h"
 #include "esp_log.h"
 
@@ -115,11 +116,27 @@ static esp_err_t hHealth(httpd_req_t* req) {
     return httpd_resp_send(req, js.data(), js.size());
 }
 
+// Short of internal DMA-capable RAM (the network's send buffers come from it; 0 kB on the mobile unit while Share
+// ran, 2026-12-25): the page's frequent polls get a small "busy" answer and ask again a few seconds later, so the
+// RAM goes to what is being done (a secure page, an email) instead of a ~6 kB state reply.
+static bool dmaShort(httpd_req_t* req) {
+    size_t dma = heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA);
+    if (dma >= 8 * 1024) return false;
+    static int64_t lastLog = -100000;
+    int64_t now = esp_timer_get_time() / 1000;
+    if (now - lastLog > 10000) { lastLog = now; ESP_LOGW(TAG, "short of memory (DMA-capable %u kB): polls answered busy", (unsigned)(dma / 1024)); }
+    httpd_resp_set_status(req, "503 Service Unavailable");
+    httpd_resp_set_hdr(req, "Retry-After", "3");
+    httpd_resp_send(req, "busy", 4);
+    return true;
+}
+
 static esp_err_t hState(httpd_req_t* req) {
     WebBusy wb("state");
 #if CONFIG_ESP_HTTPS_SERVER_ENABLE
     https_seen(req->handle);                         // a secure page is open: keep the HTTPS server
 #endif
+    if (dmaShort(req)) return ESP_OK;
     std::map<std::string, std::string> a;
     parseForm(query(req), a);
     // An open, visible control page is the remote control point: the operator is present (TX watchdog).
@@ -130,7 +147,7 @@ static esp_err_t hState(httpd_req_t* req) {
                                            (uint32_t)strtoul(a["cwd"].c_str(), nullptr, 10)));
 }
 
-static esp_err_t hSpec(httpd_req_t* req) { WebBusy wb("spectrum"); return sendJson(req, s_app->spectrumJson()); }
+static esp_err_t hSpec(httpd_req_t* req) { WebBusy wb("spectrum"); if (dmaShort(req)) return ESP_OK; return sendJson(req, s_app->spectrumJson()); }
 
 static esp_err_t hCmd(httpd_req_t* req) {
     WebBusy wb("command");

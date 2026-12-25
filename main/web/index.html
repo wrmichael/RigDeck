@@ -1134,6 +1134,7 @@ async function poll(){
       const ac=new AbortController(), to=setTimeout(()=>ac.abort(),5000);
       const r=await fetch(`/api/state?since=${since}&psk=${pskSince}&cwd=${cwdSince}&cfg=${cfgLoaded&&render.call!==undefined?0:1}&act=${document.visibilityState==="visible"?1:0}`,{signal:ac.signal});
       clearTimeout(to);
+      if(r.status===503){pollWait=3000;busy=false;return;}   // the board is short of memory for a moment: ask later
       S=await r.json();
       lastRtt=performance.now()-t0;
       pollWait=lastRtt>1000?Math.min(5000,Math.round(lastRtt*2)):0;
