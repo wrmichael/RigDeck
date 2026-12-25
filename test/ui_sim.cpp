@@ -235,11 +235,19 @@ int main() {
         tap(438, 578);                                // "Plain CQ" (the POTA question, centred when tall)
         run(39);
         savePpm("test/out/ui/t1_main.ppm");
-        app.command("set", {{"uiMeter", "2"}});       // the meters under the CQ buttons, vintage style
-        run(2);
+        app.command("set", {{"uiMeter", "2"}});       // the meter strip in the vintage style (laid out at start)
+        ui_create();
+        run(4.5);
         savePpm("test/out/ui/t1_main_vintage.ppm");
+        for (const char* n : {"logger", "aprs"}) {
+            ui_open(n);
+            run(2);
+            savePpm((std::string("test/out/ui/tv_") + n + ".ppm").c_str());
+        }
         app.command("set", {{"uiMeter", "0"}});
-        static const char* scr[] = {"radio", "settings", "device", "keyboard", "orient", "style", "aprs", "log", "logger", "logmeter", "trainer", "gps", "prop", "logmap", "logedit", "style_themes", "style_knobs", "trainer1", "trainer2", "trainer4", "trainer5", "rpt", "rptedit"};
+        ui_create();
+        run(4.5);
+        static const char* scr[] = {"radio", "settings", "device", "keyboard", "orient", "style", "aprs", "log", "logger", "trainer", "gps", "prop", "logmap", "logedit", "style_themes", "style_knobs", "trainer1", "trainer2", "trainer4", "trainer5", "rpt", "rptedit"};
         for (const char* n : scr) {
             ui_open(n);
             run(2);
@@ -281,9 +289,9 @@ int main() {
     CHECK(state().find("\"freq\":1500,") != std::string::npos);
 
     // Operation buttons: Auto CQ, then Enable TX -> it calls CQ in the next even slot.
-    tap(628 + 195, 190 + 64 + 22);
+    tap(628 + 195, 190 + 26 + 64 + 22);
     CHECK(state().find("\"op\":1") != std::string::npos);
-    tap(628 + 90, 190 + 8 + 30);
+    tap(628 + 90, 190 + 26 + 8 + 30);
     CHECK(state().find("\"en\":true") != std::string::npos);
     answerMe = true;                                  // a station will answer our CQ
     bool keyed = false;
@@ -298,7 +306,7 @@ int main() {
     // HALT must unkey and disable TX.
     for (int i = 0; i < 50 * 40 && !radio.ptt; i++) step();
     CHECK(radio.ptt);
-    tap(628 + 290, 190 + 8 + 30);
+    tap(628 + 290, 190 + 26 + 8 + 30);
     run(0.3);
     CHECK(!radio.ptt && state().find("\"en\":false") != std::string::npos);
 
@@ -324,7 +332,7 @@ int main() {
     for (auto c : {"K1ABC", "VK2DEF", "G4AAA", "JA1ZZZ", "PA3XYZ"}) app.command("logqso", {{"call", c}, {"grid", "FN42"}, {"rs", "-12"}, {"rr", "+03"}});
     run(0.5);
     savePpm("test/out/ui/7_main_with_log.ppm");
-    tap(628 + 78 + 36, 190 + 288 + 22);               // "Log: 5" button
+    tap(628 + 78 + 36, 190 + 26 + 218 + 22);               // "Log: 5" button
     run(0.5);
     savePpm("test/out/ui/8_logbook.ppm");
     CHECK(state().find("\"log\":{\"n\":5,\"all\":5") != std::string::npos);
@@ -384,7 +392,7 @@ int main() {
     run(1);
 
     // Radio screen (control head): open it and work the controls against the simulated radio.
-    tap(628 + 312 + 37, 190 + 288 + 22);              // "Radio" button
+    tap(628 + 312 + 37, 190 + 26 + 218 + 22);              // "Radio" button
     run(4);                                           // let the front-panel values be polled
     savePpm("test/out/ui/12_radio.ppm");
     tap(50, 201);                                     // LSB
@@ -444,7 +452,7 @@ int main() {
     savePpm("test/out/ui/15_cw_mode.ppm");
 
     // Logger screen: hand-logged CW contact with a macro.
-    tap(628 + 156 + 36, 190 + 288 + 22);              // "SSB/CW" button
+    tap(628 + 156 + 36, 190 + 26 + 218 + 22);              // "SSB/CW" button
     run(1);
     CHECK(!app.seq.txEnabled);
     CHECK(radio.mode == 3);                           // the page opens in CW
@@ -452,11 +460,6 @@ int main() {
     run(1);
     CHECK(radio.mode == 3);
     savePpm("test/out/ui/16_logger.ppm");
-    ui_open("logmeter");                              // Meter: the meters in the decoder's place
-    run(1);
-    savePpm("test/out/ui/16b_logger_meter.ppm");
-    ui_open("logdecode");
-    run(1);
     // keyboard rows (290 px high, bottom of the screen): type K1ABC
     auto key = [](int row, double units, double total) {
         static const int ys[5] = {339, 397, 455, 513, 571};
@@ -465,20 +468,20 @@ int main() {
     key(2, 7, 11); key(0, 0, 12); key(2, 0, 11); key(3, 4, 11); key(3, 2, 11);
     run(0.5);
     savePpm("test/out/ui/17_logger_call.ppm");
-    tap(146 + 70, 164);                               // macro 1: CQ (after the macro set button)
+    tap(146 + 70, 190);                               // macro 1: CQ (after the macro set button)
     run(1);
     CHECK(radio.cw.find("CQ CQ DE AC9HP") == 0);
-    tap(146 + 145 + 70, 164);                         // macro 2: his call
+    tap(146 + 145 + 70, 190);                         // macro 2: his call
     run(1);
     CHECK(radio.cw.find("K1ABC") != std::string::npos);
-    tap(10 + 65, 164);                                // the macro set button: General -> POTA
+    tap(10 + 65, 190);                                // the macro set button: General -> POTA
     run(1);
     CHECK(app.cfg.msetOn == 2);
-    tap(146 + 70, 164);                               // macro 1 of POTA
+    tap(146 + 70, 190);                               // macro 1 of POTA
     run(1);
     CHECK(radio.cw.find("CQ POTA CQ POTA DE AC9HP") != std::string::npos);
     savePpm("test/out/ui/17b_logger_pota.ppm");
-    tap(10 + 65, 164);                                // POTA -> General
+    tap(10 + 65, 190);                                // POTA -> General
     run(1);
     CHECK(app.cfg.msetOn == 1);
     // A band change keeps the mode chosen here (the radio loads the new band's last mode: USB here).
@@ -496,7 +499,7 @@ int main() {
     tap(474, 32);                                     // back to CW for the contact below
     run(1);
     CHECK(radio.mode == 3);
-    tap(952, 101);                                    // LOG
+    tap(952, 127);                                    // LOG
     run(1);
     savePpm("test/out/ui/18_logged.ppm");
     {
@@ -523,10 +526,10 @@ int main() {
     run(1.5);
     tap(368, 32);                                     // SSB
     run(0.5);
-    tap(135, 101);                                    // callsign box
+    tap(135, 127);                                    // callsign box
     key2(2, 7, 11); key2(0, 1, 12); key2(2, 1, 11); key2(2, 1, 11); key2(0, 1, 12);  // K2SS2
     savePpm("test/out/ui/19_logger_typed.ppm");
-    tap(952, 101);                                    // LOG
+    tap(952, 127);                                    // LOG
     run(1.5);
     savePpm("test/out/ui/20_logger_after.ppm");
     {
@@ -548,7 +551,7 @@ int main() {
 
     // CW trainer screen: Characters, Start (no speaker in the simulator: the tone is silent, the timing runs),
     // answer the first character wrong by tapping the other key, then Groups and Send.
-    tap(628 + 234 + 36, 190 + 288 + 22);              // "Trainer" button
+    tap(628 + 234 + 36, 190 + 26 + 218 + 22);              // "Trainer" button
     run(0.5);
     savePpm("test/out/ui/30_trainer_chars.ppm");
     tap(10 + 75, 128 + 4 + 28);                       // Start
@@ -763,7 +766,7 @@ int main() {
         CHECK(mc.size() == 12 && mc[0].call == "PY2AA" && mc[0].band == "10m" && fabs(mc[0].lat + 23.5) < 0.01);
         app.logMapContacts(5, mc, scanned);
         CHECK(scanned == 5 && mc.size() == 4);                     // the newest 5: one of them has no grid
-        tap(628 + 78 + 36, 190 + 288 + 22);           // Log
+        tap(628 + 78 + 36, 190 + 26 + 218 + 22);           // Log
         run(0.5);
         tap(1024 - 380 + 60, 32);                     // Map
         run(1);
@@ -833,6 +836,14 @@ int main() {
             char n[64];
             snprintf(n, sizeof n, "test/out/ui/54_theme_%d.ppm", t);
             savePpm(n);
+            if (t == 2) {                             // wide, a drawn meter style: the strip on each screen
+                for (const char* sc : {"logger", "aprs"}) {
+                    ui_open(sc);
+                    run(1.5);
+                    savePpm((std::string("test/out/ui/56v_") + sc + ".ppm").c_str());
+                }
+                ui_open("main");
+            }
         }
         ui_open("radio");                             // Claude's Choice on the Radio page: Aluminium skirt knobs
         run(1.5);

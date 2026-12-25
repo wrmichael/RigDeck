@@ -1,5 +1,13 @@
 # Changes
 
+## 1.1.98-beta
+- Meters in one place (Wayne): the main, SSB/CW and APRS screens show S (Po while transmitting), SWR and ALC in a
+  strip right under the header, in both orientations. With the Original meter style they are three thin bars (SWR
+  and ALC amber, then red, as they rise); with a drawn style (Display style, Meters) they are drawn in that style
+  and the screens are laid out for them; changing between Original and a drawn style asks for a restart. The
+  meters in the main screen's control panel, the APRS side panel and the SSB/CW screen (with its Meter / Decode /
+  Hide buttons) are gone; in CW the SSB/CW screen always shows the decoder.
+
 ## 1.1.97-beta
 - Meters on every screen used while transmitting (Wayne): the wide main screen now has the S / Po, SWR and ALC
   meters across the control panel, with thinner buttons above them; the QSO line and the speaker switch are

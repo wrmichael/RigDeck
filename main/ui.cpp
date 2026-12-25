@@ -41,21 +41,27 @@ int W = 1024, H = 600;
 bool TALL = false;
 int HEAD_H = 58, SLOT_H = 6, WF_Y, WF_H = 90, LINE_Y, LINE_H = 36;
 int MAIN_Y, BOT_H = 64, MAIN_H, TABLE_W = 620, PANEL_X = 628, PANEL_Y, PANEL_H;   // MAIN_H: the band activity's height
-int SUB_X = 262, SUB_END = 432;                        // band / mode / model text in the header, and where it ends
+int SUB_X = 262, SUB_END = 432;
+const int BAR_H = 26;                                  // the bar meter strip under the header (ui_style.inc barStrip)
+bool NEEDLES = false;                                  // a drawn meter style is chosen: the strip holds those meters
+// The meter strip's height on a screen: bars (Original style) or the chosen meters. The wide SSB/CW screen has the
+// least room (its keyboard), so its meters are lower there.
+int stripH(bool logger = false) { return !NEEDLES ? BAR_H : TALL ? 84 : logger ? 52 : 70; }                        // band / mode / model text in the header, and where it ends
 void layoutInit() {
     lv_display_t* d = lv_display_get_default();
     if (d) { W = lv_display_get_horizontal_resolution(d); H = lv_display_get_vertical_resolution(d); }
     TALL = H > W;
+    NEEDLES = g_app && g_app->cfg.uiMeter > 0 && g_app->cfg.uiMeter < 7;   // MS_COUNT (ui_style.inc)
     // upright: header in two rows, a taller waterfall, the band activity, then the controls and two rows of bands
     HEAD_H = TALL ? 100 : 58;
     WF_H = TALL ? 120 : 90;
     BOT_H = TALL ? 150 : 64;
-    WF_Y = HEAD_H + SLOT_H;
+    WF_Y = HEAD_H + stripH() + SLOT_H;
     LINE_Y = WF_Y + WF_H;
     MAIN_Y = LINE_Y + LINE_H;
     TABLE_W = TALL ? W : 620;
     PANEL_X = TALL ? 10 : 628;
-    PANEL_H = TALL ? 342 : H - MAIN_Y - BOT_H;
+    PANEL_H = TALL ? 270 : H - MAIN_Y - BOT_H;
     MAIN_H = H - MAIN_Y - BOT_H - (TALL ? PANEL_H : 0);
     PANEL_Y = TALL ? MAIN_Y + MAIN_H : MAIN_Y;
     SUB_X = TALL ? 236 : 262;
@@ -101,12 +107,13 @@ lv_obj_t *gDxBadge, *gDxBadgeLbl;                     // DX hours badge in the h
 std::string gDxDetail;                                 // what a tap on it shows
 void onDxBadge(lv_event_t*);
 lv_obj_t *lRig, *lFreq, *lSub, *barS, *lS, *barLvl, *lLvl, *lDot[4], *lClock, *lCall, *barSlot, *canvas, *marker, *lTx, *lStatus;
-lv_obj_t* mGauge[3];                                   // upright main screen: S/Po, SWR, ALC meters (Wayne)
 void gaugeUpdate(lv_obj_t* o);
 void gaugeSetStyle(lv_obj_t* o, int style);
 int rpStyle();
 void meterRow(lv_obj_t* parent, int x, int y, int w, int h, lv_obj_t** out);
 void meterRowUpdate(lv_obj_t** g);
+void meterStrip(lv_obj_t* parent, int y, int h);
+void barStripsUpdate();
 lv_obj_t *lAprsGo, *table, *bTxEn, *lTxEn, *bTune, *lTune, *mxOp, *mxMode, *mxBand, *lQso, *lMeters, *bPar, *lPar, *lLogBtn, *lPsk;
 lv_obj_t *cwStrip, *lCwDec, *lCwDecInfo;              // CW decoder strip under the band activity (FT-CW mode)
 bool shownCwStrip = false;
@@ -952,10 +959,7 @@ void refreshRadioScreen(const App::UiState& s) {
 // The keyboard is a custom layout (callsign characters, no shift), the macros go out through the
 // radio's own keyer, and the contact is written with whatever frequency and mode the radio reports.
 lv_obj_t *gStopLbl, *gInfo, *gSsb, *gCw, *gWpm, *gStatus, *gRecent, *gDupe, *gKb, *gMacroLbl[6], *gMsetLbl;
-lv_obj_t *gDec, *gDecInfo, *gLMet[3], *gMetBtn, *gMetBtnL;
-bool gMetShow = false;                                 // wide: Meter / Decode swaps them
-bool gDecHide = false;                                 // upright: both fit; a button hides each (Wayne)
-lv_obj_t *gDecBtn, *gDecBtnL;
+lv_obj_t *gDec, *gDecInfo;
 int gLRy = 0;
 //                                 // SSB/CW screen in CW: meters instead of the decoder (Wayne)
                            // CW decoder copy, shown instead of recent contacts in CW
@@ -1139,7 +1143,8 @@ void buildLoggerScreen() {
         {"Callsign", 10, 250, 11, "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/"},
         {"Sent", 268, 104, 6, nullptr}, {"Rcvd", 380, 104, 6, nullptr},
         {"Name", 492, 180, 30, nullptr}, {"Note", 680, 200, 60, nullptr}};
-    const int fy = headH + 8;                           // the fields' row (upright: Name and Note on a second row)
+    meterStrip(scrLogger, headH, stripH(true));
+    const int fy = headH + stripH(true) + 8;                           // the fields' row (upright: Name and Note on a second row)
     for (int i = 0; i < 5; i++) {
         lv_obj_t* ta = lv_textarea_create(scrLogger);
         if (TALL && i >= 3) {
@@ -1207,32 +1212,20 @@ void buildLoggerScreen() {
     gDecInfo = label(scrLogger, 14, ry, f16, DIM, "");
     gDec = label(scrLogger, 14, ry + 22, f20, TXT, "");
     lv_obj_set_width(gDec, W - 28);
-    lv_obj_set_height(gDec, TALL ? 200 : 56);
+    lv_obj_set_height(gDec, TALL ? 170 : 56);
     lv_label_set_long_mode(gDec, LV_LABEL_LONG_MODE_WRAP);
     lv_obj_add_flag(gDec, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_event_cb(gDec, onCwDecClear, LV_EVENT_CLICKED, nullptr);
     lv_obj_add_flag(gDec, LV_OBJ_FLAG_HIDDEN);
     lv_obj_add_flag(gDecInfo, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_set_size(gDecInfo, TALL ? W - 300 : W - 150, 22);
+    lv_obj_set_size(gDecInfo, W - 150, 22);
     dotsMode(gDecInfo);
-    // Wide: Meter / Decode puts the meters in the decoder's place and back. Upright both fit: Meters and Decoder
-    // each hide or show their own part (Wayne, 2026-12-24).
-    gLRy = ry;
-    meterRow(scrLogger, 14, ry + (TALL ? 24 : 0), W - 28, TALL ? 104 : 78, gLMet);
-    for (lv_obj_t* g : gLMet) lv_obj_add_flag(g, LV_OBJ_FLAG_HIDDEN);
-    gMetBtn = button(scrLogger, W - (TALL ? 282 : 130), ry - 6, TALL ? 130 : 116, 32, "Meter", [](lv_event_t*) { gMetShow = !gMetShow; gShownDec.clear(); }, &gMetBtnL);
-    lv_obj_set_style_text_font(gMetBtnL, f16, 0);
-    gDecBtn = button(scrLogger, W - 144, ry - 6, 130, 32, "Decoder", [](lv_event_t*) { gDecHide = !gDecHide; gShownDec.clear(); }, &gDecBtnL);
-    lv_obj_set_style_text_font(gDecBtnL, f16, 0);
-    lv_obj_add_flag(gDecBtn, LV_OBJ_FLAG_HIDDEN);
-    if (TALL) gMetShow = true;                          // upright: the meters on unless hidden
-    lv_obj_add_flag(gMetBtn, LV_OBJ_FLAG_HIDDEN);
 
     // keyboard
     gKb = lv_keyboard_create(scrLogger);
     lv_keyboard_set_map(gKb, LV_KEYBOARD_MODE_USER_1, kLogKeys, kLogKeyCtrl);
     lv_keyboard_set_mode(gKb, LV_KEYBOARD_MODE_USER_1);
-    lv_obj_set_size(gKb, W, 290);
+    lv_obj_set_size(gKb, W, !TALL && NEEDLES ? 262 : 290);   // wide with drawn meters: room for the decoder's lines
     lv_obj_align(gKb, LV_ALIGN_BOTTOM_MID, 0, 0);
     lv_obj_set_style_text_font(gKb, &lv_font_montserrat_20, 0);
     lv_obj_set_style_bg_color(gKb, C(PAN), 0);
@@ -1312,24 +1305,13 @@ void refreshLogger(const App::UiState& s) {
         setText(gRecent, t + b);
     }
     bool cwActive = gLogMode ? gLogMode == 'C' : (s.rmode == 3 || s.rmode == 7);
-    {   // CW: the decoder or the meters (Meter / Decode button); otherwise the recent contacts
-        bool dec = cwActive && (TALL ? !gDecHide : !gMetShow), met = cwActive && gMetShow;
+    {   // CW: the decoder; otherwise the recent contacts
         auto vis = [](lv_obj_t* o, bool on) {
             if (on == lv_obj_has_flag(o, LV_OBJ_FLAG_HIDDEN)) { if (on) lv_obj_remove_flag(o, LV_OBJ_FLAG_HIDDEN); else lv_obj_add_flag(o, LV_OBJ_FLAG_HIDDEN); }
         };
-        vis(gDec, dec);
+        vis(gDec, cwActive);
         vis(gDecInfo, cwActive);
         vis(gRecent, !cwActive);
-        vis(gMetBtn, cwActive);
-        vis(gDecBtn, cwActive && TALL);
-        for (lv_obj_t* g : gLMet) vis(g, met);
-        if (TALL) {                                     // the decoder under the meters, or in their place when hidden
-            setText(gMetBtnL, gMetShow ? "Hide meters" : "Meters");
-            setText(gDecBtnL, gDecHide ? "Decoder" : "Hide decoder");
-            int dy = gLRy + 22 + (met ? 110 : 0);
-            if (lv_obj_get_y(gDec) != dy) { lv_obj_set_y(gDec, dy); lv_obj_set_height(gDec, met ? 200 - 110 + 22 : 200); }
-        } else setText(gMetBtnL, gMetShow ? "Decode" : "Meter");
-        if (met) meterRowUpdate(gLMet);
     }
     if (cwActive) {
         snprintf(b, sizeof b, "CW decoder: %d Hz, %d wpm%s  (tap the text to clear)", s.cwDecFreq, s.cwDecWpm, s.cwDecKey ? "  KEY" : "");
@@ -1877,7 +1859,6 @@ int shownBright = -1;
 
 // ---- APRS screen: map of heard stations (outlines from Natural Earth, built in), station list, messages ----
 lv_obj_t *aTrailLbl = nullptr, *aTrailKey = nullptr;
-lv_obj_t* aMet[3];                                     // APRS screen meters
 lv_obj_t *aMapNote = nullptr, *aMapBtnLbl = nullptr, *scrAprs, *aCanvas, *aTabs, *aStaTable, *aMsgBox, *aMsgList, *aTo, *aText, *aKb, *aDetail, *aStatus, *aTitle, *aTxLbl, *aTxBtn, *aZoomLbl;
 lv_obj_t* aPane[3];
 lv_obj_t* aCallLbl[40];
@@ -2289,7 +2270,6 @@ void aRefresh() {
     else if (st.nextS >= 0) { snprintf(b, sizeof b, ".  Next beacon %d:%02d", st.nextS / 60, st.nextS % 60); t += b; }
     else t += ".  Position: " + st.src;
     setText(aStatus, t);
-    meterRowUpdate(aMet);
     setText(aTxLbl, st.txEn ? "TX enabled" : "Enable TX");
     lv_obj_set_style_bg_color(aTxBtn, C(st.txEn ? 0x1f6b45 : PAN2), 0);
     bool redraw = st.seq != aShownSeq || aZoom != aShownZoom || lv_tick_elaps(aLastDraw) > 15000;
@@ -2399,7 +2379,7 @@ void buildAprsScreen() {
     lv_obj_remove_flag(scrAprs, LV_OBJ_FLAG_SCROLLABLE);
     // Upright (TALL): the TX buttons on a second header row; the map across the screen with the details under it.
     const int headH = TALL ? 122 : 64, r2 = TALL ? 66 : 8;
-    A_MAP_Y = headH + 48;
+    A_MAP_Y = headH + stripH() + 48;
     A_MAP_W = TALL ? W : 660;
     A_MAP_H = TALL ? 540 : H - A_MAP_Y;
     lv_obj_t* head = box(scrAprs, 0, 0, W, headH, PAN);
@@ -2412,7 +2392,8 @@ void buildAprsScreen() {
     lv_obj_t* lb;
     button(head, TALL ? 396 : 892, r2, TALL ? W - 406 : 122, 48, "Beacon now", onAprsBeacon, &lb);
     lv_obj_set_style_text_font(lb, f16, 0);
-    aTabs = matrix(scrAprs, 10, headH + 4, 400, 40, kAprsTabs, onAprsTab);
+    meterStrip(scrAprs, headH, stripH());
+    aTabs = matrix(scrAprs, 10, headH + stripH() + 4, 400, 40, kAprsTabs, onAprsTab);
     lv_buttonmatrix_set_button_ctrl_all(aTabs, LV_BUTTONMATRIX_CTRL_CHECKABLE);
     lv_buttonmatrix_set_one_checked(aTabs, true);
 
@@ -2532,17 +2513,14 @@ void buildAprsScreen() {
 
     // details
     // upright: under the map, the station's details on the left and the buttons stacked on the right
-    const int sx = TALL ? 8 : A_MAP_W + 8, sy = TALL ? A_MAP_Y + A_MAP_H + 8 : 68;
+    const int sx = TALL ? 8 : A_MAP_W + 8, sy = TALL ? A_MAP_Y + A_MAP_H + 8 : headH + stripH() + 4;
     const int sw = W - sx - 8, sh = H - sy - 8, bw = TALL ? 200 : sw - 24, bx = TALL ? sw - bw - 12 : 12;
     lv_obj_t* side = box(scrAprs, sx, sy, sw, sh, PAN);
     lv_obj_set_style_radius(side, 8, 0);
     aDetail = label(side, 12, 10, f20, TXT, "");
     lv_obj_set_width(aDetail, TALL ? sw - bw - 36 : sw - 24);
     lv_label_set_long_mode(aDetail, LV_LABEL_LONG_MODE_WRAP);
-    // the meters (S / Po, SWR, ALC) under the details: wide above the buttons, upright beside them (Wayne)
-    lv_obj_set_height(aDetail, TALL ? sh - 112 : sh - 216);
-    if (TALL) meterRow(side, 12, sh - 96, sw - bw - 36, 84, aMet);
-    else meterRow(side, 12, sh - 200, sw - 24, 76, aMet);
+    lv_obj_set_height(aDetail, TALL ? sh - 20 : sh - 136);
     aTrackBtn = button(side, bx, TALL ? 12 : sh - 116, bw, 48, "Track call", onAprsTrack, &aTrackLbl, 0x3a2f12);
     lv_obj_set_style_text_color(aTrackLbl, C(AMB), 0);
     lv_obj_add_flag(aTrackBtn, LV_OBJ_FLAG_HIDDEN);
@@ -2704,6 +2682,7 @@ void refresh(lv_timer_t*) {
     bool tx = s.txOn || s.ptt;
     meterVals(s);
     headMeterRefresh();
+    barStripsUpdate();
     if (tx) {
         int po = std::min(100, s.po * 100 / 213);
         lv_bar_set_value(barS, po, LV_ANIM_OFF);
@@ -2806,7 +2785,6 @@ void refresh(lv_timer_t*) {
         snprintf(b, sizeof b, "ALC %d%%   SWR %.1f   TX %d Hz", std::min(100, s.alc * 100 / s.alcFull), swr, s.txFreq);
     } else snprintf(b, sizeof b, "TX audio %d Hz   decode %d ms", s.txFreq, s.decodeMs);
     setText(lMeters, b);
-    meterRowUpdate(mGauge);
     {   // APRS on the second receiver: the APRS screen while FT runs
         // (and with map tracking on: the map, without APRS)
         bool show = (g_app->cfg.aprsSub > 0 || g_app->cfg.aprsTrack > 0) && s.mode != DM_APRS;
@@ -2980,8 +2958,6 @@ void ui_open(const char* what) {                       // the simulator's screen
     else if (w == "aprs") onOpenAprs(nullptr);
     else if (w == "log") onOpenLog(nullptr);
     else if (w == "logger") onOpenLogger(nullptr);
-    else if (w == "logmeter") gMetShow = true;          // simulator: the SSB/CW screen's Meter / Decode button
-    else if (w == "logdecode") gMetShow = TALL;
     else if (w == "trainer") onOpenTrainer(nullptr);
     else if (w == "gps") onOpenGps(nullptr);
     else if (w == "prop") onOpenProp(nullptr);
@@ -3270,7 +3246,8 @@ extern "C" void ui_create(void) {
 
     // slot progress
     barSlot = lv_bar_create(scr);
-    lv_obj_set_pos(barSlot, 0, HEAD_H);
+    lv_obj_set_pos(barSlot, 0, HEAD_H + stripH());
+    meterStrip(scr, HEAD_H, stripH());
     lv_obj_set_size(barSlot, W, SLOT_H);
     lv_bar_set_range(barSlot, 0, 1000);
     lv_obj_set_style_radius(barSlot, 0, LV_PART_MAIN);
@@ -3343,9 +3320,9 @@ extern "C" void ui_create(void) {
     // control panel
     const int PW = W - PANEL_X - 10;
     lv_obj_t* pan = box(scr, PANEL_X, PANEL_Y, W - PANEL_X, PANEL_H, BG);
-    // Upright: thinner buttons, and a row of meters (S/Po, SWR, ALC, names as watermarks) with the speaker
-    // switch beside them; the QSO on one line under them (Wayne, 2026-12-24). The meter text line is not shown.
-    const int bh = 50, oy = 64, oh = 44, cy = 114, ch = 44;   // thinner buttons: room for the meters
+    // The meters are in the strip under the header (Wayne, 2026-12-25); the QSO and the speaker switch under the
+    // buttons.
+    const int bh = 50, oy = 64, oh = 44, cy = 114, ch = 44;
     bTxEn = button(pan, 0, 8, PW / 2 - 4, bh, "Enable TX", onTxEn, &lTxEn);
     lv_obj_t* lHalt;
     button(pan, PW / 2 + 4, 8, PW / 2 - 4, bh, "HALT TX", onHalt, &lHalt, 0x7a2020);
@@ -3355,41 +3332,29 @@ extern "C" void ui_create(void) {
     bTune = button(pan, bw + 6, cy, bw, ch, "Tune", onTune, &lTune);
     button(pan, 2 * (bw + 6), cy, bw, ch, "Log QSO", onLogDx, nullptr, 0x1f5a3a);   // log now, even unfinished, then CQ
     button(pan, 3 * (bw + 6), cy, PW - 3 * (bw + 6), ch, "Clear", onClear);
-    if (TALL) {
-        const int gy = 164, gh = 88;
-        meterRow(pan, 0, gy, PW - 128 - 8 + 6, gh, mGauge);
-        spkButton(pan, PW - 128, gy + 19, 128, 44);
-        lQso = label(pan, 4, 258, f16, TXT, "No QSO in progress");
-        lv_obj_set_width(lQso, PW - 110);
-        dotsMode(lQso);
-        lMeters = label(pan, 0, 0, f16, DIM);
-        lv_obj_add_flag(lMeters, LV_OBJ_FLAG_HIDDEN);
-    } else {                                            // wide: the meters across the panel, the QSO and speaker under them
-        meterRow(pan, 0, 166, PW, 70, mGauge);
-        lQso = label(pan, 4, 248, f16, TXT, "No QSO in progress");
-        lv_obj_set_width(lQso, PW - 220);
-        dotsMode(lQso);
-        spkButton(pan, PW - 128, 240, 128, 40);
-        lMeters = label(pan, 0, 0, f16, DIM);
-        lv_obj_add_flag(lMeters, LV_OBJ_FLAG_HIDDEN);
-    }
+    lQso = label(pan, 4, 176, f16, TXT, "No QSO in progress");
+    lv_obj_set_width(lQso, PW - (TALL ? 110 : 220));
+    dotsMode(lQso);
+    spkButton(pan, PW - 128, 166, 128, 42);
+    lMeters = label(pan, 0, 0, f16, DIM);
+    lv_obj_add_flag(lMeters, LV_OBJ_FLAG_HIDDEN);
     lAprsGo = label(pan, 0, 0, f16, AMB, "APRS " LV_SYMBOL_RIGHT);   // APRS on the second receiver: its screen
-    lv_obj_align(lAprsGo, LV_ALIGN_TOP_RIGHT, TALL ? -6 : -140, TALL ? 258 : 250);
+    lv_obj_align(lAprsGo, LV_ALIGN_TOP_RIGHT, TALL ? -136 : -140, 176);
     lv_obj_add_flag(lAprsGo, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_set_ext_click_area(lAprsGo, 14);
     lv_obj_add_event_cb(lAprsGo, onOpenAprs, LV_EVENT_CLICKED, nullptr);
     lv_obj_add_flag(lAprsGo, LV_OBJ_FLAG_HIDDEN);
     const int qw = (PW - 24) / 5;
-    bPar = button(pan, 0, 288, qw, 44, "Even", onParity, &lPar);
+    bPar = button(pan, 0, 218, qw, 44, "Even", onParity, &lPar);
     lv_obj_set_style_text_font(lPar, f16, 0);
-    button(pan, qw + 6, 288, qw, 44, "Log: 0", onOpenLog, &lLogBtn);
+    button(pan, qw + 6, 218, qw, 44, "Log: 0", onOpenLog, &lLogBtn);
     lv_obj_set_style_text_font(lLogBtn, f16, 0);
     lv_obj_t *lRadioBtn, *lLoggerBtn, *lTrainBtn;
-    button(pan, 2 * (qw + 6), 288, qw, 44, "SSB/CW", onOpenLogger, &lLoggerBtn);
+    button(pan, 2 * (qw + 6), 218, qw, 44, "SSB/CW", onOpenLogger, &lLoggerBtn);
     lv_obj_set_style_text_font(lLoggerBtn, f16, 0);
-    button(pan, 3 * (qw + 6), 288, qw, 44, "Trainer", onOpenTrainer, &lTrainBtn);
+    button(pan, 3 * (qw + 6), 218, qw, 44, "Trainer", onOpenTrainer, &lTrainBtn);
     lv_obj_set_style_text_font(lTrainBtn, f16, 0);
-    button(pan, 4 * (qw + 6), 288, PW - 4 * (qw + 6), 44, "Radio " LV_SYMBOL_RIGHT, onOpenRadio, &lRadioBtn);
+    button(pan, 4 * (qw + 6), 218, PW - 4 * (qw + 6), 44, "Radio " LV_SYMBOL_RIGHT, onOpenRadio, &lRadioBtn);
     lv_obj_set_style_text_font(lRadioBtn, f16, 0);
 
     // bottom bar: mode and band

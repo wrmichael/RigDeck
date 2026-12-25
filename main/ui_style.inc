@@ -478,6 +478,52 @@ void meterRow(lv_obj_t* parent, int x, int y, int w, int h, lv_obj_t** out) {
 }
 void gaugeSetStyle(lv_obj_t* o, int style);
 void meterRowUpdate(lv_obj_t** g) { for (int i = 0; i < 3; i++) { gaugeSetStyle(g[i], rpStyle()); gaugeUpdate(g[i]); } }
+// The meter strip: S (Po while transmitting), SWR and ALC in the same place on every screen that transmits, right
+// under its header (Wayne, 2026-12-25: "you always know where to find them"), in the meter style chosen on the
+// Display style screen; the Original style is three thin bars.
+struct BarStrip { lv_obj_t* box; lv_obj_t* bar[3]; lv_obj_t* val[3]; lv_obj_t* g[3]; };
+std::vector<BarStrip> gStrips;
+void meterStrip(lv_obj_t* parent, int y, int h) {
+    BarStrip s{};
+    s.box = box(parent, 0, y, W, h, PAN);               // the header's colour: it reads as the header's last row
+    lv_obj_set_style_border_side(s.box, LV_BORDER_SIDE_BOTTOM, 0);
+    lv_obj_set_style_border_width(s.box, 1, 0);
+    lv_obj_set_style_border_color(s.box, C(LINE), 0);
+    if (NEEDLES) meterRow(s.box, 8, 2, W - 16, h - 5, s.g);
+    else {
+        const int tw = W / 3, lw = TALL ? 80 : 104;
+        for (int i = 0; i < 3; i++) {
+            int x = i * tw + 10;
+            s.val[i] = label(s.box, x, (h - 18) / 2 - 1, &lv_font_montserrat_16, DIM, "");
+            lv_obj_set_width(s.val[i], lw);
+            lv_label_set_long_mode(s.val[i], LV_LABEL_LONG_MODE_CLIP);
+            s.bar[i] = meter(s.box, x + lw, (h - 10) / 2, tw - lw - 22);
+            lv_obj_set_style_bg_color(s.bar[i], C(LINE), LV_PART_MAIN);   // the track shows when the reading is 0
+        }
+    }
+    lv_obj_add_event_cb(s.box, [](lv_event_t* e) {          // a screen built again: forget the old strip
+        lv_obj_t* o = lv_event_get_target_obj(e);
+        for (size_t i = 0; i < gStrips.size(); i++) if (gStrips[i].box == o) { gStrips.erase(gStrips.begin() + i); break; }
+    }, LV_EVENT_DELETE, nullptr);
+    gStrips.push_back(s);
+}
+void barStripsUpdate() {
+    lv_obj_t* scr = lv_screen_active();
+    const int kinds[3] = {MK_SIG, MK_SWR, MK_ALC};
+    for (BarStrip& s : gStrips) {
+        if (lv_obj_get_screen(s.box) != scr) continue;     // only the one in view
+        if (s.g[0]) { meterRowUpdate(s.g); continue; }
+        for (int i = 0; i < 3; i++) {
+            Reading r = reading(gMv, kinds[i]);
+            int v = (int)(r.frac * 100 + 0.5f);
+            if (lv_bar_get_value(s.bar[i]) != v) lv_bar_set_value(s.bar[i], v, LV_ANIM_OFF);
+            uint32_t c = r.zone == 3 ? TXC : r.zone == 2 ? AMB : (i == 0 && r.tx ? TXC : RXC);
+            setBg(s.bar[i], c, LV_PART_INDICATOR);
+            setText(s.val[i], r.text);
+        }
+    }
+}
+
 void gaugeSetStyle(lv_obj_t* o, int style) {
     Gauge* g = (Gauge*)lv_obj_get_user_data(o);
     if (g && g->style != style) { g->style = style; lv_obj_invalidate(o); }
@@ -624,8 +670,10 @@ void onStCtl(lv_event_t* e) {
 }
 void onStUse(lv_event_t* e) {
     int i = (int)(intptr_t)lv_event_get_user_data(e);
-    if (cmd("set", {{"uiMeter", num(i)}})) note(std::string("Header meter: ") + kMeterNames[i]);
+    if (cmd("set", {{"uiMeter", num(i)}})) note(std::string("Meters: ") + kMeterNames[i]);
     stMarkUse();
+    if ((i > 0) != NEEDLES)                             // the screens are laid out for bars or for drawn meters
+        confirm("Meters", "The screens make room for the meters at the next start.\nRestart now?", "Restart", "reboot");
 }
 void onStTheme(lv_event_t* e) {
     int i = (int)(intptr_t)lv_event_get_user_data(e);
