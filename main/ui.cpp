@@ -805,10 +805,13 @@ void buildRadioScreen() {
     rInfo = label(head, TALL ? 14 : 410, TALL ? 64 : 12, TALL ? f16 : f20, TXT);
     rBarS = meter(head, TALL ? 300 : 650, TALL ? 70 : 20, TALL ? 280 : 230);
     rMeter = label(head, TALL ? 300 : 650, TALL ? 86 : 38, f16, DIM);
+    lv_obj_add_flag(rBarS, LV_OBJ_FLAG_HIDDEN);            // the meter strip under the header shows S / SWR / ALC
+    lv_obj_add_flag(rMeter, LV_OBJ_FLAG_HIDDEN);
+    meterStrip(scrRadio, headH, stripH());
     button(head, W - (TALL ? 110 : 124), 12, TALL ? 100 : 114, 48, "A / B", onVfoSwap);
 
     // tuning
-    int y = headH + 8;                                // rows 46 / 42 high: room below for the levels and the meters
+    int y = headH + stripH() + 8;                     // rows 46 / 42 high: room below for the levels and the meters
     lv_obj_t* lb;
     if (TALL) {
         const int kw = (W - 20 - 12) / 3;

@@ -208,8 +208,9 @@ const char* const Radio::kPosItems[3][3] = {{"050108", "050109", "050110"}, {"05
 void Radio::textPoll() {                                                 // mtx_ is held
     auto push = [this](const char* s) { q_.emplace_back(s, s + strlen(s)); };
     int step = pollStep_++;
+    bool txNow = pttWanted || pttState;                 // keyed by RigDeck, or by the radio (mic PTT, its CW keyer): TX meters
     meterPollCount(clk::monoMs());
-    if (proto == RP_YAESU && clockWanted && !pttWanted && clockState >= 0) {
+    if (proto == RP_YAESU && clockWanted && !txNow && clockState >= 0) {
         int64_t now = clk::monoMs();
         if (clkUntil_ || clkCoarseUntil_ || clkFineFrom_ || now >= clkNext_) { clockPoll(now); if (!q_.empty()) return; }
     } else if (clkUntil_ || clkCoarseUntil_ || clkFineFrom_) { clkUntil_ = clkCoarseUntil_ = clkFineFrom_ = 0; }   // not wanted, or TX
@@ -219,9 +220,9 @@ void Radio::textPoll() {                                                 // mtx_
     if (proto == RP_YAESU) {
         static const char* rx[] = {"FA;", "SM0;", "MD0;", "SM0;", "TX;", "BI;", "PC;", "KS;"};
         static const char* tx[] = {"RM4;", "RM5;", "RM4;", "RM6;", "RM4;", "TX;"};
-        push(pttWanted ? tx[step % 6] : rx[step % 8]);
-        if (subWanted && !pttWanted && isFtx1() && step % 8 == 3) push(step % 16 == 3 ? "FB;" : "MD1;");   // the SUB side
-        if (extPoll && !pttWanted && (step & 1)) {
+        push(txNow ? tx[step % 6] : rx[step % 8]);
+        if (subWanted && !txNow && isFtx1() && step % 8 == 3) push(step % 16 == 3 ? "FB;" : "MD1;");   // the SUB side
+        if (extPoll && !txNow && (step & 1)) {
             static const char* ext[] = {"AG0;", "RG0;", "SQ0;", "MG;", "RL0;", "GT0;", "NL0;", "BC0;", "PR0;", "VX;", "RA0;", "PA"};
             const char* e = ext[extStep_++ % 12];
             if (!strcmp(e, "PA")) { std::string s = fmt("PA%lld;", yaesuPaBand(freq.load())); q_.emplace_back(s.begin(), s.end()); }
@@ -229,12 +230,12 @@ void Radio::textPoll() {                                                 // mtx_
         }
     } else if (proto == RP_KENWOOD) {
         static const char* rx[] = {"IF;", "IF;", "IF;", "KS;"};
-        if (!pttWanted && ecModel_ >= 0 && step % 8 == 6) push("PC;");          // Elecraft: power setting
-        else push(pttWanted ? "IF;" : rx[step % 4]);
+        if (!txNow && ecModel_ >= 0 && step % 8 == 6) push("PC;");          // Elecraft: power setting
+        else push(txNow ? "IF;" : rx[step % 4]);
     } else {
         static const char* rx[] = {"IF;", "SM;", "IF;", "KS;"};
         static const char* tx[] = {"IF;", "PC;", "SW;"};
-        push(pttWanted ? tx[step % 3] : rx[step % 4]);
+        push(txNow ? tx[step % 3] : rx[step % 4]);
     }
 }
 

@@ -395,24 +395,24 @@ int main() {
     tap(628 + 312 + 37, 190 + 26 + 218 + 22);              // "Radio" button
     run(4);                                           // let the front-panel values be polled
     savePpm("test/out/ui/12_radio.ppm");
-    tap(50, 201);                                     // LSB
+    tap(50, 201 + 26);                                     // LSB
     run(0.5);
     CHECK(radio.mode == 0);
     uint64_t f0 = radio.freq;
-    tap(822, 103);                                    // + one step (1 kHz)
+    tap(822, 103 + 26);                                    // + one step (1 kHz)
     run(0.5);
     CHECK(radio.freq == f0 + 1000);
-    tap(70, 103);                                     // - one step
-    tap(279, 153);                                    // 40 m
+    tap(70, 103 + 26);                                     // - one step
+    tap(279, 153 + 26);                                    // 40 m
     run(0.5);
     CHECK(radio.freq == 7150000);
-    tap(322, 249);                                    // NB on
+    tap(322, 249 + 26);                                    // NB on
     run(0.5);
     CHECK(radio.func[0x22] == 1);
-    tap(70, 249);                                     // ATT on (12 dB on the simulated IC-7100)
+    tap(70, 249 + 26);                                     // ATT on (12 dB on the simulated IC-7100)
     run(0.5);
     CHECK(radio.att == 0x12);
-    tap(276 + 103, 431);                              // RF power slider to the middle
+    tap(276 + 103, 431 + 26);                              // RF power slider to the middle
     run(0.5);
     CHECK(radio.level[0x0A] > 110 && radio.level[0x0A] < 145);
     run(4);

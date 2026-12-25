@@ -327,19 +327,19 @@ void Radio::poll() {
             // ALC every 0.4 s while transmitting; Po, SWR and the PTT state every 1.6 s; COMP and Id every 3.2 s.
             static const uint8_t txPoll[][2] = {{0x15, 0x13}, {0x15, 0x11}, {0x15, 0x13}, {0x15, 0x12}, {0x15, 0x13}, {0x1C, 0x00}, {0x15, 0x13}, {0x15, 0x14},
                                                 {0x15, 0x13}, {0x15, 0x11}, {0x15, 0x13}, {0x15, 0x12}, {0x15, 0x13}, {0x1C, 0x00}, {0x15, 0x13}, {0x15, 0x16}};
-            const uint8_t* p = pttWanted ? txPoll[pollStep_ % 16] : rxPoll[pollStep_ % 8];
+            const uint8_t* p = pttWanted || pttState ? txPoll[pollStep_ % 16] : rxPoll[pollStep_ % 8];
             meterPollCount(now);
             pollStep_++;
             std::vector<uint8_t> d;
             if (p[1] != 0xFF) d.push_back(p[1]);
             q_.push_back(civBuild(addr, CTRL, p[0], d));
-            if (!pttWanted && gpsState >= 0 && now - gpsAskMono_ >= 30000) {   // the radio's GPS position
+            if (!pttWanted && !pttState && gpsState >= 0 && now - gpsAskMono_ >= 30000) {   // the radio's GPS position
                 gpsAskMono_ = now;
                 bool answering = now - lastRxMono.load() < 2000;  // only count asks while the radio answers others
                 if (gpsState == 0 && answering && ++gpsUnanswered_ > 3) gpsState = -1;
                 else q_.push_back(civBuild(addr, CTRL, 0x23, {0x00}));
             }
-            if (extPoll && !pttWanted && (pollStep_ & 1)) {       // every other poll, one front-panel setting
+            if (extPoll && !pttWanted && !pttState && (pollStep_ & 1)) {       // every other poll, one front-panel setting
                 static const uint8_t ext[][2] = {{0x14, 0x01}, {0x14, 0x02}, {0x14, 0x03}, {0x14, 0x0A}, {0x14, 0x0B}, {0x14, 0x06},
                                                  {0x16, 0x02}, {0x16, 0x12}, {0x16, 0x22}, {0x16, 0x40}, {0x16, 0x41}, {0x16, 0x44},
                                                  {0x16, 0x46}, {0x11, 0xFF}, {0x14, 0x0C}, {0x16, 0x47}, {0x1A, 0x03}, {0x14, 0x09},

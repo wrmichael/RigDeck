@@ -1039,6 +1039,7 @@ void radioPanelBuild(lv_obj_t* scr, int y) {
     const lv_font_t *f16 = &lv_font_montserrat_16, *f20 = &lv_font_montserrat_20;
     // levels, left: sliders (two columns of three) and knobs (three columns of two); one set is shown
     const int lw = TALL ? W - 20 : 500, sw = lw / 2;   // upright: the levels across the page, the meters below
+    const int kp = std::min(154, (H - y) / 2), kd = std::min(104, kp - 50);   // knob rows fit what the meter strip leaves
     for (int i = 0; i < 6; i++) {
         int x = 10 + (i % 2) * sw, yy = y + (i / 2) * 102;
         rLevel[i].lbl = label(scr, x + 6, yy, f20, DIM, rLevel[i].name);
@@ -1054,11 +1055,11 @@ void radioPanelBuild(lv_obj_t* scr, int y) {
         lv_obj_set_style_pad_all(sl, 8, LV_PART_KNOB);
         lv_obj_set_ext_click_area(sl, 16);
         lv_obj_add_event_cb(sl, onLevel, LV_EVENT_RELEASED, &rLevel[i]);
-        int kx = 10 + (i % 3) * (lw / 3), ky = y + (i / 3) * 154;
+        int kx = 10 + (i % 3) * (lw / 3), ky = y + (i / 3) * kp;
         rpKnobL[i] = label(scr, kx, ky, f16, DIM, rLevel[i].name);
         lv_obj_set_width(rpKnobL[i], lw / 3 - 6);
         lv_obj_set_style_text_align(rpKnobL[i], LV_TEXT_ALIGN_CENTER, 0);
-        rpKnob[i] = knob(scr, kx + (lw / 3 - 6 - 104) / 2, ky + 22, 104, KS_SKIRT, 0, kRpKnobCb[i]);
+        rpKnob[i] = knob(scr, kx + (lw / 3 - 6 - kd) / 2, ky + 22, kd, KS_SKIRT, 0, kRpKnobCb[i]);
     }
     // meters, right: three rows of two
     const int cols = TALL ? 3 : 2, rows = 6 / cols, my = TALL ? y + 312 : y, mx = TALL ? 10 : 524;

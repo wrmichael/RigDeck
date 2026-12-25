@@ -1,5 +1,12 @@
 # Changes
 
+## 1.1.100-beta
+- The Radio page has the meter strip under its header too (Wayne: the meters in the same place on every page); its
+  own S bar in the header is gone, and the knobs size themselves to the room left. The front-panel meters below stay.
+- SWR, Po and ALC now move when the radio is keyed by its own microphone PTT or CW keyer, not only when RigDeck
+  keys it (Wayne: on the SSB/CW screen the SWR meter never moved). RigDeck reads the radio's transmit state and then
+  asks for the transmit meters.
+
 ## 1.1.99-beta
 - The header meter is gone (Wayne: it repeated the strip's S meter): the header shows the Sig and Aud bars (the
   audio level) for every meter style, and a tap on the meter strip opens Display style, as the header meter did.
