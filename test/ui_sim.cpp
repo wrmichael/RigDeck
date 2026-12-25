@@ -693,15 +693,15 @@ int main() {
     run(1);
     savePpm("test/out/ui/30_aprs_map.ppm");
     tap(A_TAP_MAP_X, A_TAP_MAP_Y);                    // nothing selected yet: tap on empty map is fine
-    tap(10 + 400 / 6 * 3, 88);                        // Stations tab
+    tap(10 + 400 / 6 * 3, 88 + 26);                        // Stations tab
     run(1);
     savePpm("test/out/ui/31_aprs_stations.ppm");
-    tap(10 + 400 / 6 * 5, 88);                        // Messages tab
+    tap(10 + 400 / 6 * 5, 88 + 26);                        // Messages tab
     run(1);
     savePpm("test/out/ui/32_aprs_messages.ppm");
     CHECK(app.aprsView(true).msgs.size() >= 1);
-    tap(10 + 400 / 6, 88);                            // Map tab
-    tap(660 - 36, 112 + 86);                          // zoom out
+    tap(10 + 400 / 6, 88 + 26);                            // Map tab
+    tap(660 - 36, 112 + 26 + 86);                          // zoom out
     run(1);
     savePpm("test/out/ui/33_aprs_zoom.ppm");
     if (FILE* mf = fopen("docs/map/rigdeck-map.rdm", "rb")) {   // the detailed map, as mapfile.cpp hands it over
@@ -712,7 +712,7 @@ int main() {
         CHECK(m && fread(m, 1, (size_t)n, mf) == (size_t)n);
         fclose(mf);
         ui_set_map(m, (size_t)n);
-        for (int i = 0; i < 2; i++) { tap(660 - 36, 112 + 32); run(0.3); }   // zoom in to 100 km
+        for (int i = 0; i < 2; i++) { tap(660 - 36, 112 + 26 + 32); run(0.3); }   // zoom in to 100 km
         run(1);
         savePpm("test/out/ui/34_aprs_detail.ppm");
         ui_set_map(nullptr, 0);                       // removed again: built-in outlines
@@ -806,7 +806,7 @@ int main() {
             savePpm(n);
         }
         CHECK(app.cfg.uiMeter == 6);
-        tap(530, 28);                                 // the header meter: the Display style screen
+        tap(530, 58 + 13);                            // the meter strip: the Display style screen
         run(1.5);
         savePpm("test/out/ui/51_style_meters.ppm");
         tap(300 + 80, 32);                            // Themes tab

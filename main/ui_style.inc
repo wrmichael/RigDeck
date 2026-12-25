@@ -501,6 +501,12 @@ void meterStrip(lv_obj_t* parent, int y, int h) {
             lv_obj_set_style_bg_color(s.bar[i], C(LINE), LV_PART_MAIN);   // the track shows when the reading is 0
         }
     }
+    lv_obj_add_flag(s.box, LV_OBJ_FLAG_CLICKABLE);      // a tap: the Display style screen (as the header meter was)
+    lv_obj_add_event_cb(s.box, onOpenStyle, LV_EVENT_CLICKED, nullptr);
+    for (uint32_t i = 0; i < lv_obj_get_child_count(s.box); i++) {
+        lv_obj_t* c = lv_obj_get_child(s.box, i);
+        lv_obj_remove_flag(c, LV_OBJ_FLAG_CLICKABLE);
+    }
     lv_obj_add_event_cb(s.box, [](lv_event_t* e) {          // a screen built again: forget the old strip
         lv_obj_t* o = lv_event_get_target_obj(e);
         for (size_t i = 0; i < gStrips.size(); i++) if (gStrips[i].box == o) { gStrips.erase(gStrips.begin() + i); break; }
@@ -634,7 +640,8 @@ void headMeterBuild(lv_obj_t* head, lv_obj_t* sigLbl, lv_obj_t* sigBar, lv_obj_t
     lv_obj_add_flag(gHeadGauge, LV_OBJ_FLAG_HIDDEN);
 }
 void headMeterRefresh() {
-    int st = g_app->cfg.uiMeter;
+    int st = 0;                                        // 1.1.98: the chosen style is in the meter strip; the header keeps
+                                                       // Sig / Aud (the audio level) for every style (Wayne, 2026-12-25)
     if (st != gHeadStyle) {
         gHeadStyle = st;
         bool orig = st <= 0 || st >= MS_COUNT;
@@ -804,7 +811,7 @@ void buildStyleScreen() {
                 lv_label_set_text(tag, "WHOLE LOOK");
             }
         }
-        lv_obj_t* tl = label(pg, 12, 10 + (kNumThemes + cols - 1) / cols * (ch + 8) + 2, f16, DIM, "Tap a theme to use it; it applies after a restart. Original is RigDeck's own look; Claude's Choice also sets the\nheader meter and the knobs. Contrast (Settings, Device) works with every theme.");
+        lv_obj_t* tl = label(pg, 12, 10 + (kNumThemes + cols - 1) / cols * (ch + 8) + 2, f16, DIM, "Tap a theme to use it; it applies after a restart. Original is RigDeck's own look; Claude's Choice also sets the\nmeters and the knobs. Contrast (Settings, Device) works with every theme.");
         lv_obj_set_width(tl, W - 24);
         lv_label_set_long_mode(tl, LV_LABEL_LONG_MODE_WRAP);
     }
@@ -833,8 +840,8 @@ void buildStyleScreen() {
         lv_obj_add_event_cb(ob, onStUse, LV_EVENT_CLICKED, (void*)(intptr_t)0);
         stUseBtns[0] = ob;
         lv_obj_t* ml = label(pg, TALL ? 12 : 330, TALL ? 6 + 6 * rh + 50 : 6 + 6 * rh + 2, f16, DIM, TALL
-            ? "Signal (S, Po while transmitting), SWR and ALC. The header meter also has a thin audio-level bar (ALC while transmitting). Tap it to come here."
-            : "Signal (S, Po while transmitting), SWR and ALC. The header meter\nalso has a thin audio-level bar (ALC while transmitting). Tap it to come here.");
+            ? "Signal (S, Po while transmitting), SWR and ALC, in the meter strip under each header. Tap the strip to come here."
+            : "Signal (S, Po while transmitting), SWR and ALC, in the meter strip\nunder each header. Tap the strip to come here.");
         if (TALL) { lv_obj_set_width(ml, W - 24); lv_label_set_long_mode(ml, LV_LABEL_LONG_MODE_WRAP); }
     }
 

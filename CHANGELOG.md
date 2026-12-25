@@ -1,5 +1,9 @@
 # Changes
 
+## 1.1.99-beta
+- The header meter is gone (Wayne: it repeated the strip's S meter): the header shows the Sig and Aud bars (the
+  audio level) for every meter style, and a tap on the meter strip opens Display style, as the header meter did.
+
 ## 1.1.98-beta
 - Meters in one place (Wayne): the main, SSB/CW and APRS screens show S (Po while transmitting), SWR and ALC in a
   strip right under the header, in both orientations. With the Original meter style they are three thin bars (SWR
