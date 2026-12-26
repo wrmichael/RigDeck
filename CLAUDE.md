@@ -185,6 +185,14 @@ roadmap) and Claude Code on Wayne's PC (builds, flashing, crash lookups). Both p
   shows up: set `s_card->host.unaligned_multi_block_rw_max_chunk_size = 4` (2 kB) in sdcard.c after the map has
   loaded (mapfile.cpp loadTask), so the startup map load keeps 8 kB chunks.
 
+- **1.1.102-beta released as Beta 2026-12-26 (PC session):** parks near here, APRS canned messages, power / squelch /
+  RF gain per band+mode (pwrMem), FT8/FT4 multi-answer (ftMulti, off by default), stuck-PTT guard (civ.cpp
+  radioSaysTx). .89's "stuck in TX" was the Xiegu's own VOX keyed by USB audio (Wayne set it to MIC), not RigDeck.
+  Cases in case/esp32-p4-nano and case/esp32-p4-7b-deep-shell-power (not yet printed).
+- **Next (Wayne, 2026-12-26): games in packet BBS mode.** Engines in firmware, games on the card (RigDeck/games):
+  blackjack and video poker built in; Scott Adams .dat (ScottFree format) and Z-machine v3/v5/v8 story files that
+  users copy on (RigDeck ships none); several players at once, SAVE/RESTORE per callsign on the card.
+
 ## Roadmap (not scheduled; build only when the need comes)
 - **RepeaterBook download for FM repeater mode (Wayne, 2026-12-23: "roadmap it. we can build later if the need
   comes").** Today repeaters come in by CHIRP CSV import only. RepeaterBook's API (since 2026-03-03) needs an
