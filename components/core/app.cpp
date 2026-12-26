@@ -1133,6 +1133,11 @@ void App::tick() {
     }
     trackTick(mono);
     pwrTick(mono);
+    if (radio.pttUntrusted.load() != pttDoubtLogged_) {
+        pttDoubtLogged_ = radio.pttUntrusted.load();
+        if (pttDoubtLogged_) logLine(std::string("radio: ") + radio.modelName() + " has said it is transmitting for over 60 s while RigDeck "
+                                     "was not keying it: its transmit report is not used until it reconnects");
+    }
     {   // the radio's own clock (Yaesu FTX-1 with GPS TIME SET AUTO), with "Clock from the radio's GPS" on, while
         // nothing better has the time: no internet time and no GPS sentences in the last minute
         bool want = cfg.gpsClock && radio.proto == RP_YAESU && !ntpSynced && mono - gpsLastMono.load() > 60000;
@@ -4135,36 +4140,52 @@ std::string App::pwrKeyNow() const {
     }
 }
 
-// A level the radio reports (command 14 0A / PC;) is learnt for the band and mode once it has stayed put for 3 s;
-// on coming back to a band and mode, its level is set again after 1.5 s (the radio loads its own band memory first).
+// Levels the radio reports (TX power: command 14 0A / PC;, squelch 14 03 / SQ0;, RF gain 14 02 / RG0;) are learnt for
+// the band and mode once they have stayed put for 3 s; on coming back to a band and mode they are set again after 1.5 s
+// (the radio loads its own band memory first). Kept in cfg.pwrBy as "20m FT8:50", "2m APRS/sq:0", "40m CW/rf:80".
 void App::pwrTick(int64_t mono) {
     radio.pwrPoll = cfg.pwrMem != 0;
     if (!cfg.pwrMem || !radio.connected() || txState_ == ST_TX) return;
     std::string key = pwrKeyNow();
     if (key.empty()) return;
-    int lvl = radio.level[0x0A].load();
-    if (key != pwrKey_) { pwrKey_ = key; pwrKeyMono_ = mono; pwrApplied_ = false; pwrCand_ = -1; return; }
+    static const struct { uint8_t sub; const char* sfx; const char* name; } L[3] = {
+        {0x0A, "", "TX power"}, {0x03, "/sq", "squelch"}, {0x02, "/rf", "RF gain"}};
+    if (key != pwrKey_) {
+        pwrKey_ = key; pwrKeyMono_ = mono; pwrApplied_ = false;
+        for (int i = 0; i < 3; i++) pwrCand_[i] = -1;
+        return;
+    }
     if (!pwrApplied_) {
         if (mono - pwrKeyMono_ < 1500) return;
         pwrApplied_ = true;
-        int v = cfg.pwrFor(key);
-        if (v >= 0 && (lvl < 0 || std::abs(lvl - v) > 1)) {
-            radio.setRfPower(v);
-            pwrSetMono_ = mono;
-            logLine("TX power: " + std::to_string(v) + " % for " + key + " (remembered)");
-            status("TX power " + std::to_string(v) + " % for " + key);
+        std::string set;
+        for (int i = 0; i < 3; i++) {
+            int v = cfg.pwrFor(key + L[i].sfx), lvl = radio.level[L[i].sub].load();
+            if (v < 0 || (lvl >= 0 && std::abs(lvl - v) <= 1)) continue;
+            if (i == 0) radio.setRfPower(v); else radio.setLevel(L[i].sub, v);
+            pwrSetMono_[i] = mono;
+            set += std::string(set.empty() ? "" : ", ") + L[i].name + " " + std::to_string(v) + " %";
+        }
+        if (!set.empty()) {
+            logLine(set + " for " + key + " (remembered)");
+            status(set + " for " + key);
         }
         return;
     }
-    if (lvl < 0 || mono - pwrSetMono_ < 4000 || mono - pwrKeyMono_ < 6000) return;   // (a fresh reading for this band)
-    int had = cfg.pwrFor(key);
-    if (had >= 0 && std::abs(lvl - had) <= 1) { pwrCand_ = -1; return; }
-    if (lvl != pwrCand_) { pwrCand_ = lvl; pwrCandMono_ = mono; return; }
-    if (mono - pwrCandMono_ < 3000) return;
-    cfg.rememberPwr(key, lvl);
-    cfg.save(dir_ + "/settings.txt");
-    logLine("TX power: " + std::to_string(lvl) + " % noted for " + key);
-    pwrCand_ = -1;
+    if (mono - pwrKeyMono_ < 6000) return;                         // (fresh readings for this band)
+    for (int i = 0; i < 3; i++) {
+        int lvl = radio.level[L[i].sub].load();
+        if (lvl < 0 || mono - pwrSetMono_[i] < 4000) continue;
+        std::string k = key + L[i].sfx;
+        int had = cfg.pwrFor(k);
+        if (had >= 0 && std::abs(lvl - had) <= 1) { pwrCand_[i] = -1; continue; }
+        if (lvl != pwrCand_[i]) { pwrCand_[i] = lvl; pwrCandMono_[i] = mono; continue; }
+        if (mono - pwrCandMono_[i] < 3000) continue;
+        cfg.rememberPwr(k, lvl);
+        cfg.save(dir_ + "/settings.txt");
+        logLine(std::string(L[i].name) + ": " + std::to_string(lvl) + " % noted for " + key);
+        pwrCand_[i] = -1;
+    }
 }
 
 std::string App::workedModeNow() const {

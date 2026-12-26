@@ -311,6 +311,16 @@ bool civParseGpsPos(const uint8_t* p, size_t n, double& lat, double& lon) {
     return true;
 }
 
+void Radio::radioSaysTx(bool on) {
+    if (pttUntrusted) { pttState = pttWanted.load(); return; }
+    if (on && !pttWanted.load()) {
+        int64_t t = clk::monoMs();
+        if (!radioOnSince_) radioOnSince_ = t;
+        else if (t - radioOnSince_ > 60000) { pttUntrusted = true; pttState = false; return; }
+    } else radioOnSince_ = 0;
+    pttState = on;
+}
+
 void Radio::poll() {
     if (proto == RP_NONE) return;
     int64_t now = clk::monoMs();
@@ -327,6 +337,8 @@ void Radio::poll() {
             // ALC every 0.4 s while transmitting; Po, SWR and the PTT state every 1.6 s; COMP and Id every 3.2 s.
             static const uint8_t txPoll[][2] = {{0x15, 0x13}, {0x15, 0x11}, {0x15, 0x13}, {0x15, 0x12}, {0x15, 0x13}, {0x1C, 0x00}, {0x15, 0x13}, {0x15, 0x14},
                                                 {0x15, 0x13}, {0x15, 0x11}, {0x15, 0x13}, {0x15, 0x12}, {0x15, 0x13}, {0x1C, 0x00}, {0x15, 0x13}, {0x15, 0x16}};
+            // A radio that says it is transmitting for over 60 s while RigDeck is not keying it (radioSaysTx) is not
+            // believed after that: no stuck TX display.
             const uint8_t* p = pttWanted || pttState ? txPoll[pollStep_ % 16] : rxPoll[pollStep_ % 8];
             meterPollCount(now);
             pollStep_++;
@@ -339,8 +351,10 @@ void Radio::poll() {
                 if (gpsState == 0 && answering && ++gpsUnanswered_ > 3) gpsState = -1;
                 else q_.push_back(civBuild(addr, CTRL, 0x23, {0x00}));
             }
-            if (pwrPoll && !extPoll && !pttWanted && !pttState && pollStep_ % 16 == 5)
-                q_.push_back(civBuild(addr, CTRL, 0x14, {0x0A}));       // the power setting
+            if (pwrPoll && !extPoll && !pttWanted && !pttState && pollStep_ % 16 == 5) {   // power, squelch, RF gain
+                static const uint8_t lv[3] = {0x0A, 0x03, 0x02};
+                q_.push_back(civBuild(addr, CTRL, 0x14, {lv[(pollStep_ / 16) % 3]}));
+            }
             if (extPoll && !pttWanted && !pttState && (pollStep_ & 1)) {       // every other poll, one front-panel setting
                 static const uint8_t ext[][2] = {{0x14, 0x01}, {0x14, 0x02}, {0x14, 0x03}, {0x14, 0x0A}, {0x14, 0x0B}, {0x14, 0x06},
                                                  {0x16, 0x02}, {0x16, 0x12}, {0x16, 0x22}, {0x16, 0x40}, {0x16, 0x41}, {0x16, 0x44},
@@ -400,7 +414,7 @@ void Radio::handle(const CivFrame& f) {
         if (d.size() >= 2 && d[0] == 0x06) dataMode = d[1];
         if (d.size() >= 2 && d[0] == 0x03) widthHz = civWidthHz(civBcdToInt(d.data() + 1, 1), mode.load());
         break;
-    case 0x1C: if (d.size() >= 2 && d[0] == 0x00) { pttState = d[1] != 0; txReport(d[1] != 0); } break;
+    case 0x1C: if (d.size() >= 2 && d[0] == 0x00) { radioSaysTx(d[1] != 0); txReport(d[1] != 0); } break;
     case 0x15:
         if (d.size() >= 3) {
             int v = civBcdToInt(d.data() + 1, 2);
@@ -441,7 +455,7 @@ void Radio::setProto(int p) {
     clkNote_.clear(); menuDump_.clear(); menuAsked_ = 0; menuNext_ = 0; clkDt0Raw_.clear(); clkDt1Raw_.clear(); exRefused_.clear(); lastOut_.clear(); clkStuck_ = 0;
     pcHead_ = 0; yMode_ = 0; textId_ = 0; ecModel_ = -1; omAsked_ = false; vnAsked_ = false; fw_.clear(); pollStep_ = 0; extStep_ = 0;
     freq = 0; mode = -1; dataMode = -1; filter = -1; att = -1; keySpeed = -1; widthHz = -1; pitchHz = -1; ritHz = 0; ritOn = -1;
-    smeter = 0; po = 0; swr = 0; alc = 0; comp = 0; vd = 0; idd = 0; pttState = false;
+    smeter = 0; po = 0; swr = 0; alc = 0; comp = 0; vd = 0; idd = 0; pttState = false; pttUntrusted = false; radioOnSince_ = 0;
     meterSeen = 0; meterTried = 0; txPolls_ = 0; rxPolls_ = 0;
     for (auto& l : level) l = -1;
     for (auto& f : func) f = -1;

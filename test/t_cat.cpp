@@ -1340,6 +1340,27 @@ int main() {
         CHECK(llabs(sunk - (utcOf(1, 2, 3) + 40)) <= 1);
         clk::setSink(nullptr);
     }
+    {   // ---------------- a radio that always says "transmitting" (Xiegu as IC-7100, 2026-12-26): not believed after 60 s
+        Radio r;
+        r.write = [](const uint8_t*, size_t) { return true; };
+        r.setProto(RP_CIV);
+        r.addr = 0x88;
+        auto say = [&](uint8_t on) { auto f = civBuild(Radio::CTRL, 0x88, 0x1C, {0x00, on}); r.onRx(f.data(), f.size()); };
+        say(1);
+        CHECK(r.pttState);                                          // mic PTT: believed (TX meters)
+        for (int i = 0; i < 30; i++) { simMs += 1000; say(1); }
+        CHECK(r.pttState && !r.pttUntrusted);                       // 30 s of a real over: still believed
+        say(0);
+        CHECK(!r.pttState);
+        for (int i = 0; i < 65; i++) { simMs += 1000; say(1); }
+        CHECK(r.pttUntrusted && !r.pttState);                       // stuck on for over 60 s: not used
+        r.ptt(true);
+        say(1);
+        CHECK(r.pttState);                                          // RigDeck keying: as before
+        r.ptt(false);
+        say(1);
+        CHECK(!r.pttState);
+    }
     printf("t_cat: %d checks, %d failed\n", checks, fails);
     return fails ? 1 : 0;
 }

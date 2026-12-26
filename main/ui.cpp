@@ -1348,7 +1348,7 @@ const SField kSet[] = {
     {"txLevel", "TX audio level % (maximum)", 1, SK_NUM, 3, nullptr, nullptr, "1 - 100"},
     {"autoAlc", "Lower audio when ALC shows", 1, SK_DROP, 0, "On (recommended)\nOff", "1|0", nullptr},
     {"rfPower", "RF power %", 1, SK_NUM, 3, nullptr, nullptr, "-1 = leave the radio's"},
-    {"pwrMem", "TX power per band and mode", 1, SK_DROP, 0, "Off\nOn: remember and set again", "0|1", nullptr},
+    {"pwrMem", "Power, squelch, RF gain per band+mode", 1, SK_DROP, 0, "Off\nOn: remember and set again", "0|1", nullptr},
     {"useRR73", "Sign off with", 1, SK_DROP, 0, "RR73\nRRR, then 73", "1|0", nullptr},
     {"maxRetries", "Repeats before giving up", 1, SK_NUM, 2, nullptr, nullptr, ""},
     {"watchdogMin", "TX watchdog, minutes", 1, SK_NUM, 3, nullptr, nullptr, ""},

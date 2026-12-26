@@ -11,9 +11,12 @@
   screen's APRS Messages tab, and under the web page's message box: pick a group, tap a message, and it goes into the
   text box. Five groups to start with (General, Mobile, POTA, Meet, Emergency); up to 8 groups of 10 messages, set on
   the web page (Settings, APRS, Canned messages). {MYCALL}, {CALL}, {GRID} and {REF} are filled in when sent.
-- TX power per band and mode (Wayne; setting, off by default): the power set on the radio or the Radio page is noted
-  for the band and mode in use (FT8, FT4, APRS, CW, SSB ...) and set again on coming back to them. Icom radios now
-  read the power setting while this is on.
+- TX power, squelch and RF gain per band and mode (Wayne; setting, off by default): what is set on the radio or the
+  Radio page is noted for the band and mode in use (FT8, FT4, APRS, CW, SSB ...) and set again on coming back to
+  them (e.g. the squelch open on APRS). Icom and Yaesu radios are asked for these levels while it is on.
+- A radio that keeps saying it is transmitting (over 60 s while RigDeck is not keying it) is no longer believed until
+  it reconnects: RigDeck then stops showing it as transmitting and goes on reading its mode. (Seen on a Xiegu that
+  answers as an IC-7100, keyed by its own VOX from the USB audio: set the radio's PTT to MIC, not VOX.)
 - Answering several callers at once in FT8 / FT4 Auto CQ (Wayne; experimental, off by default; 2 to 4 at once, 3 to
   start): the extra callers get their own exchanges, sent in the same slot 60 Hz (FT4: 90 Hz) apart, each with an equal
   share of the power. Ordinary callers only, no Fox / Hound. A caller repeating after a missed RR73 is no longer

@@ -221,6 +221,7 @@ void Radio::textPoll() {                                                 // mtx_
         static const char* rx[] = {"FA;", "SM0;", "MD0;", "SM0;", "TX;", "BI;", "PC;", "KS;"};
         static const char* tx[] = {"RM4;", "RM5;", "RM4;", "RM6;", "RM4;", "TX;"};
         push(txNow ? tx[step % 6] : rx[step % 8]);
+        if (pwrPoll && !extPoll && !txNow && step % 16 == 9) push(step % 32 == 9 ? "SQ0;" : "RG0;");   // levels per mode
         if (subWanted && !txNow && isFtx1() && step % 8 == 3) push(step % 16 == 3 ? "FB;" : "MD1;");   // the SUB side
         if (extPoll && !txNow && (step & 1)) {
             static const char* ext[] = {"AG0;", "RG0;", "SQ0;", "MG;", "RL0;", "GT0;", "NL0;", "BC0;", "PR0;", "VX;", "RA0;", "PA"};
@@ -547,7 +548,7 @@ void Radio::textAnswer(const std::string& a) {
         if (c == "MD" && a.size() >= 4 && a[2] == '0') { yMode_ = a[3]; fromYaesuMode(a[3], mode, dataMode); }
         else if (c == "MD" && a.size() >= 4 && a[2] == '1') fromYaesuMode(a[3], subMode, subData);
         else if (c == "FB" && a.size() >= 5) subFreq = strtoull(a.c_str() + 2, nullptr, 10);
-        else if (c == "TX") { pttState = a[2] != '0'; txReport(a[2] != '0'); }
+        else if (c == "TX") { radioSaysTx(a[2] != '0'); txReport(a[2] != '0'); }
         else if (c == "SM" && a[2] == '0') { smeter = num(a, 3, 3); meterSeen |= MT_S; }
         else if (c == "RM" && a.size() >= 6) {
             int v = num(a, 3, 3);
@@ -585,14 +586,14 @@ void Radio::textAnswer(const std::string& a) {
     };
     if (c == "IF" && a.size() >= 30) {
         freq = strtoull(a.substr(2, 11).c_str(), nullptr, 10);
-        if (pttMethod.load() == PTT_CAT) pttState = a[28] == '1';
+        if (pttMethod.load() == PTT_CAT) radioSaysTx(a[28] == '1');
         txReport(a[28] == '1');
         if (ken && ecModel_ >= 0) ecMode(a[29]); else if (ken) fromKenwoodMode(a[29], mode, dataMode); else fromQmxMode(a[29], mode, dataMode);
     }
     else if (c == "MD") { if (ken && ecModel_ >= 0) ecMode(a[2]); else if (ken) fromKenwoodMode(a[2], mode, dataMode); else fromQmxMode(a[2], mode, dataMode); }
     else if (ken && ecModel_ >= 0 && c == "PC" && a.size() >= 5) level[0x0A] = num(a, 2, 3) * 100 / ecMaxW();
     else if (ken) return;                                                // the rest is the QMX's
-    else if (c == "TQ") { pttState = a[2] == '1'; txReport(a[2] == '1'); }
+    else if (c == "TQ") { radioSaysTx(a[2] == '1'); txReport(a[2] == '1'); }
     else if (c == "SM") { int v = num(a, 2) * 120 / 54; smeter = v < 0 ? 0 : v > 255 ? 255 : v; meterSeen |= MT_S; }   // dB -> Icom scale, S9 = 120
     else if (c == "PC") { int v = num(a, 2) * 213 / 50; po = v > 255 ? 255 : v; meterSeen |= MT_PO; }                    // tenths of a watt; 5 W = full scale
     else if (c == "SW") {                                                                           // hundredths -> Icom's SWR scale

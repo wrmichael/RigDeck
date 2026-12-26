@@ -326,13 +326,13 @@ footer{margin-top:56px;color:var(--dim);font-size:14px}
   <li><b>Where you are:</b> the GPS fix, else the fixed position (Settings, APRS), else the centre of your grid square. The list follows you: it is looked up again when you have moved 300 m.</li>
   <li><b>The list:</b> the eight closest parks with reference, distance, direction and state or region. Tap one (touch screen) or press <b>Use</b> (web page): it becomes the Reference (MY_SIG_INFO) with Programme POTA (MY_SIG), so it goes into the log and the {REF} of the CW macros.</li>
 </ul>
-<h3>TX power per band and mode <span class="pill">BETA 1.1.102</span></h3>
-<p>With Settings, Radio (web page) or Operating (touch screen), <b>Remember TX power per band and mode</b> on, RigDeck notes the power you set for each band and mode, and sets it again when you come back to them: for example 50 % for 20 m FT8, 25 % for 2 m APRS, 100 % for 40 m CW. The modes kept apart are FT8, FT4, FT-CW, PSK31, APRS, and with the radio's DATA off its own mode (SSB, CW, AM, FM, RTTY).</p>
+<h3>TX power, squelch and RF gain per band and mode <span class="pill">BETA 1.1.102</span></h3>
+<p>With Settings, Radio (web page) or Operating (touch screen), <b>Remember TX power, squelch and RF gain per band and mode</b> on, RigDeck notes the TX power, squelch and RF gain you set for each band and mode, and sets them again when you come back to them: for example 50 % power for 20 m FT8, 25 % power and the squelch open for 2 m APRS, 100 % for 40 m CW. The modes kept apart are FT8, FT4, FT-CW, PSK31, APRS, and with the radio's DATA off its own mode (SSB, CW, AM, FM, RTTY).</p>
 <ul>
-  <li>Set the power the usual way, on the radio or on the Radio page. Once it has stayed the same for 3 seconds it is noted for the band and mode in use.</li>
-  <li>When the band or mode changes, the remembered power is set 1.5 seconds later (after the radio has loaded its own band memory). A band and mode with nothing remembered yet is left as the radio has it.</li>
+  <li>Set them the usual way, on the radio or on the Radio page. Once a level has stayed the same for 3 seconds it is noted for the band and mode in use.</li>
+  <li>When the band or mode changes, the remembered levels are set 1.5 seconds later (after the radio has loaded its own band memory). A band and mode with nothing remembered yet is left as the radio has it.</li>
   <li>While it is on, the fixed <b>RF power %</b> setting is not used. The remembered values are listed in Settings, Radio on the web page; <b>Forget all</b> clears them.</li>
-  <li>It needs a radio that reports its power setting over CAT (Icom CI-V, Yaesu, Elecraft). Other radios: not checked yet.</li>
+  <li>It needs a radio that reports these levels over CAT: power on Icom CI-V, Yaesu and Elecraft; squelch and RF gain on Icom CI-V and Yaesu. Other radios: not checked yet.</li>
 </ul>
 <h3>Questions at power-up</h3>
 <p>Back home after a park? At power-up RigDeck asks, on the touch screen and the web page:</p>

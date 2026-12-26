@@ -528,9 +528,9 @@ private:
     std::vector<int> txSlots_;                   // what went out: 0 main contact, 1..3 extra (Sequencer::txDoneAll)
     // TX power per band and mode (cfg.pwrMem)
     std::string pwrKey_;
-    int64_t pwrKeyMono_ = 0, pwrSetMono_ = 0, pwrCandMono_ = 0;
-    bool pwrApplied_ = false;
-    int pwrCand_ = -1;
+    int64_t pwrKeyMono_ = 0, pwrSetMono_[3] = {}, pwrCandMono_[3] = {};   // [0] power, [1] squelch, [2] RF gain
+    bool pwrApplied_ = false, pttDoubtLogged_ = false;
+    int pwrCand_[3] = {-1, -1, -1};
     std::string pwrKeyNow() const;               // "20m FT8", "2m APRS", "40m CW" ("" = not known)
     void pwrTick(int64_t mono);
     CwSynth cwSynth_;

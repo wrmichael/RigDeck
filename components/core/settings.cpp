@@ -195,7 +195,7 @@ bool Settings::set(const std::string& k, const std::string& v) {
     if (k == "ftMultiN") return toInt(v, 2, 4, ftMultiN);
     if (k == "pwrMem") return toInt(v, 0, 1, pwrMem);
     if (k == "pwrBy") {
-        if (v.size() > 600 || v.find_first_of("\r\n=") != std::string::npos) return false;
+        if (v.size() > 1500 || v.find_first_of("\r\n=") != std::string::npos) return false;
         pwrBy = v;
         return true;
     }
@@ -495,7 +495,7 @@ int Settings::pwrFor(const std::string& key) const {
     return v >= 0 && v <= 100 ? v : -1;
 }
 void Settings::rememberPwr(const std::string& key, int pct) {
-    if (pct >= 0 && pct <= 100) kvPut(pwrBy, key, pct, 600);
+    if (pct >= 0 && pct <= 100) kvPut(pwrBy, key, pct, 1500);
 }
 
 int Settings::levelFor(const std::string& radio) const {

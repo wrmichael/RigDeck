@@ -138,6 +138,11 @@ public:
     // While RigDeck transmits: how often the radio's own TX state was read back as transmitting / receiving
     // (CI-V 1C 00, Yaesu / Kenwood TX, IF, QMX TQ). Shows a radio that stays in receive (wrong PTT method).
     std::atomic<int> txSaidOn{0}, txSaidOff{0};
+    // The radio's own transmit report (CI-V 1C 00, TX; / TQ; / IF;) is believed (mic PTT, its CW keyer: TX meters)
+    // unless it says "transmitting" for over 60 s while RigDeck is not keying it: then it is not used until the
+    // radio reconnects (a Xiegu answering as an IC-7100 always said on, 2026-12-26, and the receive poll stopped).
+    std::atomic<bool> pttUntrusted{false};
+    void radioSaysTx(bool on);
     void txReport(bool on) { if (pttWanted.load()) (on ? txSaidOn : txSaidOff)++; }
     std::atomic<bool> pttWanted{false};
     std::atomic<bool> pwrPoll{false};                  // read the power setting while receiving (TX power per band and mode)
@@ -217,6 +222,7 @@ private:
     CivParser parser_;
     std::deque<std::vector<uint8_t>> q_;
     int64_t lastSend_ = 0, lastPoll_ = 0;
+    int64_t radioOnSince_ = 0;                         // radioSaysTx: since when it says on, unkeyed
     int pollStep_ = 0, extStep_ = 0, txPolls_ = 0, rxPolls_ = 0;
     void meterPollCount(int64_t now);                 // counts polls toward meterTried
     int64_t gpsAskMono_ = 0, gpsMono_ = 0;

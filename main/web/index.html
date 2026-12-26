@@ -536,7 +536,7 @@ table.imp th{color:var(--dim);font-weight:500}
       <label for="s_micLevel">Talk (microphone) level %</label><input id="s_micLevel" inputmode="numeric" title="The level of this device's microphone to the radio, for Talk on the SSB / CW tab. Set it with the radio's ALC meter: just into the ALC zone on voice peaks.">
       <label for="s_autoAlc">Lower the audio automatically when the radio shows ALC</label><select id="s_autoAlc"><option value="1">On (recommended)</option><option value="0">Off</option></select>
       <label for="s_rfPower">RF power % (-1 = leave)</label><input id="s_rfPower" inputmode="numeric">
-      <label for="s_pwrMem">Remember TX power per band and mode</label><select id="s_pwrMem" title="The power you set (here or on the radio's knob) is noted for the band and mode in use: FT8, FT4, APRS, CW, SSB, FM ... and set again when you come back to them. While on, the RF power setting above is not used."><option value="0">Off</option><option value="1">On</option></select>
+      <label for="s_pwrMem">Remember TX power, squelch and RF gain per band and mode</label><select id="s_pwrMem" title="What you set (here or on the radio's knobs) is noted for the band and mode in use: FT8, FT4, APRS, CW, SSB, FM ... and set again when you come back to them, e.g. squelch open on APRS. While on, the RF power setting above is not used."><option value="0">Off</option><option value="1">On</option></select>
       <div style="grid-column:1/-1" class="hint">Remembered: <span id="pwrList">none</span> <button type="button" id="pwrForget">Forget all</button></div>
       <label for="s_tuneRadio">Tune button (Yaesu)</label><select id="s_tuneRadio"><option value="0">Sends a carrier for 10 s</option><option value="1">Starts the radio's tuner or ATAS</option></select>
     </div>
@@ -2458,8 +2458,9 @@ $("agSave").onclick=async()=>{const n=$("agName").value.trim(),m=$("agMsgs").val
 $("agDel").onclick=async()=>{if(!agCur||!(S.cfg["aset"+agCur]||""))return;if(!confirm("Delete this group of messages?"))return;
   const j=await cmd("set",{["aset"+agCur]:""});if(j&&j.ok){S.cfg["aset"+agCur]="";agCur=0;render.ag="";agRender();$("agInfo").textContent="Deleted.";}};
 function pwrRender(){if(!S.cfg)return;const v=S.cfg.pwrBy||"";if(v===render.pwr)return;render.pwr=v;
-  $("pwrList").textContent=v?v.split(";").map(x=>{const i=x.lastIndexOf(":");return x.slice(0,i)+" "+x.slice(i+1)+" %";}).join(", "):"none";}
-$("pwrForget").onclick=async()=>{if(!confirm("Forget every remembered power level?"))return;const j=await cmd("set",{pwrBy:""});if(j&&j.ok){S.cfg.pwrBy="";pwrRender();}};
+  const nm={"/sq":" squelch","/rf":" RF gain"};
+  $("pwrList").textContent=v?v.split(";").map(x=>{const i=x.lastIndexOf(":");let k=x.slice(0,i),w=" power";for(const s in nm)if(k.endsWith(s)){k=k.slice(0,-s.length);w=nm[s];}return k+w+" "+x.slice(i+1)+" %";}).join(", "):"none";}
+$("pwrForget").onclick=async()=>{if(!confirm("Forget every remembered power, squelch and RF gain level?"))return;const j=await cmd("set",{pwrBy:""});if(j&&j.ok){S.cfg.pwrBy="";pwrRender();}};
 $("save").onclick=async()=>{
   const a={};
   document.querySelectorAll("#tab-set input[id^=\"s_\"],#tab-set select[id^=\"s_\"]").forEach(e=>{const k=e.id.slice(2);if(e.type==="password"&&!e.value)return;a[k]=(k==="aprsFreq"||k==="pktFreq")&&e.value?String(Math.round(parseFloat(e.value)*1e6)):e.value;});
