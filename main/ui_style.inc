@@ -629,10 +629,12 @@ void knobSet(lv_obj_t* o, int v) {
 
 // ---- the header meter (main screen) ------------------------------------------------------------------------------
 lv_obj_t* gHeadGauge = nullptr;                        // shown instead of the Sig / Aud bars when uiMeter > 0
+int gHeadTxShown = -1;
 lv_obj_t* gHeadOrig[4] = {};                           // "Sig", its bar, "Aud", its bar
 int gHeadStyle = -1;
 void onOpenStyle(lv_event_t*);
 void headMeterBuild(lv_obj_t* head, lv_obj_t* sigLbl, lv_obj_t* sigBar, lv_obj_t* audLbl, lv_obj_t* audBar) {
+    gHeadTxShown = -1;
     gHeadOrig[0] = sigLbl; gHeadOrig[1] = sigBar; gHeadOrig[2] = audLbl; gHeadOrig[3] = audBar;
     gHeadGauge = gauge(head, lv_obj_get_style_x(sigLbl, LV_PART_MAIN) - 4, lv_obj_get_style_y(sigLbl, LV_PART_MAIN) - 5, 202, TALL ? 46 : 52, MS_LED, MK_SIG, true);
     lv_obj_add_flag(gHeadGauge, LV_OBJ_FLAG_CLICKABLE);                      // a tap: the Display style screen
@@ -650,6 +652,8 @@ void headMeterRefresh() {
         else { gaugeSetStyle(gHeadGauge, st); lv_obj_remove_flag(gHeadGauge, LV_OBJ_FLAG_HIDDEN); }
     }
     if (st > 0 && !gMvDemo) gaugeUpdate(gHeadGauge);
+    // the bar shows power out while transmitting: its name says so (gHeadTxShown: -1 after a rebuild)
+    if (gHeadOrig[0] && (int)gMv.tx != gHeadTxShown) { gHeadTxShown = gMv.tx; setText(gHeadOrig[0], gMv.tx ? "Po" : "Sig"); }
 }
 
 // ---- the Display style screen: themes, meters, knobs ------------------------------------------------------------

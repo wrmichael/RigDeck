@@ -17,6 +17,7 @@ static const char* TAG = "web";
 void wifichip_register(httpd_handle_t srv);
 void ota_register(httpd_handle_t srv);
 #include "sdlog.h"
+#include "parks_srv.h"
 #include "mapfile.h"          // wifi_chip.cpp: firmware upload for the Wi-Fi chip
 #endif
 #include "peers_net.h"
@@ -373,6 +374,7 @@ static void registerAll(httpd_handle_t srv) {
     usbdiag_register(srv);
     mapfile_register(srv);
     k0dog_register(srv);
+    parks_register(srv);
     mailer_register(srv, *s_app);
     worklist_register(srv, *s_app);
 #endif

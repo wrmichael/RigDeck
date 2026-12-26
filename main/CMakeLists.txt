@@ -4,7 +4,7 @@ if(IDF_TARGET STREQUAL "esp32p4")
     # (a dependency in idf_component.yml, so its headers are already available here).
     list(APPEND srcs "wifi_chip.cpp")
     # microSD card for the log (the Waveshare BSP mounts it)
-    list(APPEND srcs "sdcard.c" "sdlog.cpp" "mapfile.cpp" "updcheck.cpp" "k0dog.cpp" "ctydat.cpp" "mailer.cpp" "worklist.cpp")
+    list(APPEND srcs "sdcard.c" "sdlog.cpp" "mapfile.cpp" "updcheck.cpp" "k0dog.cpp" "ctydat.cpp" "parks_srv.cpp" "mailer.cpp" "worklist.cpp")
 endif()
 if(CONFIG_IC7100_DISPLAY)
     # On-device touch interface (LVGL) for the Waveshare ESP32-P4-WIFI6-Touch-LCD-7B.
@@ -19,7 +19,7 @@ idf_component_register(
 target_compile_options(${COMPONENT_LIB} PRIVATE -Wno-error -Wno-format -Wno-missing-field-initializers)
 # Not time-critical, compiled for size: the factory partition (3 MB, written by USB / the web flasher) is nearly full.
 # Compiled for size (3 MB factory partition); not usb_radio, speaker, rxstream, display (audio and drawing paths)
-set_source_files_properties(ctydat.cpp ui.cpp mailer.cpp https_srv.cpp auth.cpp web.cpp net.cpp worklist.cpp ota.cpp
+set_source_files_properties(ctydat.cpp parks_srv.cpp ui.cpp mailer.cpp https_srv.cpp auth.cpp web.cpp net.cpp worklist.cpp ota.cpp
     app_main.cpp sdlog.cpp wifi_chip.cpp k0dog.cpp peers_net.cpp updcheck.cpp mapfile.cpp kiss_net.cpp netdiag.cpp
     gps_module.cpp PROPERTIES COMPILE_OPTIONS "-Os")
 # Crash report kept across the restart (crashinfo.c)

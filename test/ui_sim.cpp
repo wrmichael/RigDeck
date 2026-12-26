@@ -602,6 +602,29 @@ int main() {
     tap(871, 31);                                     // gear
     run(0.5);
     savePpm("test/out/ui/21_settings.ppm");
+    {   // POTA parks near here: a made-up list (the board reads its card, parks_srv.cpp)
+        static std::string used;
+        ui_parks_view_fn = [] {
+            ParksView v;
+            v.haveFile = v.havePos = true; v.total = 99023; v.posSrc = "GPS module"; v.seq = 1;
+            const char* rows[][3] = {{"US-10561", "Indiana War Memorial Plaza National Historical Site", "US-IN"},
+                                     {"US-2236", "Eagle Creek Park", "US-IN"}, {"US-12345", "Fort Harrison State Park", "US-IN"},
+                                     {"US-4567", "White River Greenway Trail", "US-IN"}, {"US-0675", "Missouri National Recreational River National Wild and Scenic River", "US-NE,US-SD"}};
+            for (int i = 0; i < 5; i++) {
+                parks::Hit h; h.p.ref = rows[i][0]; h.p.name = rows[i][1]; h.p.loc = rows[i][2]; h.km = 0.5 + i * 6.3; h.brg = i * 70;
+                v.near.push_back(h);
+            }
+            return v;
+        };
+        ui_parks_use_fn = [](const std::string& r) { used = r; app.command("set", {{"mySigInfo", r}, {"mySig", "POTA"}}); };
+        ui_open("parks");
+        run(1);
+        savePpm("test/out/ui/21p_parks.ppm");
+        tap(260, 132 + 110 + 50);                     // the third park (two columns: row 2, left)
+        run(0.5);
+        CHECK(used == "US-12345" && app.cfg.mySigInfo == "US-12345" && app.cfg.mySig == "POTA");
+        savePpm("test/out/ui/21q_parks_used.ppm");
+    }
     tap(170 + 16 + 270 + 200, 64 + 16 + 26);          // Callsign box: the callsign keyboard
     run(0.5);
     savePpm("test/out/ui/21b_settings_callkb.ppm");

@@ -1419,6 +1419,7 @@ constexpr int kSetN = sizeof kSet / sizeof kSet[0];
 lv_obj_t *scrSettings, *sTabs, *sKb, *sStatus, *sWifi, *sWidget[kSetN], *sMacroLbl[kSetN];
 lv_obj_t *sBright, *sBrightL, *sContrast, *sContrastL, *sStor, *sConsole, *sBetaN, *sLogin, *sLoginL;
 std::map<std::string, std::string> sLoaded;
+void onParksOpen(lv_event_t*);                        // ui_parks.inc
 int SET_HEAD = 64;                                     // upright: 112, the status on a second row
 const int SET_KB = 270;
 
@@ -1716,7 +1717,9 @@ void buildSettingsScreen() {
             }
             lv_obj_t* ta = lv_textarea_create(pg);
             lv_obj_set_pos(ta, wx, wy);
-            lv_obj_set_size(ta, ww, 52);
+            bool parkBtn = !strcmp(f.key, "mySigInfo");      // the POTA parks near here (ui_parks.inc)
+            lv_obj_set_size(ta, parkBtn && !TALL ? ww - 170 : ww, 52);
+            if (parkBtn) button(pg, TALL ? pw - 170 : wx + ww - 160, TALL ? y - 8 : wy, 160, TALL ? 34 : 52, "Parks near", onParksOpen);
             lv_textarea_set_one_line(ta, true);
             lv_textarea_set_max_length(ta, (uint32_t)f.maxLen);
             if (f.kind == SK_NUM) lv_textarea_set_accepted_chars(ta, "-0123456789");
@@ -2925,6 +2928,7 @@ void buildLut() {                                    // black, blue, cyan, yello
 #include "ui_gps.inc"
 #include "ui_prop.inc"
 #include "ui_logmap.inc"
+#include "ui_parks.inc"
 #include "ui_style.inc"
 #include "ui_rpt.inc"                                 // after ui_style.inc: it uses the meters and knobs
 
@@ -2934,6 +2938,9 @@ bool (*ui_map_fetch_fn)() = nullptr;
 void (*ui_mail_fn)(const std::string& f) = nullptr;
 void (*ui_https_start_fn)() = nullptr;
 int (*ui_https_state_fn)(std::string* err) = nullptr;
+ParksView (*ui_parks_view_fn)() = nullptr;
+void (*ui_parks_get_fn)() = nullptr;
+void (*ui_parks_use_fn)(const std::string& ref) = nullptr;
 std::string (*ui_mail_status_fn)(bool* busy) = nullptr;
 std::string (*ui_map_status_fn)() = nullptr;
 
@@ -2956,6 +2963,7 @@ void ui_open(const char* what) {                       // the simulator's screen
     if (w == "orient") onOpenOrient(nullptr);
     else if (w == "radio") onOpenRadio(nullptr);
     else if (w == "settings") onOpenSettings(nullptr);
+    else if (w == "parks") onParksOpen(nullptr);
     else if (w == "device") { onOpenSettings(nullptr); lv_tabview_set_active(sTabs, 8, LV_ANIM_OFF); }
     else if (w == "keyboard") { onOpenSettings(nullptr); lv_obj_send_event(sWidget[1], LV_EVENT_CLICKED, nullptr); }
     else if (w == "aprs") onOpenAprs(nullptr);

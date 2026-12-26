@@ -32,6 +32,7 @@ extern "C" void rng_report(void);
 #include "sdcard.h"
 #include "sdlog.h"
 #include "mapfile.h"
+#include "parks_srv.h"
 #endif
 
 static const char* TAG = "main";
@@ -305,6 +306,7 @@ extern "C" void app_main(void) {
     updcheck_start(s_app);
     k0dog_start(s_app);
     ctydat_start(s_app);
+    parks_start(s_app);
 #endif
     usbradio_start(s_app);
     gps_module_start(s_app);

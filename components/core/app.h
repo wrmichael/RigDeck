@@ -162,6 +162,8 @@ public:
     // (without holding the lock: the files can be big), and works out whether a window is open now.
     void dxWork();
     bool dxWanted() { std::lock_guard<std::mutex> lk(mtx_); return cfg.dxOn != 0; }
+    std::string logDirPath() const { return logDir_; }
+    bool myPos(double& lat, double& lon, std::string& src) const { return aprsMyPos(lat, lon, src); }   // parks near here
     std::string ctyPath() const { return logOnSd_ ? logDir_ + "/cty.dat" : ""; }   // "" without a microSD card
 
     // --- GPS time ------------------------------------------------------------------------------

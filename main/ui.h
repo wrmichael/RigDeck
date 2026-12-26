@@ -19,6 +19,11 @@ extern void (*ui_mail_fn)(const std::string& f);
 extern void (*ui_https_start_fn)();
 extern int (*ui_https_state_fn)(std::string* err);
 extern std::string (*ui_mail_status_fn)(bool* busy);
+// POTA parks near here (parks_srv.cpp; the simulator sets its own): the list, download it, use one.
+#include "parks.h"
+extern ParksView (*ui_parks_view_fn)();
+extern void (*ui_parks_get_fn)();
+extern void (*ui_parks_use_fn)(const std::string& ref);
 extern std::string (*ui_map_status_fn)();
 void ui_open(const char* what);                 // open a screen by name ("radio", "settings", "orient" ...; simulator)
 extern "C" {

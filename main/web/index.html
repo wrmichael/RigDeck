@@ -515,6 +515,11 @@ table.imp th{color:var(--dim);font-weight:500}
       <label for="s_bootAskCq">At power-up, when not plain CQ</label><select id="s_bootAskCq"><option value="1">Ask: back to plain CQ without the park reference?</option><option value="0">Do not ask</option></select>
     </div>
     <p class="hint">The callsign and grid go into every message and log entry. Operator, park reference and programme go into the ADIF log; "Call CQ as" adds a tag to your CQ (CQ POTA, CQ DX).</p>
+    <h3 style="margin:14px 0 4px">Parks near here (POTA)</h3>
+    <p class="hint" id="pkInfo">…</p>
+    <div class="row"><button type="button" id="pkGet">Download the park list on the RigDeck</button><button type="button" id="pkFileBtn">Upload all_parks_ext.csv …</button><input type="file" id="pkFile" accept=".csv,text/csv" hidden><button type="button" id="pkFind">Look again</button><span id="pkMsg" class="hint"></span></div>
+    <table id="pkTab" style="margin-top:6px"></table>
+    <p class="hint">The list is POTA's (pota.app/all_parks_ext.csv, about 11 MB), kept on the microSD card. The RigDeck downloads it over the home network, or download it in this browser and upload it here. The position is the GPS fix, else the fixed position (APRS settings), else the grid square. Use sets the park reference and the programme POTA.</p>
   </div>
   <div class="setsub hide" data-st="radio">
     <h3>Radio</h3>
@@ -1196,7 +1201,7 @@ document.querySelector("nav").addEventListener("click",e=>{
   if(t==="rpt") rpLoad();
   if(t!=="cwt") ctStop();
   if(t==="log"&&!LG.edit) lgLoad();
-  if(t==="set"){ loadConsoleLogs(); mapInfo(); }
+  if(t==="set"){ loadConsoleLogs(); mapInfo(); pkLoad(); }
   PK.on=t==="pkt";if(PK.on)pkPoll();
 });
 document.body.addEventListener("click",e=>{
@@ -1570,6 +1575,37 @@ function aprsRender(a){
 }
 $("aprsSt").addEventListener("click",e=>{const b=e.target.closest("button[data-t]");if(b){e.stopPropagation();cmd("aprstrack",{c:b.dataset.t,on:b.classList.contains("on")?"0":"1"});return;}const tr=e.target.closest("tr[data-c]");if(tr){$("aprsTo").value=tr.dataset.c;$("aprsTxt").focus();}});
 $("aprsBeacon").onclick=()=>cmd("aprsbeacon");
+// POTA parks near here (/api/parks): the closest parks from the list on the card; Use = reference + POTA.
+let pkTimer=0;
+const pkDir=b=>["N","NE","E","SE","S","SW","W","NW"][Math.round(((b%360)+360)%360/45)%8];
+async function pkLoad(){
+  clearTimeout(pkTimer);
+  if(demo){$("pkInfo").textContent="99023 parks on the card. Position: GPS";return;}
+  let j;
+  try{j=await (await fetch("/api/parks",{cache:"no-store"})).json();}catch(e){$("pkInfo").textContent="(this RigDeck version has no park list)";return;}
+  $("pkInfo").textContent=(!j.have?"No park list on the card yet.":!j.pos?"No position yet (GPS, the fixed position or the grid square).":
+    `${j.total} parks on the card${j.ftime>1e9?" (from "+new Date(j.ftime*1000).toISOString().slice(0,10)+")":""}. Position: ${j.src}.`)+(j.busy?" Working …":"")+(j.status?" "+j.status:"");
+  const t=$("pkTab");t.textContent="";
+  for(const p of j.near){
+    const tr=t.insertRow(),km=p.km<10?p.km.toFixed(1):Math.round(p.km);
+    tr.insertCell().textContent=p.ref;tr.insertCell().textContent=p.name;tr.insertCell().textContent=`${km} km ${pkDir(p.brg)}`;tr.insertCell().textContent=p.loc;
+    const b=document.createElement("button");b.type="button";b.textContent=p.ref===j.ref?"In use":"Use";b.disabled=p.ref===j.ref;
+    b.onclick=async()=>{await fetch("/api/parks",{method:"POST",body:new URLSearchParams({a:"use",ref:p.ref})});$("s_mySigInfo").value=p.ref;$("s_mySig").value="POTA";pkLoad();};
+    tr.insertCell().appendChild(b);
+  }
+  if(j.busy)pkTimer=setTimeout(pkLoad,2000);
+}
+$("pkGet").onclick=async()=>{$("pkMsg").textContent="";await fetch("/api/parks",{method:"POST",body:new URLSearchParams({a:"get"})});pkTimer=setTimeout(pkLoad,1500);};
+$("pkFind").onclick=async()=>{await fetch("/api/parks",{method:"POST",body:new URLSearchParams({a:"find"})});pkTimer=setTimeout(pkLoad,2500);};
+$("pkFileBtn").onclick=()=>$("pkFile").click();
+$("pkFile").onchange=async()=>{
+  const f=$("pkFile").files[0];$("pkFile").value="";if(!f)return;
+  $("pkMsg").textContent=`Sending ${(f.size/1e6).toFixed(1)} MB …`;
+  try{const j=await (await fetch("/api/parks?up=1",{method:"POST",body:f})).json();
+    $("pkMsg").textContent=j.ok?`${j.parks} parks saved on the card.`:"Not saved: "+(j.err||"failed");
+  }catch(e){$("pkMsg").textContent="The upload stopped ("+e.message+"). Try again closer to the Wi-Fi.";}
+  pkTimer=setTimeout(pkLoad,2500);
+};
 // APRS map: fetched from GitHub Pages by this browser (or a file picked here), sent to the board in 32 kB pieces (CRC-32 each).
 var mapBusy=false;
 async function mapInfo(){

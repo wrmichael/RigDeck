@@ -1,5 +1,13 @@
 # Changes
 
+## 1.1.102-beta
+- Parks near here (POTA; Wayne): RigDeck keeps POTA's park list (pota.app/all_parks_ext.csv) on the microSD card,
+  downloaded over the home network (touch screen: Settings, Station, Parks near, Download list; web page: Settings,
+  Station) or uploaded from the web page, and shows the eight parks closest to the GPS fix (else the fixed position,
+  else the grid's centre), with distance and direction. Tapping one sets it as the Reference (MY_SIG_INFO) with
+  Programme POTA (MY_SIG). The list is looked up again after moving 300 m.
+- The header's Sig bar is named Po while transmitting (Wayne: it shows power out then).
+
 ## 1.1.101-beta
 - Share and email with little memory (Wayne, after the mobile unit stopped loading its page on 2026-12-25: internal
   DMA-capable RAM went to 0 kB while the secure page sent the log, an email started and the plain page kept
