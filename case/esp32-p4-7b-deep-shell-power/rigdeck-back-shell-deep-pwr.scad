@@ -1,7 +1,8 @@
 // RigDeck back shell, deep version, with a power switch opening - for the Waveshare ESP32-P4-WIFI6-Touch-LCD-7B
 // Remix of "Deep Back Shell for Waveshare ESP32-P4-WIFI6-Touch-LCD-7B (RigDeck)" by Bruce (Printables 1941809,
-// CC BY 4.0). Added 2026-12-26: sturdier screw posts (12 mm, flared, braced; one snapped at its base), and an opening in the +X (USB) wall for the board's own power switch ("Power button",
-// item 12 on Waveshare's board layout), below the USB-C ports. Its position (pwr_*) is NOT measured yet:
+// CC BY 4.0).
+use <Audiowide-Regular.ttf>   // font file next to this file (logo/Audiowide-Regular.ttf in the RigDeck repo, OFL) Added 2026-12-26: sturdier screw posts (12 mm, flared, braced; one snapped at its base), and an opening in the +X (USB) wall for the board's own power switch ("Power button",
+// item 12 on Waveshare's board layout), at the top-right corner, 10.68 mm from the top edge (Waveshare drawing). Its height (pwr_*) is NOT measured yet:
 // print the fit-test piece (test_piece = true) first and move the opening to suit.
 // Redrawn from Waveshare_7inusbotg.stl (same footprint, screw holes, recess and
 // port cutouts), deepened to fit an LP103665 battery (65 x 36 x 10 mm) and the
@@ -41,14 +42,23 @@ reset_hole_d = 5;     // round reset hole diameter
 gps_ant      = true;  // GPS antenna pocket in the +Y (top) wall inner face (GT-U7 option, added 2026-12-08)
 gps_dep      = [37.5, 5, 15, 15];  // 15 x 15 mm pocket (x0, z0, w, h), centered over the battery recess (center x 45), low on the solid wall below the vent slots
 gps_dep_depth = 1;    // 1 mm deep into the 2 mm wall
+callsign     = "AC9HP"; // engraved 0.6 mm into the back panel's outer face in Audiowide ("" = none)
+call_h       = 9;     // letter height
+call_xy      = [55, 8];  // centre on the back panel, clear of the grilles
 hex_vents    = true;  // hex grille in back panel (speaker + vent band)
 // power switch opening in the +X wall (board's own switch, below the USB-C ports) - POSITION TO BE MEASURED
 pwr_switch   = true;
-pwr_y        = 50;    // opening centre along the wall (y, same axis as usbA[]); a guess, under the USB-C ports
-pwr_z        = 22;    // opening centre height (z, 0 = back panel outer face; the USB slot runs z 25..33); a guess
-pwr_w        = 12;    // opening width along the wall (fingertip / slide travel)
-pwr_h        = 6;     // opening height
-pwr_r        = 1.5;   // corner radius
+pwr_y        = -14;   // opening centre along the wall (y, same axis as usbA[]): 10.68 mm from the board's top edge (Waveshare drawing), top-right corner, above the USB ports
+pwr_z        = 29;    // opening centre height (z): the same height as the USB slot (z 25..33); not measured
+// The switch is worked by a separate slider (part = "slider"): a plate that runs in a track on the inside of the
+// wall, a ridged nub through a slot to the outside, and a riser with a fork that reaches in to the switch's lever.
+sw_travel    = 3;     // GUESS: the switch lever's travel along the wall (y)
+sw_reach     = 4;     // GUESS: from the wall's inner face to the lever tip (how far the riser reaches in)
+sw_lever     = [1.6, 2.0];  // GUESS: lever size (along the wall, height): the fork's gap is this + 0.4
+stem         = [4, 3];      // nub through the wall slot (along y, height z)
+plate        = [16, 11, 1.6];   // slider plate (along y, height z, thickness)
+pwr_r        = 1;     // slot corner radius
+part         = "shell";   // "shell" or "slider"
 test_piece   = false; // true = only the +X end of the shell (USB slot + power switch opening), a short fit-test print
 
 // ---------------- fixed geometry (measured from the original STL / board) ----------------
@@ -125,8 +135,8 @@ difference() {
             xhole(ox1-5, usbA[0], usbA[0]+usbA_step_len,
                   case_depth-usbA[3]-usbA_step_extra, case_depth-usbA[2], 1.5);
             // +X wall: power switch opening (below the USB-C ports)
-            if (pwr_switch)
-                xhole(ox1-5, pwr_y-pwr_w/2, pwr_y+pwr_w/2, pwr_z-pwr_h/2, pwr_z+pwr_h/2, pwr_r);
+            if (pwr_switch)   // slot for the slider's nub: the nub's length plus the travel
+                xhole(ox1-5, pwr_y-(stem[0]+sw_travel)/2-0.3, pwr_y+(stem[0]+sw_travel)/2+0.3, pwr_z-stem[1]/2-0.3, pwr_z+stem[1]/2+0.3, pwr_r);
             // -X wall: round reset-button hole, 5 mm dia, centered where the
             // original 5x5 square cutout was (y -14.7, z 27.5)
             translate([ox0-5, reset_hole_y, reset_hole_z]) rotate([0, 90, 0]) cylinder(h = 10, d = reset_hole_d);
@@ -141,6 +151,8 @@ difference() {
             if (hex_vents) {
                 hexgrid(spk[0]+3, spk[1]+3, spk[2]-3, spk[3]-3);          // over the speaker
                 hexgrid(ox0+8, 49, ox1-8, 61, -13.3, 42, 6.7, 69);        // vent band (as original, clear of centered keyhole)
+                if (callsign != "") translate([call_xy[0], call_xy[1], -0.01]) mirror([1, 0, 0])
+                    linear_extrude(0.61) text(callsign, size = call_h, font = "Audiowide", halign = "center", valign = "center");
             }
             // keyhole (wall mount), centered horizontally (x = -3.3, footprint
             // center; moved from x = -50 on 2026-12-19 so it hangs level),
@@ -165,6 +177,13 @@ difference() {
                     translate([0, -boss_rib_t/2, 0]) cube([boss_d/2, boss_rib_t, boss_rib_h + 1]);
                 }
         }
+        // the slider's track on the inside of the +X wall: two rails with lips over the plate's edges,
+        // open at both ends (slide the slider in from the end before the board goes in)
+        if (pwr_switch) for (sgn = [-1, 1]) {
+            xi = ox1 - wall; L = plate[0] + sw_travel + 6; g = plate[2] + 0.4; hz = plate[1] / 2 + 0.3;
+            translate([xi - g - 1.4, pwr_y - L/2, sgn > 0 ? pwr_z + hz : pwr_z - hz - 2]) cube([g + 1.4 + 0.01, L, 2]);
+            translate([xi - g - 1.4, pwr_y - L/2, sgn > 0 ? pwr_z + hz - 1.5 : pwr_z - hz]) cube([1.4, L, 1.5]);
+        }
         // speaker pocket ribs (speaker face sits on the back panel, grille below)
         rib_rect(spk[0], spk[1], spk[2], spk[3], 2, 8);
         // battery pocket ribs
@@ -182,6 +201,20 @@ difference() {
 }
 }
 
-if (test_piece)   // the +X end only: 14 mm of the wall with the USB slot and the power switch opening, on its back
+// the slider, printed lying on its plate's outer face: plate, nub (comes out through the wall by 1.5 mm, ridged)
+// and the riser with a fork around the switch lever
+module slider() {
+    g = sw_lever[0] + 0.4;
+    translate([-plate[0]/2, -plate[1]/2, 0]) cube([plate[0], plate[1], plate[2]]);
+    // nub on the outer face (z < 0 here): wall thickness + 1.5 mm out, three ridges
+    translate([-stem[0]/2, -stem[1]/2, -(wall + 1.5)]) cube([stem[0], stem[1], wall + 1.5]);
+    for (i = [-1, 0, 1]) translate([i * 1.3 - 0.3, -stem[1]/2 - 0.01, -(wall + 1.9)]) cube([0.6, stem[1] + 0.02, 0.5]);
+    // riser: two fingers from the inner face, the gap between them takes the lever
+    for (sgn = [-1, 1]) translate([sgn > 0 ? g/2 : -g/2 - 1.6, -(sw_lever[1] + 2)/2, plate[2]])
+        cube([1.6, sw_lever[1] + 2, sw_reach - 0.4 + 0.5]);
+}
+
+if (part == "slider") translate([0, 0, plate[1] / 2]) rotate([90, 0, 0]) slider();   // printed on its long edge: no overhangs
+else if (test_piece)   // the +X end only: 14 mm of the wall with the USB slot and the power switch opening, on its back
     intersection() { shell(); translate([ox1-14, oy0-1, -1]) cube([15, oy1-oy0+2, case_depth+2]); }
 else shell();

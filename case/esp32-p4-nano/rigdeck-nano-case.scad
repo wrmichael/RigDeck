@@ -6,6 +6,9 @@
 // Board coordinates (as the drawing's front view): bx 0..50 left to right, by 0..50 top to bottom;
 // top edge = USB-C, bottom edge = RJ45 + USB-A. In the case the board's top edge faces the +Y ("north") wall.
 
+use <Audiowide-Regular.ttf>   // font file next to this file (OFL)
+callsign = "AC9HP";    // engraved 0.6 mm into the base end wall beside the vents, Audiowide ("" = none)
+call_h = 9;
 part = "base";          // "base", "lid", "both" (side by side), "test_base" (port walls only), "test_lid"
 
 // ---------------- board ----------------
@@ -74,6 +77,9 @@ module base() {
         // vents in the long walls, beside the board (the empty end)
         for (x = [cx(board) + 8 : 5 : ox - wall - 10]) for (y = [-1, oy - wall - 1])
             translate([x, y, floor_t + 4]) cube([2.5, wall + 2, base_h - floor_t - 10]);
+        // callsign on the outer +X end wall (readable from outside)
+        if (callsign != "") translate([ox + 0.01, oy / 2, base_h / 2]) rotate([90, 0, 90]) mirror([0, 0, 1])
+            linear_extrude(0.61) text(callsign, size = call_h, font = "Audiowide", halign = "center", valign = "center");
         // speaker wire / USB cable notch in the lip area is not needed: the speaker plugs onto the board's header
     }
 }

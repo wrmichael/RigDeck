@@ -18,6 +18,7 @@ the two test pieces first.
 | `rigdeck-nano-case-test_lid.stl` | Fit test: one end of the lid (grille, speaker rib, screw post). |
 | `rigdeck-nano-case-base.stl` | Base. Prints floor down. |
 | `rigdeck-nano-case-lid.stl` | Lid. Prints top face down. |
+| `Audiowide-Regular.ttf` | The callsign font (SIL Open Font License), used by the `.scad` file. |
 | `rigdeck-nano-case.scad` | OpenSCAD source; `part` = `base`, `lid`, `both`, `test_base` or `test_lid`. |
 
 Outside about 126 x 55 x 49 mm.
@@ -28,3 +29,7 @@ Outside about 126 x 55 x 49 mm.
   grille, a locating lip, a notch for the speaker lead.
 - Two M3 screws (about 30 mm, self-tapping) at the ends, through the lid's posts into the base's.
 - The BOOT and RESET buttons are under the lid.
+- AC9HP engraved 0.6 mm deep in Audiowide on the end wall of the base. Your own callsign: set `callsign` in the
+  `.scad` file (`""` for none) and export the base again.
+
+![Callsign](preview-callsign.png)
