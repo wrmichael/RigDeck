@@ -326,6 +326,14 @@ footer{margin-top:56px;color:var(--dim);font-size:14px}
   <li><b>Where you are:</b> the GPS fix, else the fixed position (Settings, APRS), else the centre of your grid square. The list follows you: it is looked up again when you have moved 300 m.</li>
   <li><b>The list:</b> the eight closest parks with reference, distance, direction and state or region. Tap one (touch screen) or press <b>Use</b> (web page): it becomes the Reference (MY_SIG_INFO) with Programme POTA (MY_SIG), so it goes into the log and the {REF} of the CW macros.</li>
 </ul>
+<h3>TX power per band and mode <span class="pill">BETA 1.1.102</span></h3>
+<p>With Settings, Radio (web page) or Operating (touch screen), <b>Remember TX power per band and mode</b> on, RigDeck notes the power you set for each band and mode, and sets it again when you come back to them: for example 50 % for 20 m FT8, 25 % for 2 m APRS, 100 % for 40 m CW. The modes kept apart are FT8, FT4, FT-CW, PSK31, APRS, and with the radio's DATA off its own mode (SSB, CW, AM, FM, RTTY).</p>
+<ul>
+  <li>Set the power the usual way, on the radio or on the Radio page. Once it has stayed the same for 3 seconds it is noted for the band and mode in use.</li>
+  <li>When the band or mode changes, the remembered power is set 1.5 seconds later (after the radio has loaded its own band memory). A band and mode with nothing remembered yet is left as the radio has it.</li>
+  <li>While it is on, the fixed <b>RF power %</b> setting is not used. The remembered values are listed in Settings, Radio on the web page; <b>Forget all</b> clears them.</li>
+  <li>It needs a radio that reports its power setting over CAT (Icom CI-V, Yaesu, Elecraft). Other radios: not checked yet.</li>
+</ul>
 <h3>Questions at power-up</h3>
 <p>Back home after a park? At power-up RigDeck asks, on the touch screen and the web page:</p>
 <ul>
@@ -424,6 +432,14 @@ footer{margin-top:56px;color:var(--dim);font-size:14px}
   <li><b>PSK31</b> (web page): click a signal on the waterfall, read the text, type and send, and log with the form.</li>
 </ul>
 
+<h3>Answering several callers at once (experimental) <span class="pill">BETA 1.1.102</span></h3>
+<p>In a pileup, Auto CQ can work more than one caller at the same time. It is off by default: Settings, FT8 contacts (web page) or Operating (touch screen), <b>Answer several callers at once</b>, and <b>How many at once</b> (2, 3 or 4; 3 when first switched on).</p>
+<ul>
+  <li>Only in FT8 and FT4 with Auto CQ, and only with ordinary callers (no Fox / Hound mode).</li>
+  <li>When several stations answer your CQ, the best one by the answer priority (or the strongest) is the main contact, as before, and the next ones get their own contacts beside it, up to the number set. Each goes through the full exchange (report, R+report, RR73) and is logged on its own. When one finishes or gives up, the next caller takes its place.</li>
+  <li>The messages for one slot go out together: the first at your TX offset, the others 60 Hz apart (FT4: 90 Hz), above the offset, or below it when the offset is near the top of the audio range. The TX line shows them all, separated by <b>|</b>; the web page lists the extra contacts under the TX line.</li>
+  <li>Each signal gets an equal share of the power: with 2 at once each is 6 dB weaker than one alone, with 3 about 9.5 dB, with 4 about 12 dB. Several signals together are no longer one steady tone, so keep the radio out of the ALC zone.</li>
+</ul>
 <h2 id="aprs">APRS <span class="pill">BETA</span></h2>
 <p>On the touch screen or the web page, press <b>APRS</b> next to FT8 and FT4. RigDeck sets the radio to <b>FM with DATA</b> on the APRS frequency (Settings, APRS; 144.390 MHz by default, 144.800 in Europe) and decodes 1200-baud packets from the radio's audio. On Icom and Yaesu radios RigDeck reads the mode back and sends it again if the radio did not take it; from 1.1.77-beta it also holds APRS packets while the radio is not in FM with DATA (the status line says so), so they never go out in another mode. On the touch screen, APRS opens its own screen (below); <b>Back</b> returns to the main screen, and tapping the APRS note there opens it again.</p>
 <ul>
@@ -445,6 +461,7 @@ footer{margin-top:56px;color:var(--dim);font-size:14px}
   <li><b>Map:</b> stations heard with a position, around your own position (gold cross), on a map of countries, US states, Canadian provinces, lakes, US counties and highways (Natural Earth 1:10m). <b>+</b> and <b>−</b> set the range from 25 to 1600 km; the rings mark quarters of it. Counties and smaller roads appear at 200 km range and closer, highways at 800 km and closer. Stations heard in the last 30 minutes are bright green. Tap a station for its details.</li>
 <li><b>Stations:</b> the same stations as a list with distance, direction, when heard and comment; tap one to select it.</li>
   <li><b>Messages:</b> messages to and from you. Tap To and Message to type, then Send. <b>Message</b> in the details panel fills in the selected station.</li>
+  <li><b>Canned messages</b> <span class="pill">BETA 1.1.102</span>: <b>Canned</b> (next to Send) opens the message groups. Tap a group along the top, then a message: it goes into the Message box, where it can still be changed, then Send. The web page has the same groups under its message box. RigDeck comes with five groups (General, Mobile, POTA, Meet, Emergency); up to 8 groups of up to 10 messages each are set on the web page, Settings, APRS, <b>Canned messages</b> (one message per line, 67 characters at most, <b>Save group</b>). <code>{MYCALL}</code>, <code>{CALL}</code> (the station it is sent to), <code>{GRID}</code> and <code>{REF}</code> (the park reference) are filled in when it is sent.</li>
   <li><b>Getting the map (once):</b> the map is about 3.5 MB, so it is not built into RigDeck: it is kept on the microSD card. Until it is there, the map shows rings and stations only. Any one of these puts it there:
     <ul>
       <li>On the APRS screen, tap <b>Get map</b> while RigDeck is on a home network with internet (Settings, Wi-Fi). Progress shows under the map.</li>

@@ -1,6 +1,7 @@
 // Persistent settings, stored as key=value lines in a text file on the flash filesystem.
 #pragma once
 #include <string>
+#include <vector>
 #include <cstdint>
 
 enum OpMode { OP_MANUAL = 0, OP_AUTO_CQ = 1, OP_AUTO_HUNT = 2 };
@@ -90,6 +91,27 @@ struct Settings {
         "POTA~CQ POTA|CQ POTA CQ POTA DE {MYCALL} {MYCALL} K~His call|{CALL}~Report|{CALL} GM UR {RST} {RST} BK~TU 73|RR TU 73 DE {MYCALL} {REF} E E~QRZ|QRZ POTA DE {MYCALL} K~AGN?|AGN?",
     };
     int msetOn = 1;                      // 1..8
+    // APRS canned messages, in groups like the CW macro sets: up to 8, each "Name~message~message~..." (up to 10
+    // messages of up to 67 characters; '~' is not allowed in APRS text). {MYCALL} {CALL} {GRID} {REF} are filled in.
+    static const int kAsets = 8;
+    std::string aset[kAsets] = {
+        "General~QSL?~73~Thanks for the contact, 73~Copy, will reply later~Are you on the air?~QRT for now, 73",
+        "Mobile~On my way~Running about 15 min late~Arriving in 10 minutes~Stopped for a break~Driving, will reply when parked~Home safe, 73",
+        "POTA~Activating {REF} now~QRV at {REF}, grid {GRID}~Please spot me at {REF}~QRT from {REF}, thanks all",
+        "Meet~Where are you?~Listening on 146.520~Meet on the repeater?~See you there~Can you hear me?",
+        "Emergency~Need assistance at my position~All OK here~Net is active, please check in~Standing by for traffic~Message received, will relay",
+    };
+    int asetOn = 1;                      // the group shown first (1..8)
+    std::string asetName(int n) const;   // "" = empty slot
+    std::vector<std::string> asetMsgs(int n) const;
+    // FT8 / FT4 in Auto CQ: answer several callers at once (experimental): each signal gets an equal share of the power
+    int ftMulti = 0;                     // 1 = on
+    int ftMultiN = 3;                    // how many at once, 2..4
+    // TX power remembered per band and mode (FT8, FT4, APRS, CW, SSB ...): "20m FT8:50;2m APRS:25" (kept by RigDeck)
+    int pwrMem = 0;                      // 1 = on: a change made by hand (here or on the radio) is noted, and set again
+    std::string pwrBy;
+    int pwrFor(const std::string& key) const;              // -1 = none remembered
+    void rememberPwr(const std::string& key, int pct);
     bool selectMacroSet(int n);          // make set n the macros on the buttons
     std::string msetName(int n) const;   // "" = empty slot
     int tuneRadio = 0;                   // 1 = Tune starts the radio's tuner / ATAS (Yaesu AC002) instead of a carrier

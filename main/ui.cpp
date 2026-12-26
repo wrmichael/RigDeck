@@ -1348,10 +1348,13 @@ const SField kSet[] = {
     {"txLevel", "TX audio level % (maximum)", 1, SK_NUM, 3, nullptr, nullptr, "1 - 100"},
     {"autoAlc", "Lower audio when ALC shows", 1, SK_DROP, 0, "On (recommended)\nOff", "1|0", nullptr},
     {"rfPower", "RF power %", 1, SK_NUM, 3, nullptr, nullptr, "-1 = leave the radio's"},
+    {"pwrMem", "TX power per band and mode", 1, SK_DROP, 0, "Off\nOn: remember and set again", "0|1", nullptr},
     {"useRR73", "Sign off with", 1, SK_DROP, 0, "RR73\nRRR, then 73", "1|0", nullptr},
     {"maxRetries", "Repeats before giving up", 1, SK_NUM, 2, nullptr, nullptr, ""},
     {"watchdogMin", "TX watchdog, minutes", 1, SK_NUM, 3, nullptr, nullptr, ""},
     {"cwWpm", "FT-CW speed, wpm", 1, SK_NUM, 2, nullptr, nullptr, "20 - 50, same at both stations"},
+    {"ftMulti", "Several callers at once (test)", 1, SK_DROP, 0, "Off\nOn: Auto CQ, FT8 / FT4", "0|1", nullptr},
+    {"ftMultiN", "How many at once", 1, SK_DROP, 0, "2 (6 dB less each)\n3 (9.5 dB less each)\n4 (12 dB less each)", "2|3|4", nullptr},
     {"confirmQso", "POTA mode: confirm each QSO", 1, SK_DROP, 0, "Off\nOn: press Next QSO after each", "0|1", nullptr},
     {"dnw", "Do-not-work list", 1, SK_TEXT, 600, nullptr, nullptr, "e.g. W1ABC, XX9* (more on the web page)"},
     {"prioOn", "Answer priority", 1, SK_DROP, 0, "Off: strongest first\nOn: order set on the web page", "0|1", nullptr},
@@ -2289,6 +2292,7 @@ void aRefresh() {
     aShowDetail();
 }
 
+extern lv_obj_t* cnBox;
 void aSelectTab(int t) {
     aTab = t;
     matrixCheck(aTabs, 3, t);
@@ -2298,6 +2302,7 @@ void aSelectTab(int t) {
     }
     for (int i = 0; i < 40; i++) if (t != 0) lv_obj_add_flag(aCallLbl[i], LV_OBJ_FLAG_HIDDEN);
     if (t != 2) lv_obj_add_flag(aKb, LV_OBJ_FLAG_HIDDEN);
+    if (t != 2 && cnBox) lv_obj_add_flag(cnBox, LV_OBJ_FLAG_HIDDEN);
     aShownSeq = 0xffffffff;
 }
 void onAprsTab(lv_event_t* e) {
@@ -2361,6 +2366,72 @@ void onAprsSend(lv_event_t*) {
         note("APRS: message to " + to + " queued");
         aShownSeq = 0xffffffff;
     }
+}
+// Canned messages (Settings aset1..8): groups along the top, a group's messages below; a tap puts it in the text box.
+lv_obj_t *cnBox = nullptr, *cnGrp[8], *cnGrpLbl[8], *cnMsg[10], *cnMsgLbl[10], *cnNote;
+int cnOn = 1;
+void cannedShow() {
+    const Settings& c = g_app->cfg;
+    if (c.asetName(cnOn).empty()) for (int i = 1; i <= Settings::kAsets; i++) if (!c.asetName(i).empty()) { cnOn = i; break; }
+    for (int i = 0; i < 8; i++) {
+        std::string n = c.asetName(i + 1);
+        if (n.empty()) { lv_obj_add_flag(cnGrp[i], LV_OBJ_FLAG_HIDDEN); continue; }
+        lv_obj_remove_flag(cnGrp[i], LV_OBJ_FLAG_HIDDEN);
+        setText(cnGrpLbl[i], n);
+        setBg(cnGrp[i], i + 1 == cnOn ? 0x1f6b45 : PAN2);
+    }
+    std::vector<std::string> m = c.asetMsgs(cnOn);
+    for (int i = 0; i < 10; i++) {
+        if (i >= (int)m.size()) { lv_obj_add_flag(cnMsg[i], LV_OBJ_FLAG_HIDDEN); continue; }
+        lv_obj_remove_flag(cnMsg[i], LV_OBJ_FLAG_HIDDEN);
+        setText(cnMsgLbl[i], m[i]);
+    }
+    setText(cnNote, m.empty() ? "No messages in this group: add them on the web page, Settings, APRS." : "");
+}
+void onCannedOpen(lv_event_t*) {
+    lv_obj_add_flag(aKb, LV_OBJ_FLAG_HIDDEN);
+    cnOn = g_app->cfg.asetOn;
+    cannedShow();
+    lv_obj_move_foreground(cnBox);                              // over the message list (made after it)
+    lv_obj_remove_flag(cnBox, LV_OBJ_FLAG_HIDDEN);
+}
+void onCannedClose(lv_event_t*) { lv_obj_add_flag(cnBox, LV_OBJ_FLAG_HIDDEN); }
+void onCannedGrp(lv_event_t* e) {
+    cnOn = (int)(intptr_t)lv_event_get_user_data(e);
+    if (cnOn != g_app->cfg.asetOn) cmd("set", {{"asetOn", std::to_string(cnOn)}});
+    cannedShow();
+}
+void onCannedMsg(lv_event_t* e) {
+    int i = (int)(intptr_t)lv_event_get_user_data(e);
+    std::vector<std::string> m = g_app->cfg.asetMsgs(cnOn);
+    if (i < (int)m.size()) lv_textarea_set_text(aText, m[i].c_str());
+    lv_obj_add_flag(cnBox, LV_OBJ_FLAG_HIDDEN);
+}
+void cannedBuild() {
+    const lv_font_t *f16 = &lv_font_montserrat_16, *f20 = &lv_font_montserrat_20;
+    cnBox = box(aPane[2], 0, 0, A_MAP_W, A_MAP_H, BG);
+    lv_obj_add_flag(cnBox, LV_OBJ_FLAG_HIDDEN);
+    label(cnBox, 10, 16, f20, TXT, "Canned messages");
+    button(cnBox, A_MAP_W - 112, 6, 102, 46, "Close", onCannedClose);
+    const int gw = (A_MAP_W - 20 - 3 * 6) / 4;
+    for (int i = 0; i < 8; i++) {
+        cnGrp[i] = button(cnBox, 10 + (i % 4) * (gw + 6), 60 + (i / 4) * 50, gw, 44, "", onCannedGrp, &cnGrpLbl[i]);
+        lv_obj_remove_event_cb(cnGrp[i], onCannedGrp);
+        lv_obj_add_event_cb(cnGrp[i], onCannedGrp, LV_EVENT_CLICKED, (void*)(intptr_t)(i + 1));
+        lv_obj_set_style_text_font(cnGrpLbl[i], f16, 0);
+    }
+    // two columns of five, as tall as there is room for (finger-sized)
+    const int top = 60 + 2 * 50 + 6, mh = std::min(52, (A_MAP_H - top - 6) / 5 - 6), cw = (A_MAP_W - 28) / 2;
+    for (int i = 0; i < 10; i++) {
+        cnMsg[i] = button(cnBox, 10 + (i / 5) * (cw + 8), top + (i % 5) * (mh + 6), cw, mh, "", onCannedMsg, &cnMsgLbl[i], 0x16222b);
+        lv_obj_remove_event_cb(cnMsg[i], onCannedMsg);
+        lv_obj_add_event_cb(cnMsg[i], onCannedMsg, LV_EVENT_CLICKED, (void*)(intptr_t)i);
+        lv_obj_set_style_text_font(cnMsgLbl[i], f16, 0);
+        lv_label_set_long_mode(cnMsgLbl[i], LV_LABEL_LONG_WRAP);
+        lv_obj_set_width(cnMsgLbl[i], cw - 16);
+        lv_obj_align(cnMsgLbl[i], LV_ALIGN_LEFT_MID, 4, 0);
+    }
+    cnNote = label(cnBox, 10, top + 8, f16, DIM, "");
 }
 void onAprsKb(lv_event_t* e) {
     lv_event_code_t code = lv_event_get_code(e);
@@ -2479,7 +2550,12 @@ void buildAprsScreen() {
         return ta;
     };
     aTo = field(10, 160, "To (call-SSID)", 9);
-    aText = field(178, A_MAP_W - 298, "Message (67 characters)", 67);
+    aText = field(178, A_MAP_W - 298 - 104, "Message (67 characters)", 67);
+    {
+        lv_obj_t* cl;
+        button(aPane[2], A_MAP_W - 112 - 104, 6, 98, 52, "Canned", onCannedOpen, &cl);
+        lv_obj_set_style_text_font(cl, f16, 0);
+    }
     button(aPane[2], A_MAP_W - 112, 6, 102, 52, "Send", onAprsSend, nullptr, 0x1f6b45);
     // the mailbox
     for (int i = 0; i < 2; i++) {
@@ -2498,6 +2574,7 @@ void buildAprsScreen() {
     lv_obj_set_style_text_font(dl, f16, 0);
     button(aPane[2], TALL ? 158 : 558, ey, TALL ? 140 : 92, 46, LV_SYMBOL_UPLOAD " Share", onShareBox, &dl);
     lv_obj_set_style_text_font(dl, f16, 0);
+    cannedBuild();
     aMsgTable = lv_table_create(aPane[2]);
     lv_obj_set_pos(aMsgTable, 10, ey + 54);
     lv_obj_set_size(aMsgTable, A_MAP_W - 20, A_MAP_H - ey - 62);

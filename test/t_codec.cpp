@@ -82,6 +82,30 @@ int main() {
         CHECK(ok, "late-start transmission not decoded");
         printf("late start (1.3 s missing): %s\n", ok ? "decoded" : "LOST");
     }
+    // Several callers at once (App::txAudio48k): 3 and 4 messages 60 Hz apart, summed with equal shares, all decode.
+    for (int n : {3, 4}) {
+        const char* msgs[] = {"K1AAA AC9HP -05", "K2BBB AC9HP -06", "K3CCC AC9HP RR73", "K4DDD AC9HP R-12"};
+        FtxSynth syn[4];
+        for (int k = 0; k < n; k++) { std::vector<uint8_t> t; ftxEncode(msgs[k], false, t); syn[k].start(t, false, 1500.0f + 60 * k, 48000); }
+        std::vector<float> mix(15 * 48000, 0.0f);
+        std::mt19937 rng(11); std::normal_distribution<float> nd(0, 0.05f);
+        for (auto& v : mix) v = nd(rng);
+        for (int64_t i = 0; i < syn[0].totalSamples(); i++) {
+            float v = 0;
+            for (int k = 0; k < n; k++) v += syn[k].next();
+            mix[24000 + i] += 0.3f * v / n;
+        }
+        Decimator4 dec; FtxMonitor mon; mon.init(false); mon.reset();
+        std::vector<int16_t> pcm(960); std::vector<float> lo(300);
+        for (size_t p = 0; p + 960 <= mix.size(); p += 960) {
+            for (int i = 0; i < 960; i++) pcm[i] = (int16_t)(mix[p + i] * 32767);
+            mon.feed(lo.data(), dec.process(pcm.data(), 960, lo.data()));
+        }
+        std::vector<Decode> out; mon.decode(out);
+        int got = 0;
+        for (int k = 0; k < n; k++) { bool ok = false; for (auto& d : out) ok |= d.text == msgs[k]; got += ok; CHECK(ok, "%d at once: not decoded: %s", n, msgs[k]); }
+        printf("%d signals 60 Hz apart: %d decoded\n", n, got);
+    }
     printf(fails ? "t_codec: %d FAILED\n" : "t_codec: all passed\n", fails);
     return fails ? 1 : 0;
 }

@@ -1,6 +1,7 @@
 #include <cmath>
 #include <cctype>
 #include "qso.h"
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <cctype>
@@ -151,6 +152,8 @@ void Sequencer::respondTo(const ParsedMsg& p, int snr, int parity) {
         retries = 0;
         // They missed our RR73 and are repeating: answer again, but do not log twice.
         logged = (p.from == lastWorked && now && now() - lastWorkedAt < 180000);
+        auto la = loggedAt_.find(p.from);
+        if (la != loggedAt_.end() && now && now() - la->second < 180000) logged = true;
         qsoStart = now ? now() : 0;
     }
     if (rptSent == UNSET) rptSent = snr;
@@ -170,6 +173,8 @@ void Sequencer::logQso() {
     logged = true;
     lastWorked = dxCall;
     lastWorkedAt = now ? now() : 0;
+    for (auto it = loggedAt_.begin(); it != loggedAt_.end();) { if (lastWorkedAt - it->second > 180000) it = loggedAt_.erase(it); else ++it; }
+    loggedAt_[dxCall] = lastWorkedAt;
     if (onLog) {
         QsoLog q;
         q.call = dxCall; q.grid = dxGrid;
@@ -286,6 +291,8 @@ void Sequencer::onDecodes(const std::vector<Decode>& list, int parity) {
             cqs.push_back({&d, p});
         } else if (p.to == myCall && p.kind != K_OTHER) {
             if (!dxCall.empty() && p.from == dxCall) { forMe = &d; forMeP = p; }
+            else if (multiN > 1 && std::any_of(extra.begin(), extra.end(), [&](const Extra& x) { return x.dxCall == p.from; }))
+                callers.push_back({&d, p});                        // an extra contact's (fed below)
             else if (!blocked(p.from)) callers.push_back({&d, p});
         }
     }
@@ -294,20 +301,111 @@ void Sequencer::onDecodes(const std::vector<Decode>& list, int parity) {
         for (const auto& c : v) if (!best || better(c, *best)) best = &c;
         return best;
     };
-    if (forMe) { respondTo(forMeP, forMe->snr, parity); return; }
+    bool multi = multiN > 1 && opMode == 1 && txEnabled && !autoStop;
+    if (!multi) extra.clear();
+    auto owned = [&](const std::string& c) {
+        return std::any_of(extra.begin(), extra.end(), [&](const Extra& x) { return x.dxCall == c; });
+    };
+    if (forMe) { respondTo(forMeP, forMe->snr, parity); if (multi) feedExtras(callers, parity, ""); return; }
     if (waitNext || (autoStop && dxCall.empty())) {                // POTA mode / no internet: nothing new on its own,
+        if (multi) feedExtras(callers, parity, "", false);         // (contacts already under way go on)
         for (const auto& c : callers)                              // except the last station repeating
-            if (c.p.from == lastWorked && c.p.kind != K_73) { respondTo(c.p, c.d->snr, parity); break; }
+            if (c.p.from == lastWorked && c.p.kind != K_73 && !owned(c.p.from)) { respondTo(c.p, c.d->snr, parity); break; }
         return;
     }
     bool freeToAnswer = dxCall.empty() || txMsg == 6 || txMsg == 0;
     if (freeToAnswer && txEnabled) {
         std::vector<Cand> live;                                    // a 73 from someone we are not working needs no reply
-        for (const auto& c : callers) if (c.p.kind != K_73) live.push_back(c);
-        if (const Cand* c = pick(live)) { respondTo(c->p, c->d->snr, parity); return; }
+        for (const auto& c : callers) if (c.p.kind != K_73 && !owned(c.p.from)) live.push_back(c);
+        if (const Cand* c = pick(live)) {
+            std::string took = c->p.from;
+            respondTo(c->p, c->d->snr, parity);
+            if (multi) feedExtras(callers, parity, took);
+            return;
+        }
     }
+    if (multi) feedExtras(callers, parity, "");
     if (opMode == 2 && txEnabled && dxCall.empty())
         if (const Cand* c = pick(cqs)) callStation(c->p.from, c->p.grid, c->d->snr, parity);
+}
+
+// --- several callers at once (experimental) ---
+
+void Sequencer::swapIn(Extra& x) {
+    std::swap(dxCall, x.dxCall); std::swap(dxGrid, x.dxGrid);
+    std::swap(rptSent, x.rptSent); std::swap(rptRcvd, x.rptRcvd);
+    std::swap(txMsg, x.txMsg); std::swap(txParity, x.txParity); std::swap(retries, x.retries);
+    std::swap(logged, x.logged); std::swap(sentReport, x.sentReport); std::swap(qsoStart, x.qsoStart);
+}
+
+bool Sequencer::runExtra(Extra& x, const std::function<void()>& f) {
+    bool en = txEnabled, wn = waitNext;                           // only the main contact changes these
+    swapIn(x);
+    f();
+    bool alive = !dxCall.empty() && txMsg >= 1 && txMsg <= 5;     // finish() clears the call / goes back to CQ
+    swapIn(x);
+    txEnabled = en; waitNext = wn;
+    return alive;
+}
+
+void Sequencer::feedExtras(const std::vector<Cand>& callers, int parity, const std::string& mainTaken, bool takeNew) {
+    for (size_t i = 0; i < extra.size();) {                       // answers from stations already being worked
+        Extra& x = extra[i];
+        const Cand* got = nullptr;
+        for (const auto& c : callers) if (c.p.from == x.dxCall) { got = &c; break; }
+        bool alive = true;
+        if (got) alive = runExtra(x, [&] { respondTo(got->p, got->d->snr, parity); });
+        if (alive && x.dxCall == dxCall) alive = false;           // the main contact took it over
+        if (alive) i++; else extra.erase(extra.begin() + i);
+    }
+    if (!takeNew) return;
+    std::vector<const Cand*> fresh;                               // new callers, best first, while there is room
+    for (const auto& c : callers) {
+        if (c.p.kind == K_73 || c.p.from == dxCall || c.p.from == mainTaken) continue;
+        if (std::any_of(extra.begin(), extra.end(), [&](const Extra& x) { return x.dxCall == c.p.from; })) continue;
+        fresh.push_back(&c);
+    }
+    std::stable_sort(fresh.begin(), fresh.end(), [&](const Cand* a, const Cand* b) { return better(*a, *b); });
+    for (const Cand* c : fresh) {
+        if ((int)extra.size() >= multiN - 1) break;
+        Extra x;
+        for (int s = 1; s <= 3; s++)                               // the lowest free offset slot
+            if (std::none_of(extra.begin(), extra.end(), [&](const Extra& e) { return e.slot == s; })) { x.slot = s; break; }
+        if (runExtra(x, [&] { respondTo(c->p, c->d->snr, parity); })) extra.push_back(x);
+    }
+}
+
+std::string Sequencer::composeExtra(const Extra& x) const {
+    Sequencer& me = const_cast<Sequencer&>(*this);
+    Extra t = x;
+    me.swapIn(t);
+    std::string s = compose(txMsg);
+    me.swapIn(t);
+    return s;
+}
+
+bool Sequencer::nextTxAll(int parity, std::vector<std::string>& texts, std::vector<int>& slots) {
+    texts.clear(); slots.clear();
+    std::string t;
+    if (nextTx(parity, t)) { texts.push_back(t); slots.push_back(0); }
+    if (!txEnabled) return !texts.empty();
+    for (const auto& x : extra) {                                  // (also while waiting for Next QSO: they finish)
+        if (x.txParity != parity || x.txMsg < 1 || x.txMsg > 5) continue;
+        std::string s = composeExtra(x);
+        if (!s.empty()) { texts.push_back(s); slots.push_back(x.slot); }
+    }
+    return !texts.empty();
+}
+
+void Sequencer::txDoneAll(const std::vector<int>& slots) {
+    for (int s : slots) {
+        if (s == 0) { txDone(); continue; }
+        for (size_t i = 0; i < extra.size(); i++) {
+            if (extra[i].slot != s) continue;
+            if (!runExtra(extra[i], [&] { txDone(); })) extra.erase(extra.begin() + i);
+            break;
+        }
+    }
 }
 
 // --- do-not-work list, grid distance, answer priority ---

@@ -1,0 +1,118 @@
+// Answering several callers at once (Sequencer::multiN, experimental): the extras run the same exchange as the
+// main contact, are logged once each, and free their place when done.
+#include <cstdio>
+#include <string>
+#include <vector>
+#include <algorithm>
+#include "qso.h"
+#include "settings.h"
+
+static int fails = 0, checks = 0;
+#define CHECK(c) do { checks++; if (!(c)) { fails++; printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #c); } } while (0)
+static int64_t t = 1000000;
+
+static std::vector<Decode> dec(std::initializer_list<const char*> l) {
+    std::vector<Decode> v;
+    int snr = -5;
+    for (auto s : l) { Decode d; d.text = s; d.snr = snr--; v.push_back(d); }
+    return v;
+}
+static bool has(const std::vector<std::string>& v, const std::string& s) { return std::find(v.begin(), v.end(), s) != v.end(); }
+
+int main() {
+    Sequencer q;
+    std::vector<QsoLog> logs;
+    q.myCall = "AC9HP"; q.myGrid = "EM69"; q.opMode = 1; q.cqParity = 0; q.maxRetries = 3;
+    q.now = [] { return t; };
+    q.onLog = [&](const QsoLog& l) { logs.push_back(l); };
+    q.multiN = 3;
+    q.txEnabled = true;
+    q.startCq();
+    std::vector<std::string> tx; std::vector<int> sl;
+    CHECK(q.nextTxAll(0, tx, sl) && tx.size() == 1 && tx[0] == "CQ AC9HP EM69");
+    q.txDoneAll(sl);
+
+    // Four callers answer our CQ (odd slot): the best one is the main contact, the next two extras, the fourth waits.
+    q.onDecodes(dec({"AC9HP K1AAA FN42", "AC9HP K2BBB FN31", "AC9HP K3CCC FM29", "AC9HP K4DDD EM73"}), 1);
+    CHECK(q.dxCall == "K1AAA");
+    CHECK(q.extra.size() == 2);
+    CHECK(q.nextTxAll(0, tx, sl) && tx.size() == 3);
+    CHECK(has(tx, "K1AAA AC9HP -05") && has(tx, "K2BBB AC9HP -06") && has(tx, "K3CCC AC9HP -07"));
+    CHECK(sl.size() == 3 && sl[0] == 0 && sl[1] != sl[2] && sl[1] >= 1 && sl[2] >= 1);
+    q.txDoneAll(sl);
+
+    // All three send R+report; K4DDD calls again.
+    q.onDecodes(dec({"AC9HP K1AAA R-10", "AC9HP K2BBB R-11", "AC9HP K3CCC R-12", "AC9HP K4DDD EM73"}), 1);
+    CHECK(q.nextTxAll(0, tx, sl) && tx.size() == 3);
+    CHECK(has(tx, "K1AAA AC9HP RR73") && has(tx, "K2BBB AC9HP RR73") && has(tx, "K3CCC AC9HP RR73"));
+    q.txDoneAll(sl);                                               // RR73 sent: all three logged, places freed
+    CHECK(logs.size() == 3);
+    CHECK(q.extra.empty() && q.dxCall.empty() && q.txMsg == 6);
+    int k2 = 0; for (auto& l : logs) if (l.call == "K2BBB") { k2++; CHECK(l.rptRcvd == -11 && l.rptSent == -6 && l.grid == "FN31"); }
+    CHECK(k2 == 1);
+
+    // The waiting caller is taken next, and a missed RR73 repeated by K2BBB is answered without a second log.
+    q.onDecodes(dec({"AC9HP K4DDD EM73", "AC9HP K2BBB R-11"}), 1);
+    CHECK(q.dxCall == "K4DDD" || q.dxCall == "K2BBB");
+    CHECK(q.extra.size() == 1);
+    CHECK(q.nextTxAll(0, tx, sl) && tx.size() == 2);
+    q.txDoneAll(sl);
+    CHECK(logs.size() == 3);                                      // K2BBB not logged twice
+
+    // An extra that stops answering is given up after maxRetries, and its place freed.
+    q.onDecodes(dec({"AC9HP K4DDD R-03"}), 1);
+    for (int i = 0; i < 4; i++) { if (q.nextTxAll(0, tx, sl)) q.txDoneAll(sl); q.onDecodes({}, 1); }
+    CHECK(q.extra.empty());
+
+    // Off (multiN 1): one at a time, as before.
+    Sequencer s;
+    s.myCall = "AC9HP"; s.myGrid = "EM69"; s.opMode = 1; s.now = [] { return t; };
+    s.txEnabled = true; s.startCq();
+    s.onDecodes(dec({"AC9HP K1AAA FN42", "AC9HP K2BBB FN31"}), 1);
+    CHECK(s.extra.empty() && s.nextTxAll(0, tx, sl) && tx.size() == 1);
+
+    // Not in Auto hunt.
+    Sequencer h = s; h.opMode = 2; h.multiN = 3; h.clearQso();
+    h.onDecodes(dec({"AC9HP K1AAA FN42", "AC9HP K2BBB FN31"}), 1);
+    CHECK(h.extra.empty());
+
+    // POTA mode (confirm each QSO): the main contact ends and waits for Next QSO; the extra one still finishes.
+    {
+        Sequencer p;
+        std::vector<QsoLog> pl;
+        p.myCall = "AC9HP"; p.myGrid = "EM69"; p.opMode = 1; p.confirmEach = true; p.multiN = 2; p.now = [] { return t; };
+        p.onLog = [&](const QsoLog& l) { pl.push_back(l); };
+        p.txEnabled = true; p.startCq();
+        p.onDecodes(dec({"AC9HP K1AAA FN42", "AC9HP K2BBB FN31"}), 1);
+        CHECK(p.extra.size() == 1);
+        p.nextTxAll(0, tx, sl); p.txDoneAll(sl);
+        p.onDecodes(dec({"AC9HP K1AAA R-10"}), 1);                  // the main one is ahead
+        p.nextTxAll(0, tx, sl); p.txDoneAll(sl);                    // RR73 to K1AAA: logged, waiting
+        CHECK(p.waitNext && pl.size() == 1);
+        p.onDecodes(dec({"AC9HP K2BBB R-11", "AC9HP K5EEE EM10"}), 1);
+        CHECK(p.nextTxAll(0, tx, sl) && tx.size() == 1 && tx[0] == "K2BBB AC9HP RR73");   // no new caller taken
+        p.txDoneAll(sl);
+        CHECK(pl.size() == 2 && p.extra.empty() && p.waitNext);
+    }
+
+    // Settings: APRS message groups and the power list.
+    Settings c;
+    CHECK(c.asetName(1) == "General" && c.asetMsgs(1).size() == 6 && c.asetMsgs(3)[0] == "Activating {REF} now");
+    CHECK(c.set("aset6", "Club~Net tonight 8 PM~See you at the meeting"));
+    CHECK(c.asetName(6) == "Club" && c.asetMsgs(6).size() == 2);
+    CHECK(!c.set("aset7", "general~dup name"));                    // names unique, any case
+    CHECK(!c.set("aset7", "X~" + std::string(68, 'a')));          // 67 characters at most
+    CHECK(!c.set("aset7", "X~a|b"));
+    CHECK(c.set("aset6", "") && c.asetName(6).empty());
+    CHECK(c.set("ftMultiN", "4") && !c.set("ftMultiN", "5") && !c.set("ftMultiN", "1") && c.ftMulti == 0);
+    CHECK(c.pwrFor("20m FT8") == -1);
+    c.rememberPwr("20m FT8", 50); c.rememberPwr("2m APRS", 25); c.rememberPwr("20m FT8", 40);
+    CHECK(c.pwrFor("20m FT8") == 40 && c.pwrFor("2m APRS") == 25 && c.pwrBy == "2m APRS:25;20m FT8:40");
+    Settings d;
+    d.set("pwrBy", c.pwrBy);
+    CHECK(d.pwrFor("2m APRS") == 25);
+    CHECK(c.serialize(false).find("aset1=General~QSL?") != std::string::npos);
+
+    printf("t_multi: %d checks, %d failed\n", checks, fails);
+    return fails ? 1 : 0;
+}

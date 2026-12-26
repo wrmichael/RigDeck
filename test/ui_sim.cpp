@@ -152,6 +152,13 @@ static void simRepeaters() {
 static FakeRadio radio;
 static BandSim band;
 static bool answerMe = false;
+static lv_obj_t* taFind(lv_obj_t* o, const char* text) {   // a text box showing this text
+    if (lv_obj_check_type(o, &lv_textarea_class) && !strcmp(lv_textarea_get_text(o), text)) return o;
+    for (uint32_t i = 0; i < lv_obj_get_child_count(o); i++) if (lv_obj_t* r = taFind(lv_obj_get_child(o, (int32_t)i), text)) return r;
+    return nullptr;
+}
+static bool taHas(lv_obj_t* scr, const char* text) { return taFind(scr, text) != nullptr; }
+static void taClear(lv_obj_t* scr, const char* text) { if (lv_obj_t* t = taFind(scr, text)) lv_textarea_set_text(t, ""); }
 static std::vector<int16_t> aprsPcm;                 // APRS packets mixed into the received audio
 static size_t aprsPos = 0;
 
@@ -257,9 +264,12 @@ int main() {
         }
         ui_open("aprs");                              // the APRS Messages tab (tabs under the two-row header)
         run(1);
-        tap(343, 146);
+        tap(343, 122 + 26 + 4 + 20);                  // Messages tab (under the two-row header and the meter strip)
         run(1);
         savePpm("test/out/ui/t_aprs_messages.ppm");
+        tap(600 - 216 + 49, 122 + 26 + 48 + 32);      // Canned
+        run(1);
+        savePpm("test/out/ui/t_aprs_canned.ppm");
         return 0;
     }
     run(1);
@@ -723,6 +733,22 @@ int main() {
     run(1);
     savePpm("test/out/ui/32_aprs_messages.ppm");
     CHECK(app.aprsView(true).msgs.size() >= 1);
+    {                                                      // canned messages: Canned, the Mobile group, its 2nd message
+        const int A_MAP_W = 660, A_MAP_Y = 112 + 26;          // (wide; as buildAprsScreen sets them)
+        tap(A_MAP_W - 112 - 104 + 49, A_MAP_Y + 6 + 26);
+        run(1);
+        savePpm("test/out/ui/32b_aprs_canned.ppm");
+        const int gw = (A_MAP_W - 20 - 18) / 4;
+        tap(10 + gw + 6 + gw / 2, A_MAP_Y + 60 + 22);          // group 2 (Mobile)
+        run(1);
+        const int top = 60 + 100 + 6, mh = std::min(52, (600 - A_MAP_Y - top - 6) / 5 - 6);
+        tap(150, A_MAP_Y + top + 1 * (mh + 6) + mh / 2);       // its second message (left column, second row)
+        run(1);
+        CHECK(taHas(lv_screen_active(), "Running about 15 min late"));
+        CHECK(app.cfg.asetOn == 2);
+        savePpm("test/out/ui/32c_aprs_canned_used.ppm");
+        taClear(lv_screen_active(), "Running about 15 min late");
+    }
     tap(10 + 400 / 6, 88 + 26);                            // Map tab
     tap(660 - 36, 112 + 26 + 86);                          // zoom out
     run(1);

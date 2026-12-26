@@ -339,6 +339,8 @@ void Radio::poll() {
                 if (gpsState == 0 && answering && ++gpsUnanswered_ > 3) gpsState = -1;
                 else q_.push_back(civBuild(addr, CTRL, 0x23, {0x00}));
             }
+            if (pwrPoll && !extPoll && !pttWanted && !pttState && pollStep_ % 16 == 5)
+                q_.push_back(civBuild(addr, CTRL, 0x14, {0x0A}));       // the power setting
             if (extPoll && !pttWanted && !pttState && (pollStep_ & 1)) {       // every other poll, one front-panel setting
                 static const uint8_t ext[][2] = {{0x14, 0x01}, {0x14, 0x02}, {0x14, 0x03}, {0x14, 0x0A}, {0x14, 0x0B}, {0x14, 0x06},
                                                  {0x16, 0x02}, {0x16, 0x12}, {0x16, 0x22}, {0x16, 0x40}, {0x16, 0x41}, {0x16, 0x44},

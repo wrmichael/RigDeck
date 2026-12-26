@@ -140,6 +140,7 @@ public:
     std::atomic<int> txSaidOn{0}, txSaidOff{0};
     void txReport(bool on) { if (pttWanted.load()) (on ? txSaidOn : txSaidOff)++; }
     std::atomic<bool> pttWanted{false};
+    std::atomic<bool> pwrPoll{false};                  // read the power setting while receiving (TX power per band and mode)
     // FTX-1 SUB side (APRS on the second receiver): its frequency and mode are read while subWanted is set. With
     // txSub set, ptt(true) makes SUB the transmit side (FT1) instead of MAIN (FT0); the next ptt(false) puts it back.
     // FTX-1: ID 800 as read from the manual, or the FTX-1's own four-digit PC answer (head digit: 1 field head,

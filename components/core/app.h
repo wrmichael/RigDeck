@@ -523,6 +523,16 @@ private:
     std::atomic<int64_t> genDoneMono_{0}, txStartUtc_{0}, txSlot_{-1};
     int64_t pttOnMono_ = 0, pttOffRepeat_ = 0, maxTxMs_ = 0;
     FtxSynth synth_;
+    FtxSynth xsynth_[3];                         // several callers at once: the extra signals (Sequencer::extra)
+    int xSynthN_ = 0;                            // how many of xsynth_ this transmission uses
+    std::vector<int> txSlots_;                   // what went out: 0 main contact, 1..3 extra (Sequencer::txDoneAll)
+    // TX power per band and mode (cfg.pwrMem)
+    std::string pwrKey_;
+    int64_t pwrKeyMono_ = 0, pwrSetMono_ = 0, pwrCandMono_ = 0;
+    bool pwrApplied_ = false;
+    int pwrCand_ = -1;
+    std::string pwrKeyNow() const;               // "20m FT8", "2m APRS", "40m CW" ("" = not known)
+    void pwrTick(int64_t mono);
     CwSynth cwSynth_;
     bool txCw_ = false;                               // the transmission in progress is Morse
     Psk31Tx pskTx_;

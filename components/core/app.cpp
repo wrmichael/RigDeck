@@ -619,6 +619,7 @@ void App::syncSeq() {
     seq.prioOn = cfg.prioOn != 0;
     if (seqPrio_ != cfg.prio) { seqPrio_ = cfg.prio; seq.prio = parsePrio(cfg.prio); }
     seq.dxKm = cfg.dxKm;
+    seq.multiN = cfg.ftMulti && (mode_ == DM_FT8 || mode_ == DM_FT4) ? cfg.ftMultiN : 1;
 }
 
 void App::status(const std::string& s) { status_ = s; }
@@ -1043,13 +1044,21 @@ void App::txAudio48k(int16_t* out, size_t n) {
             // Align to the clock: negative = wait for the nominal start (slot + 0.5 s),
             // positive = we are late, begin part-way into the message.
             int64_t pos = (clk::utcMs() - txStartUtc_.load()) * 48;
-            if (txCw_) cwSynth_.seek(pos); else synth_.seek(pos);
+            if (txCw_) cwSynth_.seek(pos); else { synth_.seek(pos); for (int k = 0; k < xSynthN_; k++) xsynth_[k].seek(pos); }
         }
         if (txCw_) {
             for (size_t i = 0; i < n; i++) out[i] = (int16_t)(amp * cwSynth_.next());
             if (cwSynth_.pos() >= cwSynth_.totalSamples() && !genDone_) { genDoneMono_ = clk::monoMs(); genDone_ = true; }
         } else {
-            for (size_t i = 0; i < n; i++) out[i] = (int16_t)(amp * synth_.next());
+            if (xSynthN_ == 0) for (size_t i = 0; i < n; i++) out[i] = (int16_t)(amp * synth_.next());
+            else {                                                 // several signals: equal shares of the level
+                float a = amp / (float)(xSynthN_ + 1);
+                for (size_t i = 0; i < n; i++) {
+                    float v = synth_.next();
+                    for (int k = 0; k < xSynthN_; k++) v += xsynth_[k].next();
+                    out[i] = (int16_t)(a * v);
+                }
+            }
             if (synth_.pos() >= synth_.totalSamples() && !genDone_) { genDoneMono_ = clk::monoMs(); genDone_ = true; }
         }
     } else if (gen_ == GEN_TUNE) {
@@ -1123,6 +1132,7 @@ void App::tick() {
         }
     }
     trackTick(mono);
+    pwrTick(mono);
     {   // the radio's own clock (Yaesu FTX-1 with GPS TIME SET AUTO), with "Clock from the radio's GPS" on, while
         // nothing better has the time: no internet time and no GPS sentences in the last minute
         bool want = cfg.gpsClock && radio.proto == RP_YAESU && !ntpSynced && mono - gpsLastMono.load() > 60000;
@@ -1300,7 +1310,7 @@ void App::tick() {
         radio.setFreq((uint64_t)bandReqHz_);
         if (mode_ == DM_APRS) { radio.setMode(5, 1); radio.setData(true); }   // FM with DATA: the USB audio goes to the modulator
         else radio.setUsbData();
-        radio.setRfPower(cfg.rfPower);
+        if (!cfg.pwrMem) radio.setRfPower(cfg.rfPower);              // remembered per band and mode: pwrTick
         // Check what the radio took. 2026-12-12, IC-7100: switching to FT8/FT4 left it in USB without DATA, and to
         // APRS in USB-D instead of FM-D (a band change makes the radio load that band's last mode, which can land
         // after our mode command). Read back after a moment and send the mode again (up to 3 times).
@@ -1353,7 +1363,7 @@ void App::tick() {
             int gen = gen_;
             usbTxDrops_ = 0;                                           // a whole transmission with the link up
             stopTx("");
-            if (gen == GEN_FTX) { lastTx_ = txText_; seq.txDone(); }
+            if (gen == GEN_FTX) { lastTx_ = txText_; seq.txDoneAll(txSlots_); }
         }
         return;
     }
@@ -1426,8 +1436,11 @@ void App::tick() {
         }
     }
     syncSeq();
-    std::string text;
-    if (!seq.nextTx((int)(slot & 1), text)) return;
+    std::vector<std::string> texts;
+    std::vector<int> slots;
+    if (!seq.nextTxAll((int)(slot & 1), texts, slots)) return;
+    if (mode_ == DM_CW && texts.size() > 1) { texts.resize(1); slots.resize(1); }   // FT-CW: one at a time
+    std::string text = texts[0];
     int64_t startUtc = slot * L + 500;
     if (mode_ == DM_CW) {
         // Morse has no error correction to cover a missing beginning, so a late start sends the
@@ -1441,6 +1454,7 @@ void App::tick() {
         if (now + 80 > startUtc) startUtc = now + 80;
         if (startUtc + (int64_t)(secs * 1000) > slot * L + 13300) return;       // too late for this slot: try the next one
         cwSynth_.start(text, cfg.cwWpm, (float)cfg.txFreq, 48000);
+        xSynthN_ = 0;
         txCw_ = true;
     } else {
         std::vector<uint8_t> tones;
@@ -1449,9 +1463,22 @@ void App::tick() {
             seq.txEnabled = false;
             return;
         }
-        synth_.start(tones, mode_ == DM_FT4, (float)cfg.txFreq, 48000);
+        // Several callers at once: the first message at the TX offset, the others 60 Hz (FT4: 90 Hz) apart, per its
+        // offset slot (above the TX offset, or below it near the top of the passband).
+        int step = mode_ == DM_FT4 ? 90 : 60, xn = 0;
+        auto hzFor = [&](int sl) { int f = cfg.txFreq + sl * step; return f + 50 > 2950 ? cfg.txFreq - sl * step : f; };
+        synth_.start(tones, mode_ == DM_FT4, (float)hzFor(slots[0]), 48000);
+        for (size_t i = 1; i < texts.size() && xn < 3; i++) {
+            std::vector<uint8_t> t2;
+            if (!ftxEncode(texts[i], mode_ == DM_FT4, t2)) { slots[i] = -1; continue; }
+            xsynth_[xn++].start(t2, mode_ == DM_FT4, (float)hzFor(slots[i]), 48000);
+            text += " | " + texts[i];
+        }
+        xSynthN_ = xn;
         txCw_ = false;
     }
+    txSlots_.clear();
+    for (int sl : slots) if (sl >= 0) txSlots_.push_back(sl);
     txText_ = text;
     if (logFn) logFn(("TX: " + text).c_str());
     txStartUtc_ = startUtc;
@@ -3319,7 +3346,7 @@ std::string App::command(const std::string& c, const std::map<std::string, std::
             status("APRS: position beacon queued (" + src + ")");
             return ok();
         }
-        std::string to = upperTrim(arg(a, "to")), text = arg(a, "text");
+        std::string to = upperTrim(arg(a, "to")), text = expandMacro("|" + arg(a, "text"), arg(a, "to").empty() ? "" : upperTrim(arg(a, "to")), "");
         if (!aprs::validCallSsid(to)) return err("Address the message to a callsign, e.g. W9ABC-7");
         if (text.empty() || text.size() > 67) return err("Message text: 1 to 67 characters");
         for (unsigned char ch : text) if (ch < 32 || ch > 126 || ch == '|' || ch == '~' || ch == '{') return err("Plain letters, digits and punctuation only");
@@ -3758,6 +3785,7 @@ void App::uiState(UiState& u) {
     u.txMsg = seq.txMsg; u.txPar = seq.txParity; u.txFreq = cfg.txFreq; u.tries = seq.retries;
     u.txText = u.txOn ? (gen_ == GEN_TUNE ? "TUNE" : (gen_ == GEN_PSK ? "PSK31" : (gen_ == GEN_APRS ? (subTxNow_ ? subTxText_ : std::string("APRS")) : txText_))) : "";
     u.nextText = seq.compose(seq.txMsg);
+    for (const auto& x : seq.extra) { std::string t = seq.composeExtra(x); if (!t.empty()) u.nextText += (u.nextText.empty() ? "" : " | ") + t; }
     u.dx = seq.dxCall; u.grid = seq.dxGrid; u.rptSent = seq.rptSent; u.rptRcvd = seq.rptRcvd;
     int pk = rxPeak_.load();
     u.lvlDb = pk > 0 ? (int)lroundf(20 * log10f(pk / 32768.0f)) : -99;
@@ -4015,6 +4043,13 @@ std::string App::stateJson(uint32_t sinceDecode, uint32_t sincePsk, bool withCfg
     o += ",\"qso\":{\"dx\":" + jstr(seq.dxCall) + ",\"grid\":" + jstr(seq.dxGrid) + ",\"rs\":" + jnum(seq.rptSent) + ",\"rr\":" + jnum(seq.rptRcvd) + ",\"try\":" + jnum(seq.retries) + ",\"m\":[";
     for (int i = 1; i <= 7; i++) o += (i > 1 ? "," : "") + jstr(seq.compose(i));
     o += "]}";
+    if (!seq.extra.empty()) {                                      // several callers at once: the others being worked
+        o += ",\"xq\":[";
+        for (size_t i = 0; i < seq.extra.size(); i++)
+            o += std::string(i ? "," : "") + "{\"dx\":" + jstr(seq.extra[i].dxCall) + ",\"t\":" + jstr(seq.composeExtra(seq.extra[i])) +
+                 ",\"try\":" + jnum(seq.extra[i].retries) + "}";
+        o += "]";
+    }
     int pk = rxPeak_.load();
     o += ",\"lvl\":" + jnum(pk > 0 ? (long long)lroundf(20 * log10f(pk / 32768.0f)) : -99);
     o += ",\"dec\":[";
@@ -4081,6 +4116,55 @@ uint32_t App::todayUtc() {
     struct tm tm;
     gmtime_r(&t, &tm);
     return (uint32_t)((tm.tm_year + 1900) * 10000 + (tm.tm_mon + 1) * 100 + tm.tm_mday);
+}
+
+// ---- TX power per band and mode (cfg.pwrMem) ----
+std::string App::pwrKeyNow() const {
+    std::string b = bandName(radio.freq.load());
+    if (b.empty()) return "";
+    if (mode_ == DM_APRS) return b + " APRS";
+    int m = radio.mode.load(), d = radio.dataMode.load();
+    if (d > 0 || m < 0) return b + " " + workedModeNow();            // DATA on (or not reported): the digital mode
+    switch (m) {
+    case 0: case 1: return b + " SSB";
+    case 2: return b + " AM";
+    case 3: case 7: return b + " CW";
+    case 4: case 8: return b + " RTTY";
+    case 5: return b + " FM";
+    default: return b + " " + workedModeNow();
+    }
+}
+
+// A level the radio reports (command 14 0A / PC;) is learnt for the band and mode once it has stayed put for 3 s;
+// on coming back to a band and mode, its level is set again after 1.5 s (the radio loads its own band memory first).
+void App::pwrTick(int64_t mono) {
+    radio.pwrPoll = cfg.pwrMem != 0;
+    if (!cfg.pwrMem || !radio.connected() || txState_ == ST_TX) return;
+    std::string key = pwrKeyNow();
+    if (key.empty()) return;
+    int lvl = radio.level[0x0A].load();
+    if (key != pwrKey_) { pwrKey_ = key; pwrKeyMono_ = mono; pwrApplied_ = false; pwrCand_ = -1; return; }
+    if (!pwrApplied_) {
+        if (mono - pwrKeyMono_ < 1500) return;
+        pwrApplied_ = true;
+        int v = cfg.pwrFor(key);
+        if (v >= 0 && (lvl < 0 || std::abs(lvl - v) > 1)) {
+            radio.setRfPower(v);
+            pwrSetMono_ = mono;
+            logLine("TX power: " + std::to_string(v) + " % for " + key + " (remembered)");
+            status("TX power " + std::to_string(v) + " % for " + key);
+        }
+        return;
+    }
+    if (lvl < 0 || mono - pwrSetMono_ < 4000 || mono - pwrKeyMono_ < 6000) return;   // (a fresh reading for this band)
+    int had = cfg.pwrFor(key);
+    if (had >= 0 && std::abs(lvl - had) <= 1) { pwrCand_ = -1; return; }
+    if (lvl != pwrCand_) { pwrCand_ = lvl; pwrCandMono_ = mono; return; }
+    if (mono - pwrCandMono_ < 3000) return;
+    cfg.rememberPwr(key, lvl);
+    cfg.save(dir_ + "/settings.txt");
+    logLine("TX power: " + std::to_string(lvl) + " % noted for " + key);
+    pwrCand_ = -1;
 }
 
 std::string App::workedModeNow() const {

@@ -221,6 +221,7 @@ table.imp th{color:var(--dim);font-weight:500}
         <div class="row" style="margin-bottom:4px"><button id="mbIn" class="mbtab on">Inbox</button><button id="mbOut" class="mbtab">Outbox</button><button id="mbDelAll">Delete all</button><button id="mbMail">&#9993; Email</button><button id="mbShare" hidden title="Opens this device's share menu (Mail, Messages ...) with the messages of this box"><svg class="shic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5M5 12v8h14v-8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg> Share</button><span id="mbMsg" class="hint"></span></div>
         <div id="aprsMsgs" class="aprsmsgs"></div>
         <div class="row" style="margin-top:6px"><input id="aprsTo" size="10" placeholder="To (W9ABC-7)" style="text-transform:uppercase" autocomplete="off"><input id="aprsTxt" style="flex:1;min-width:160px" maxlength="67" placeholder="Message (67 characters)" autocomplete="off"><button id="aprsSend">Send</button></div>
+        <div class="row" style="margin-top:4px"><select id="aprsGrp" title="Canned messages: groups and messages are set in Settings, APRS"></select><span id="aprsCanned" class="row" style="flex:1;gap:4px;flex-wrap:wrap"></span></div>
         <details style="margin-top:8px"><summary class="hint">Packets heard and sent</summary><pre id="aprsRaw" class="aprsraw"></pre></details>
         <div class="hint" style="margin-top:6px" id="aprsHint">Beacons go out while TX is enabled, every "Beacon interval" minutes (Settings, APRS); messages are sent up to 3 times until acknowledged. Tap a station to address a message to it. The radio is set to FM with DATA on the APRS frequency.</div>
       </div>
@@ -535,6 +536,8 @@ table.imp th{color:var(--dim);font-weight:500}
       <label for="s_micLevel">Talk (microphone) level %</label><input id="s_micLevel" inputmode="numeric" title="The level of this device's microphone to the radio, for Talk on the SSB / CW tab. Set it with the radio's ALC meter: just into the ALC zone on voice peaks.">
       <label for="s_autoAlc">Lower the audio automatically when the radio shows ALC</label><select id="s_autoAlc"><option value="1">On (recommended)</option><option value="0">Off</option></select>
       <label for="s_rfPower">RF power % (-1 = leave)</label><input id="s_rfPower" inputmode="numeric">
+      <label for="s_pwrMem">Remember TX power per band and mode</label><select id="s_pwrMem" title="The power you set (here or on the radio's knob) is noted for the band and mode in use: FT8, FT4, APRS, CW, SSB, FM ... and set again when you come back to them. While on, the RF power setting above is not used."><option value="0">Off</option><option value="1">On</option></select>
+      <div style="grid-column:1/-1" class="hint">Remembered: <span id="pwrList">none</span> <button type="button" id="pwrForget">Forget all</button></div>
       <label for="s_tuneRadio">Tune button (Yaesu)</label><select id="s_tuneRadio"><option value="0">Sends a carrier for 10 s</option><option value="1">Starts the radio's tuner or ATAS</option></select>
     </div>
     <p class="hint">"Find automatically" tries every kind of radio on the USB port. Choosing your radio makes the search shorter. The TX audio level is the most RigDeck sends; with the ALC option on, it turns the audio down a step after a transmission that went into the ALC zone.</p>
@@ -545,6 +548,8 @@ table.imp th{color:var(--dim);font-weight:500}
       <label for="s_useRR73">Sign off with</label><select id="s_useRR73"><option value="1">RR73</option><option value="0">RRR, then 73</option></select>
       <label for="s_maxRetries">Repeats before giving up</label><input id="s_maxRetries" inputmode="numeric">
       <label for="s_watchdogMin">TX watchdog, minutes</label><input id="s_watchdogMin" inputmode="numeric">
+      <label for="s_ftMulti">Answer several callers at once (experimental, Auto CQ)</label><select id="s_ftMulti" title="In a pileup, work more than one caller in the same slot, each on its own audio offset. Each signal gets an equal share of the power: 2 at once = 6 dB less each, 3 = 9.5 dB, 4 = 12 dB."><option value="0">Off</option><option value="1">On</option></select>
+      <label for="s_ftMultiN">How many at once</label><select id="s_ftMultiN"><option>2</option><option>3</option><option>4</option></select>
       <label for="s_confirmQso">POTA mode: confirm each QSO</label><select id="s_confirmQso"><option value="0">Off</option><option value="1">On: Auto CQ / Auto hunt wait for Next QSO after each contact</option></select>
     </div>
     <h4 style="margin:16px 0 4px">Choosing stations</h4>
@@ -611,6 +616,14 @@ table.imp th{color:var(--dim);font-weight:500}
       <label for="s_aprsLon">Fixed position: longitude</label><input id="s_aprsLon" inputmode="decimal" placeholder="e.g. -86.1581 (west is minus)">
       <label for="s_aprsLevel">APRS audio level % (FM deviation)</label><input id="s_aprsLevel" inputmode="numeric">
     </div>
+    <h4 style="margin:16px 0 4px">Canned messages</h4>
+    <div class="form">
+      <label for="agSel">Group</label><select id="agSel"></select>
+      <label for="agName">Group name</label><input id="agName" maxlength="16" autocomplete="off">
+      <label for="agMsgs">Messages, one per line (up to 10, 67 characters each)</label><textarea id="agMsgs" rows="7" autocomplete="off"></textarea>
+    </div>
+    <div class="row" style="margin-top:6px"><button type="button" id="agSave">Save group</button><button type="button" id="agNew">New group</button><button type="button" id="agDel">Delete group</button><span id="agInfo" class="hint"></span></div>
+    <p class="hint" style="margin:4px 0 0">Up to 8 groups. Tap a message under the APRS message box (or on the touch screen's APRS message tab) to put it in the text box; it can be changed before sending. {MYCALL}, {CALL} (the station it goes to), {GRID} and {REF} (park reference) are filled in when it is sent.</p>
     <div style="margin-top:12px"><b>Map on the touch screen:</b> <span id="mapInfo">…</span>
         <div class="row" style="margin-top:4px"><button type="button" id="mapGet">Get the map from the RigDeck site</button><button type="button" id="mapFileBtn">Load a map file …</button><input type="file" id="mapFile" accept=".rdm" hidden><button type="button" id="mapDel">Remove map</button><span id="mapMsg" class="hint"></span></div>
         <p class="hint" style="margin:4px 0 0">The APRS map (countries, states, lakes, US counties and highways; Natural Earth 1:10m, about 3.5 MB) is kept on the microSD card, once. Ways to get it there: the <b>Get map</b> button on the APRS screen when RigDeck is on a home network with internet; <b>Get the map from the RigDeck site</b> here, when this browser has internet; <b>Load a map file</b> with <a href="https://wrmichael.github.io/RigDeck/map/rigdeck-map.rdm" target="_blank" rel="noopener">rigdeck-map.rdm</a> downloaded earlier; or copy that file into the <code>RigDeck</code> folder on the card and restart. Without it the APRS screen shows rings and stations only.</p></div>
@@ -972,7 +985,8 @@ function render(){
   const sl=$("slot");
   sl.className=tx.on?"tx":"";
   sl.firstElementChild.style.width=psk?(tx.on?"100%":"0"):(S.slot.t/S.slot.len*100)+"%";
-  $("txline").innerHTML=(tx.on?`<b>TX</b> ${esc(tx.text)}`:(psk?"":(tx.en&&q.m[tx.msg-1]?`next: ${esc(q.m[tx.msg-1])} (${tx.par?"odd":"even"} slots)`:"receiving")))+dxLine(true);
+  $("txline").innerHTML=(tx.on?`<b>TX</b> ${esc(tx.text)}`:(psk?"":(tx.en&&q.m[tx.msg-1]?`next: ${esc(q.m[tx.msg-1])} (${tx.par?"odd":"even"} slots)`:"receiving")))+dxLine(true)+
+    (S.xq&&S.xq.length?`<br><span class="hint">Also working: ${S.xq.map(x=>esc(x.t||x.dx)).join(" &middot; ")}</span>`:"");
   {const el=$("dxStat"),x=S.dxh;                         // DX hours, in Settings
    const h=x?dxLine(false)+(x.cty?` cty.dat: ${x.cty} entities; ${x.n} entity / band / mode combinations worked.`:""):"";
    if(el&&el.dataset.h!==h){el.dataset.h=h;el.innerHTML=h;}}
@@ -1096,6 +1110,7 @@ function render(){
       .catch(()=>{}).finally(()=>{msetSyncing=false;});
   }
   dxBadge();
+  agRender();pwrRender();
   if(S.cfg) $("mycall").textContent=S.cfg.call?S.cfg.call+" "+S.cfg.grid:"Set your callsign in Settings";
 }
 
@@ -2418,6 +2433,33 @@ async function updCheck(){
   $("updLater").onclick=()=>{box.hidden=true;try{localStorage.setItem("rd_updSeen",o.v);}catch(e){}};
   box.hidden=false;
 }
+// APRS canned messages (aset1..8 "Name~msg~msg")
+function agList(){const o=[];for(let i=1;i<=8;i++){const v=S.cfg&&S.cfg["aset"+i]||"";if(v)o.push([i,v.split("~")[0]]);}return o;}
+let agCur=0;
+function agRender(){if(!S.cfg)return;const nm=agList(),k=JSON.stringify([1,2,3,4,5,6,7,8].map(i=>S.cfg["aset"+i]||""));
+  if(k===render.ag)return;render.ag=k;
+  let on=+$("aprsGrp").value||+S.cfg.asetOn||1;if(!nm.some(([i])=>i===on))on=nm.length?nm[0][0]:0;
+  $("aprsGrp").innerHTML=nm.map(([i,n])=>`<option value="${i}">${esc(n)}</option>`).join("");$("aprsGrp").value=on;agButtons();
+  if(!agCur||!nm.some(([i])=>i===agCur))agCur=nm.length?nm[0][0]:0;
+  $("agSel").innerHTML=nm.map(([i,n])=>`<option value="${i}">${esc(n)}</option>`).join("");$("agSel").value=agCur;agEdit();}
+function agButtons(){const g=+$("aprsGrp").value,m=(S.cfg["aset"+g]||"").split("~").slice(1).filter(x=>x);
+  $("aprsCanned").innerHTML=m.map(t=>`<button type="button" data-ag="${esc(t)}">${esc(t)}</button>`).join("");}
+function agEdit(){const m=(S.cfg["aset"+agCur]||"").split("~");$("agName").value=agCur?m[0]:"";$("agMsgs").value=m.slice(1).join("\n");}
+$("aprsGrp").onchange=()=>{agButtons();cmd("set",{asetOn:$("aprsGrp").value});};
+$("aprsCanned").onclick=e=>{const b=e.target.closest("button[data-ag]");if(!b)return;$("aprsTxt").value=b.dataset.ag;$("aprsTxt").focus();};
+$("agSel").onchange=()=>{agCur=+$("agSel").value;agEdit();};
+$("agNew").onclick=()=>{let f=0;for(let i=1;i<=8;i++)if(!(S.cfg["aset"+i]||"")){f=i;break;}
+  if(!f){$("agInfo").textContent="All 8 groups are in use.";return;}agCur=f;$("agName").value="";$("agMsgs").value="";$("agName").focus();$("agInfo").textContent="New group: name it, add messages, Save group.";};
+$("agSave").onclick=async()=>{const n=$("agName").value.trim(),m=$("agMsgs").value.split(/\r?\n/).map(x=>x.trim()).filter(x=>x);
+  if(!n||!agCur){$("agInfo").textContent="Give the group a name.";return;}
+  if(m.length>10||m.some(x=>x.length>67||/[~|]/.test(x))){$("agInfo").textContent="Up to 10 messages, 67 characters each, no ~ or |.";return;}
+  const v=[n,...m].join("~"),j=await cmd("set",{["aset"+agCur]:v});
+  if(j&&j.ok){S.cfg["aset"+agCur]=v;render.ag="";agRender();$("agInfo").textContent="Saved.";}else $("agInfo").textContent=(j&&(j.err||j.msg))||"Not saved (is the name used by another group?)";};
+$("agDel").onclick=async()=>{if(!agCur||!(S.cfg["aset"+agCur]||""))return;if(!confirm("Delete this group of messages?"))return;
+  const j=await cmd("set",{["aset"+agCur]:""});if(j&&j.ok){S.cfg["aset"+agCur]="";agCur=0;render.ag="";agRender();$("agInfo").textContent="Deleted.";}};
+function pwrRender(){if(!S.cfg)return;const v=S.cfg.pwrBy||"";if(v===render.pwr)return;render.pwr=v;
+  $("pwrList").textContent=v?v.split(";").map(x=>{const i=x.lastIndexOf(":");return x.slice(0,i)+" "+x.slice(i+1)+" %";}).join(", "):"none";}
+$("pwrForget").onclick=async()=>{if(!confirm("Forget every remembered power level?"))return;const j=await cmd("set",{pwrBy:""});if(j&&j.ok){S.cfg.pwrBy="";pwrRender();}};
 $("save").onclick=async()=>{
   const a={};
   document.querySelectorAll("#tab-set input[id^=\"s_\"],#tab-set select[id^=\"s_\"]").forEach(e=>{const k=e.id.slice(2);if(e.type==="password"&&!e.value)return;a[k]=(k==="aprsFreq"||k==="pktFreq")&&e.value?String(Math.round(parseFloat(e.value)*1e6)):e.value;});

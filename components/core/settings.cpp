@@ -171,6 +171,34 @@ bool Settings::set(const std::string& k, const std::string& v) {
         if (i + 1 == msetOn) selectMacroSet(msetOn);
         return true;
     }
+    if (k.size() == 5 && k.compare(0, 4, "aset") == 0 && k[4] >= '1' && k[4] < '1' + kAsets) {
+        int i = k[4] - '1';
+        if (v.empty()) { aset[i].clear(); return true; }
+        if (v.size() > 800) return false;
+        std::vector<std::string> f;
+        size_t p = 0;
+        for (;;) { size_t e = v.find('~', p); f.push_back(v.substr(p, e - p)); if (e == std::string::npos) break; p = e + 1; }
+        if (f[0].empty() || f[0].size() > 16 || f.size() > 11) return false;
+        std::string m = f[0];
+        for (size_t j = 0; j < f.size(); j++) {
+            for (unsigned char ch : f[j]) if (ch < 0x20 || ch > 0x7E || ch == '|') return false;
+            if (j && f[j].size() > 67) return false;
+            if (j && !f[j].empty()) m += "~" + f[j];
+        }
+        for (int j = 0; j < kAsets; j++)                             // names are unique (any case)
+            if (j != i && strcasecmp(asetName(j + 1).c_str(), f[0].c_str()) == 0) return false;
+        aset[i] = m;
+        return true;
+    }
+    if (k == "asetOn") return toInt(v, 1, kAsets, asetOn);
+    if (k == "ftMulti") return toInt(v, 0, 1, ftMulti);
+    if (k == "ftMultiN") return toInt(v, 2, 4, ftMultiN);
+    if (k == "pwrMem") return toInt(v, 0, 1, pwrMem);
+    if (k == "pwrBy") {
+        if (v.size() > 600 || v.find_first_of("\r\n=") != std::string::npos) return false;
+        pwrBy = v;
+        return true;
+    }
     if (k == "msetOn") { int n = atoi(v.c_str()); return selectMacroSet(n); }
     if (k == "txFreq") return toInt(v, 200, 2900, txFreq);
     if (k == "autoAlc") return toInt(v, 0, 1, autoAlc);
@@ -315,6 +343,8 @@ std::string Settings::serialize(bool secrets) const {
     for (int i = 0; i < 6; i++) { snprintf(b, sizeof b, "macro%d", i + 1); S(b, macro[i]); }
     for (int i = 0; i < kMsets; i++) { snprintf(b, sizeof b, "mset%d", i + 1); S(b, mset[i]); }   // after the macros
     I("msetOn", msetOn);
+    for (int i = 0; i < kAsets; i++) { snprintf(b, sizeof b, "aset%d", i + 1); S(b, aset[i]); }
+    I("asetOn", asetOn); I("ftMulti", ftMulti); I("ftMultiN", ftMultiN); I("pwrMem", pwrMem); S("pwrBy", pwrBy);
     I("civAddr", civAddr); I("civBaud", civBaud); I("txFreq", txFreq); I("autoAlc", autoAlc); I("txLevel", txLevel); I("micLevel", micLevel); I("talkOn", talkOn); I("loginOn", loginOn);
     I("opMode", opMode); I("cqParity", cqParity); I("useRR73", useRR73); I("maxRetries", maxRetries);
     I("watchdogMin", watchdogMin); I("rfPower", rfPower); I("logProto", logProto); I("logPort", logPort);
@@ -408,6 +438,64 @@ bool Settings::save(const std::string& path) const {
     if (!ok) { remove(tmp.c_str()); return false; }
     remove(path.c_str());                 // SPIFFS rename does not overwrite
     return rename(tmp.c_str(), path.c_str()) == 0;
+}
+
+std::string Settings::asetName(int n) const {
+    if (n < 1 || n > kAsets) return "";
+    return aset[n - 1].substr(0, aset[n - 1].find('~'));
+}
+
+std::vector<std::string> Settings::asetMsgs(int n) const {
+    std::vector<std::string> out;
+    if (asetName(n).empty()) return out;
+    const std::string& m = aset[n - 1];
+    size_t p = m.find('~');
+    while (p != std::string::npos) {
+        size_t e = m.find('~', p + 1);
+        std::string t = m.substr(p + 1, e == std::string::npos ? std::string::npos : e - p - 1);
+        if (!t.empty()) out.push_back(t);
+        p = e;
+    }
+    return out;
+}
+
+// "key:value;key:value" lists (txLevels, pwrBy)
+static int kvGet(const std::string& list, const std::string& key) {
+    size_t p = 0;
+    while (p < list.size()) {
+        size_t e = list.find(';', p);
+        if (e == std::string::npos) e = list.size();
+        std::string item = list.substr(p, e - p);
+        size_t c = item.rfind(':');
+        if (c != std::string::npos && item.substr(0, c) == key) return atoi(item.c_str() + c + 1);
+        p = e + 1;
+    }
+    return -1;
+}
+static bool kvPut(std::string& list, const std::string& key, int v, size_t maxLen) {
+    if (key.empty() || key.find_first_of(";:=\r\n") != std::string::npos) return false;
+    std::string out;
+    size_t p = 0;
+    while (p < list.size()) {
+        size_t e = list.find(';', p);
+        if (e == std::string::npos) e = list.size();
+        std::string item = list.substr(p, e - p);
+        size_t c = item.rfind(':');
+        if (c != std::string::npos && item.substr(0, c) != key && !item.empty()) out += (out.empty() ? "" : ";") + item;
+        p = e + 1;
+    }
+    out += (out.empty() ? "" : ";") + key + ":" + std::to_string(v);
+    if (out.size() > maxLen) return false;
+    list = out;
+    return true;
+}
+
+int Settings::pwrFor(const std::string& key) const {
+    int v = kvGet(pwrBy, key);
+    return v >= 0 && v <= 100 ? v : -1;
+}
+void Settings::rememberPwr(const std::string& key, int pct) {
+    if (pct >= 0 && pct <= 100) kvPut(pwrBy, key, pct, 600);
 }
 
 int Settings::levelFor(const std::string& radio) const {

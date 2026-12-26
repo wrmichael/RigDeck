@@ -7,6 +7,17 @@
   else the grid's centre), with distance and direction. Tapping one sets it as the Reference (MY_SIG_INFO) with
   Programme POTA (MY_SIG). The list is looked up again after moving 300 m.
 - The header's Sig bar is named Po while transmitting (Wayne: it shows power out then).
+- APRS canned messages (Wayne): groups of ready messages, like the CW macro sets. Canned next to Send on the touch
+  screen's APRS Messages tab, and under the web page's message box: pick a group, tap a message, and it goes into the
+  text box. Five groups to start with (General, Mobile, POTA, Meet, Emergency); up to 8 groups of 10 messages, set on
+  the web page (Settings, APRS, Canned messages). {MYCALL}, {CALL}, {GRID} and {REF} are filled in when sent.
+- TX power per band and mode (Wayne; setting, off by default): the power set on the radio or the Radio page is noted
+  for the band and mode in use (FT8, FT4, APRS, CW, SSB ...) and set again on coming back to them. Icom radios now
+  read the power setting while this is on.
+- Answering several callers at once in FT8 / FT4 Auto CQ (Wayne; experimental, off by default; 2 to 4 at once, 3 to
+  start): the extra callers get their own exchanges, sent in the same slot 60 Hz (FT4: 90 Hz) apart, each with an equal
+  share of the power. Ordinary callers only, no Fox / Hound. A caller repeating after a missed RR73 is no longer
+  logged twice when several stations were worked in the last 3 minutes.
 
 ## 1.1.101-beta
 - Share and email with little memory (Wayne, after the mobile unit stopped loading its page on 2026-12-25: internal

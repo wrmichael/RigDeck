@@ -98,11 +98,31 @@ public:
     void setTxMsg(int n);
     void setOpMode(int m);
 
+    // Answering several callers at once (experimental, Settings "multiN" > 1; Auto CQ only): up to multiN - 1 more
+    // contacts run beside the main one (dxCall ...), each sent at its own audio offset in the same slot. Each runs
+    // the same exchange as the main contact (respondTo / txDone with its fields swapped in).
+    struct Extra {
+        std::string dxCall, dxGrid;
+        int rptSent = UNSET, rptRcvd = UNSET, txMsg = 0, txParity = 0, retries = 0, slot = 1;
+        bool logged = false, sentReport = false;
+        int64_t qsoStart = 0;
+    };
+    int multiN = 1;                                                // 1 = off
+    std::vector<Extra> extra;
+    // Messages for this slot: the main one (if any) first, then the extras; slot[] = 0 main, else the offset slot (1..3).
+    bool nextTxAll(int parity, std::vector<std::string>& texts, std::vector<int>& slots);
+    void txDoneAll(const std::vector<int>& slots);                // after nextTxAll's messages went out
+    std::string composeExtra(const Extra& x) const;
+
 private:
     struct Cand { const Decode* d; ParsedMsg p; };
+    void swapIn(Extra& x);                                        // exchange x with the main contact's fields
+    bool runExtra(Extra& x, const std::function<void()>& f);       // f on x's fields; false = x has ended
+    void feedExtras(const std::vector<Cand>& callers, int parity, const std::string& mainTaken, bool takeNew = true);
     bool better(const Cand& a, const Cand& b) const;              // a before b by the priority list
     void setTx(int n);
     void logQso();
     void finish();
-    std::map<std::string, int64_t> ignore_;                        // calls that did not answer: skip for a while
+    std::map<std::string, int64_t> ignore_;
+    std::map<std::string, int64_t> loggedAt_;                      // calls logged lately (a repeat is not logged twice)                        // calls that did not answer: skip for a while
 };
