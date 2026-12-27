@@ -208,6 +208,14 @@ roadmap) and Claude Code on Wayne's PC (builds, flashing, crash lookups). Both p
   blackjack and video poker built in; Scott Adams .dat (ScottFree format) and Z-machine v3/v5/v8 story files that
   users copy on (RigDeck ships none); several players at once, SAVE/RESTORE per callsign on the card.
 
+- **1.1.108-beta released as Beta 2026-12-27 (PC session), on all six boards:** CQ POTA / WWFF finds the park we
+  are in (App::parkCheck / parkFound, parks_srv lookup; parkNear 2000 m: one = set, several = asked all ticked,
+  none = 10 closest), also on clear log; WWFF list (wwff.txt, wwff.co directory); parkUpd days (30); email: one
+  ADIF per park (parks::splitLog, CALL@PARK-YYYYMMDD.adi). Not yet seen: a real email split, WWFF on a board.
+- **7B back-loading case (2026-12-27):** the first files were a mirror image (z turned without x/y; Bruce's test
+  print); fixed with fixm in the .scad. Slider track lips sloped (0.8 mm); callsign on both long edges, keyhole
+  slotted both ways (Wayne: orientation can be changed). Not yet printed in the fixed form.
+
 ## Roadmap (not scheduled; build only when the need comes)
 - **RepeaterBook download for FM repeater mode (Wayne, 2026-12-23: "roadmap it. we can build later if the need
   comes").** Today repeaters come in by CHIRP CSV import only. RepeaterBook's API (since 2026-03-03) needs an
