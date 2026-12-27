@@ -5,6 +5,8 @@
 #include <cstdlib>
 #include <cstring>
 #include "aprs.h"
+#include "adif.h"
+#include <cctype>
 
 namespace parks {
 
@@ -39,6 +41,84 @@ bool fromCsv(const std::string& line, Park& p) {
     return true;
 }
 
+bool fromWwffCsv(const std::string& line, Park& p) {
+    std::vector<std::string> f = csvFields(line);
+    if (f.size() < 12 || f[0] == "reference" || f[1] != "active" || f[0].empty() || f[10].empty() || f[11].empty()) return false;
+    char* e1 = nullptr; char* e2 = nullptr;
+    double la = strtod(f[10].c_str(), &e1), lo = strtod(f[11].c_str(), &e2);
+    if (*e1 || *e2 || la < -90 || la > 90 || lo < -180 || lo > 180 || (la == 0 && lo == 0)) return false;
+    std::string loc = f[5] != "-" ? f[5] : "";                       // state, else the country
+    if (f.size() > 21 && f[21] != "-" && !f[21].empty() && loc.size() <= 3) loc = loc.empty() ? f[21] : loc + ", " + f[21];
+    p.ref = clean(f[0], 16); p.name = clean(f[2], 80); p.loc = clean(loc, 40); p.lat = la; p.lon = lo;
+    return true;
+}
+
+std::vector<std::string> splitRefs(const std::string& s) {
+    std::vector<std::string> v;
+    std::string cur;
+    for (size_t i = 0; i <= s.size(); i++) {
+        char c = i < s.size() ? s[i] : ',';
+        if (c == ',' || c == ' ') { if (!cur.empty() && std::find(v.begin(), v.end(), cur) == v.end()) v.push_back(cur); cur.clear(); }
+        else cur += (char)toupper((unsigned char)c);
+    }
+    return v;
+}
+
+std::vector<ParkFile> splitLog(const std::string& adif, const std::string& call, const std::string& restName) {
+    // the header: everything before the first record's first field after <EOH>
+    std::string head, body = adif;
+    std::string up = adif;
+    for (char& c : up) c = (char)toupper((unsigned char)c);
+    size_t eoh = up.find("<EOH>");
+    if (eoh != std::string::npos) { head = adif.substr(0, eoh + 5) + "\n"; body = adif.substr(eoh + 5); up = up.substr(eoh + 5); }
+    std::vector<std::string> recs;
+    for (size_t pos = 0;;) {
+        size_t e = up.find("<EOR>", pos);
+        if (e == std::string::npos) break;
+        std::string r = body.substr(pos, e + 5 - pos);
+        size_t s = r.find('<');
+        if (s != std::string::npos) recs.push_back(r.substr(s));
+        pos = e + 5;
+    }
+    std::vector<ParkFile> out;
+    std::vector<std::string> order;
+    std::vector<std::vector<std::string>> per;
+    std::vector<std::string> firstDate;
+    ParkFile rest; std::string restDate;
+    std::string cs = call;
+    for (char& c : cs) if (c == '/') c = '_';
+    for (const std::string& r : recs) {
+        AdifFields f = adifParse(r);
+        std::string info, date;
+        for (auto& kv : f) { if (kv.first == "MY_SIG_INFO") info = kv.second; else if (kv.first == "QSO_DATE") date = kv.second; }
+        std::vector<std::string> refs = splitRefs(info);
+        if (refs.empty()) { rest.text += r + "\n"; rest.n++; if (restDate.empty()) restDate = date; continue; }
+        for (const std::string& ref : refs) {
+            size_t k = std::find(order.begin(), order.end(), ref) - order.begin();
+            if (k == order.size()) { order.push_back(ref); per.emplace_back(); firstDate.push_back(date); }
+            AdifFields g = f;
+            adifSetField(g, "MY_SIG_INFO", ref);
+            per[k].push_back(adifBuild(g));
+        }
+    }
+    // one park only (or none) and nothing else to split: the log as it is
+    bool simple = order.size() + (rest.n ? 1 : 0) <= 1;
+    for (size_t k = 0; k < order.size(); k++) {
+        ParkFile pf;
+        pf.name = cs + "@" + order[k] + (firstDate[k].empty() ? "" : "-" + firstDate[k]) + ".adi";
+        pf.n = (int)per[k].size();
+        if (simple) pf.text = adif;
+        else { pf.text = head; for (auto& r : per[k]) pf.text += r + "\n"; }
+        out.push_back(pf);
+    }
+    if (rest.n) {
+        rest.name = restName;
+        rest.text = simple ? adif : head + rest.text;
+        out.push_back(rest);
+    }
+    return out;
+}
+
 std::string toLine(const Park& p) {
     char ll[48];
     snprintf(ll, sizeof ll, "%.4f\t%.4f", p.lat, p.lon);
@@ -60,13 +140,14 @@ bool fromLine(const char* s, Park& p) {
 bool CsvConv::line() {
     if (first_) {
         first_ = false;
-        headerOk = cur_.compare(0, 11, "\"reference\"") == 0 || cur_.compare(0, 9, "reference") == 0;
+        headerOk = prog_ == WWFF ? cur_.compare(0, 16, "reference,status") == 0
+                                 : cur_.compare(0, 11, "\"reference\"") == 0 || cur_.compare(0, 9, "reference") == 0;
         cur_.clear();
         return headerOk;                             // not POTA's file: stop
     }
     Park p;
     bool ok = true;
-    if (fromCsv(cur_, p)) { ok = out_(toLine(p)); parks++; }
+    if (prog_ == WWFF ? fromWwffCsv(cur_, p) : fromCsv(cur_, p)) { ok = out_(toLine(p)); parks++; }
     cur_.clear();
     return ok;
 }

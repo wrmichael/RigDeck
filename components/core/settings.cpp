@@ -111,6 +111,8 @@ bool Settings::set(const std::string& k, const std::string& v) {
     if (k == "spkRadio") return toInt(v, 0, 1, spkRadio);
     if (k == "spkVol") return toInt(v, 0, 100, spkVol);
     if (k == "logMapN") return toInt(v, 10, 2000, logMapN);
+    if (k == "parkNear") return toInt(v, 100, 50000, parkNear);
+    if (k == "parkUpd") return toInt(v, 0, 365, parkUpd);
     if (k == "ctWpm") return toInt(v, 5, 50, ctWpm);
     if (k == "ctEff") return toInt(v, 3, 50, ctEff);
     if (k == "ctTone") return toInt(v, 300, 1000, ctTone);
@@ -348,7 +350,7 @@ std::string Settings::serialize(bool secrets) const {
     S("rigName", rigName); S("call", call); S("grid", grid); S("op", op); S("mySig", mySig); S("mySigInfo", mySigInfo); S("cqTag", cqTag); S("apSsid", apSsid); S("staSsid", staSsid); S("staSsid2", staSsid2); S("staSsid3", staSsid3); S("staSsid4", staSsid4); S("logHost", logHost);
     S("mailHost", mailHost); S("mailUser", mailUser); S("mailTo", mailTo); I("mailPort", mailPort);
     if (secrets) { S("apPass", apPass); S("staPass", staPass); S("staPass2", staPass2); S("staPass3", staPass3); S("staPass4", staPass4); S("mailPass", mailPass); }
-    I("gridGps", gridGps); I("radioType", radioType); I("pttMethod", pttMethod); I("catRts", catRts); I("spkRadio", spkRadio); I("spkVol", spkVol); I("logMapN", logMapN);
+    I("gridGps", gridGps); I("radioType", radioType); I("pttMethod", pttMethod); I("catRts", catRts); I("spkRadio", spkRadio); I("spkVol", spkVol); I("logMapN", logMapN); I("parkNear", parkNear); I("parkUpd", parkUpd);
     I("ctWpm", ctWpm); I("ctEff", ctEff); I("ctTone", ctTone); I("ctVol", ctVol); I("ctOrder", ctOrder); I("ctN", ctN); I("ctAuto", ctAuto); I("ctKey", ctKey);
     I("ctGroups", ctGroups); I("ctGlen", ctGlen); I("ctList", ctList); I("ctOnce", ctOnce); I("ctQstyle", ctQstyle); S("ctStats", ctStats); I("dialMode", dialMode); I("dialData", dialData); s += "dialHz=" + std::to_string(dialHz) + "\n"; I("catBaud", catBaud); S("catFound", catFound); I("keyWpm", keyWpm); I("macroRptSec", macroRptSec); I("bootAskCq", bootAskCq); I("bootAskLog", bootAskLog); I("macroRptN", macroRptN);
     I("wlRole", wlRole); S("wlMaster", wlMaster); I("wlWithinN", wlWithinN); S("wlWithinU", wlWithinU); S("wlCalls", wlCalls);

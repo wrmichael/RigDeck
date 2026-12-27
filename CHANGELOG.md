@@ -1,5 +1,19 @@
 # Changes
 
+## 1.1.108-beta
+- CQ POTA / CQ WWFF finds the park you are in (Wayne): when "Call CQ as" is set to POTA or WWFF, and when the log is
+  cleared while it is, RigDeck looks up the parks closest to its position. One park within the new setting "the
+  park within" (2000 m to start) becomes the Reference (MY_SIG_INFO) with the Programme by itself. Several within
+  it (a two-fer): it asks, on the touch screen and the web page, with all of them ticked; untick the ones you are not
+  in. None within it: it asks with the 10 closest to tick. A two-fer's references are kept comma separated.
+- WWFF's directory (wwff.co, about 25 MB) as a second list next to POTA's: download it on the board or upload it
+  from the web page. The parks list shows WWFF's while CQ WWFF is set.
+- New setting "Park lists updated": by hand only, or every 7, 30 (to start) or 90 days, while on the home network;
+  only lists already on the card are fetched again.
+- Email of the current log: with more than one park in the log, one email with one ADIF file per park, each with
+  that park alone as MY_SIG_INFO, named CALL@PARK-YYYYMMDD.adi; contacts without a park in a file of their own.
+  With one park the file is named the same way.
+
 ## 1.1.107-beta
 - Up to four Wi-Fi networks (Wayne): Settings, Network (web page) / Wi-Fi (touch screen), Network 2, 3 and 4 under
   the home network. When one is not found, or fails three times in a row, RigDeck tries the next; after the last it

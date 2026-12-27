@@ -2978,6 +2978,8 @@ static std::string settingsDiff(const Settings& cur, const std::map<std::string,
     return o.empty() ? "no changes" : o;
 }
 
+static int parkProg(const std::string& tag);
+
 std::string App::command(const std::string& c, const std::map<std::string, std::string>& a) {
     if (c == "aprsmailtext") return "{\"ok\":true,\"text\":" + jstr(aprsMailText(arg(a, "box"))) + "}";   // (Share; takes mtx_)
     if (c == "bootask" && arg(a, "item") == "log") {                   // power-up question: start a new log?
@@ -3599,6 +3601,30 @@ std::string App::command(const std::string& c, const std::map<std::string, std::
         radio.setKeySpeed(w);
         return ok();
     }
+    if (c == "parkset") {                                            // the park question answered: refs=US-1,US-2 ("" = keep)
+        if (parkAsk_ < 0) return err("no park question open");
+        int prog = parkAsk_;
+        parkAsk_ = -1;
+        std::vector<std::string> refs;
+        std::string r = arg(a, "refs"), cur;
+        for (size_t i = 0; i <= r.size(); i++) {
+            char ch = i < r.size() ? r[i] : ',';
+            if (ch == ',' || ch == ' ') { if (!cur.empty()) refs.push_back(cur); cur.clear(); }
+            else cur += (char)toupper((unsigned char)ch);
+        }
+        if (refs.empty()) { status("Park reference left as it was" + (cfg.mySigInfo.empty() ? std::string(" (none)") : ": " + cfg.mySigInfo)); return ok(); }
+        std::string j;
+        for (const auto& x : refs) j += (j.empty() ? "" : ",") + x;
+        Settings t = cfg;
+        if (!t.set("mySigInfo", j)) return err("those references do not fit (40 characters at most)");
+        parkSet(prog, refs, "chosen");
+        return ok();
+    }
+    if (c == "parklook") {                                           // look up the park again (button)
+        if (parkProg(cfg.cqTag) < 0) return err("Set CQ POTA or CQ WWFF first");
+        parkCheck("asked");
+        return ok();
+    }
     if (c == "bootask") {                                            // power-up question: back to plain CQ?
         if (arg(a, "item") != "cq") return err("bad item");
         askCq_ = false;
@@ -3654,6 +3680,7 @@ std::string App::command(const std::string& c, const std::map<std::string, std::
         unsent_ = 0;
         archiveBehind_ = false;
         status(kept.empty() ? std::string("Current log cleared") : "Current log cleared (kept on the card as " + kept.substr(kept.rfind('/') + 1) + ")");
+        parkCheck("new log");                                        // still CQ POTA / WWFF: which park now? (Wayne)
         return ok();
     }
     if (c == "logtest") {                                            // send a test contact to the logging program only
@@ -3797,7 +3824,9 @@ std::string App::command(const std::string& c, const std::map<std::string, std::
                 for (auto& kv : aprsSta_) if (!aprsTracked_.count(std::string_view(kv.first))) kv.second.trail.clear();
             aprsSeq_++;
         }
+        bool parkTag = n.cqTag != cfg.cqTag;                         // CQ POTA / WWFF picked: which park? (Wayne)
         cfg = n;
+        if (parkTag && parkProg(cfg.cqTag) != parkAsk_) parkAsk_ = -1;
         if (secretsFn) secretsFn({cfg.apPass, cfg.staPass, cfg.staPass2, cfg.staPass3, cfg.staPass4, cfg.mailPass});
         if (mode_ != DM_CW) { cwDecFreq_ = cfg.cwDecFreq; cwDecFreqDirty_ = true; }
         if (newStation) {                                            // each station callsign has its own log files
@@ -3820,6 +3849,7 @@ std::string App::command(const std::string& c, const std::map<std::string, std::
             if (wasRpt) status("CW repeat stopped: macro set changed");
         }
         if (staChanged && wifiControl) wifiControl(!cfg.staNets().empty());
+        if (parkTag) parkCheck("CQ set");
         // A logger address on neither of RigDeck's networks is most likely a typo (e.g. 196. for 192.).
         std::string warn;
         if (cfg.logProto != LOG_NONE && !cfg.logHost.empty() && isdigit((unsigned char)cfg.logHost[0])) {
@@ -3841,6 +3871,56 @@ std::string App::command(const std::string& c, const std::map<std::string, std::
         return ok();
     }
     return err("unknown command");
+}
+
+// --- CQ POTA / WWFF: which park are we in? (Wayne, 2026-12-27) ---
+static int parkProg(const std::string& tag) { return tag == "POTA" ? 0 : tag == "WWFF" ? 1 : -1; }
+
+void App::parkCheck(const char* why) {                // (mtx_ held)
+    int prog = parkProg(cfg.cqTag);
+    if (prog < 0 || !parkLookup) return;
+    logLine(std::string("parks: CQ ") + cfg.cqTag + " (" + why + "): looking up the park we are in");
+    parkLookup(prog);
+}
+
+void App::parkSet(int prog, const std::vector<std::string>& refs, const char* how) {   // (mtx_ held)
+    std::string j;
+    for (const auto& r : refs) j += (j.empty() ? "" : ",") + r;
+    cfg.mySig = prog == 1 ? "WWFF" : "POTA";
+    cfg.mySigInfo = j;
+    syncSeq();
+    cfg.save(dir_ + "/settings.txt");
+    logLine(std::string("parks: reference ") + j + " (" + cfg.mySig + ", " + how + ")");
+    status((refs.size() > 1 ? "Parks " : "Park ") + j + " (" + cfg.mySig + ") logged with every contact");
+}
+
+void App::parkFound(int prog, const std::vector<ParkCand>& hits, const std::string& why) {
+    std::lock_guard<std::mutex> lk(mtx_);
+    if (parkProg(cfg.cqTag) != prog) return;          // CQ changed meanwhile
+    const char* pn = prog == 1 ? "WWFF" : "POTA";
+    if (hits.empty()) {
+        status(std::string("CQ ") + pn + ": no park found" + (why.empty() ? "" : ": " + why) + ". Set the reference by hand (Settings).");
+        logLine(std::string("parks: no ") + pn + " park found" + (why.empty() ? "" : " (" + why + ")"));
+        return;
+    }
+    std::vector<ParkCand> list = hits;
+    if (list.size() > 10) list.resize(10);
+    int within = 0;
+    for (auto& h : list) { h.on = h.km * 1000 <= cfg.parkNear; within += h.on; }
+    char b[160];
+    snprintf(b, sizeof b, "parks: %d %s park(s) within %d m; closest %s %.1f km", within, pn, cfg.parkNear, list[0].ref.c_str(), list[0].km);
+    logLine(b);
+    if (within == 1) {                                // the one we are in: set it, no question
+        std::vector<std::string> one;
+        for (auto& h : list) if (h.on) one.push_back(h.ref);
+        parkAsk_ = -1;
+        parkSet(prog, one, "the park within reach");
+        return;
+    }
+    // several within reach (two-fer: all ticked) or none (the closest to choose from)
+    parkAsk_ = prog;
+    parkList_ = list;
+    parkSeq_++;
 }
 
 void App::uiState(UiState& u) {
@@ -3867,6 +3947,8 @@ void App::uiState(UiState& u) {
     u.slotLen = (int)L; u.slotT = (int)(u.utc % L);
     u.txEn = seq.txEnabled; u.txOn = txState_ == ST_TX; u.tune = tuneReq_; u.wd = watchdogTripped_; u.rf = rfTripped_;
     u.askCq = askCq_; u.askLog = askLog_ && logCount_ > 0; u.askTag = cfg.cqTag; u.askRef = cfg.mySigInfo;
+    u.parkAsk = parkAsk_; u.parkSeq = parkSeq_;
+    if (parkAsk_ >= 0) u.parkList = parkList_; else u.parkList.clear();
     u.waitNext = seq.waitNext;
     u.txMsg = seq.txMsg; u.txPar = seq.txParity; u.txFreq = cfg.txFreq; u.tries = seq.retries;
     u.txText = u.txOn ? (gen_ == GEN_TUNE ? "TUNE" : (gen_ == GEN_PSK ? "PSK31" : (gen_ == GEN_APRS ? (subTxNow_ ? subTxText_ : std::string("APRS")) : txText_))) : "";
@@ -4161,6 +4243,15 @@ std::string App::stateJson(uint32_t sinceDecode, uint32_t sincePsk, bool withCfg
     o += jstr(cwDecText_.substr(cwDecText_.size() - cfresh)) + "}";
     if (askCq_ || (askLog_ && logCount_ > 0))                           // power-up questions still open
         o += std::string(",\"ask\":{\"cq\":") + jbool(askCq_) + ",\"tag\":" + jstr(cfg.cqTag) + ",\"ref\":" + jstr(cfg.mySigInfo) + ",\"log\":" + jnum(askLog_ ? logCount_ : 0) + "}";
+    if (parkAsk_ >= 0) {                                               // which park? (CQ POTA / WWFF)
+        o += std::string(",\"parkAsk\":{\"prog\":") + jstr(parkAsk_ == 1 ? "WWFF" : "POTA") + ",\"near\":" + jnum(cfg.parkNear) + ",\"seq\":" + jnum((int64_t)parkSeq_) + ",\"list\":[";
+        for (size_t i = 0; i < parkList_.size(); i++) {
+            char km[16]; snprintf(km, sizeof km, "%.2f", parkList_[i].km);
+            o += std::string(i ? "," : "") + "{\"ref\":" + jstr(parkList_[i].ref) + ",\"name\":" + jstr(parkList_[i].name) + ",\"loc\":" + jstr(parkList_[i].loc) +
+                 ",\"km\":" + km + ",\"on\":" + jbool(parkList_[i].on) + "}";
+        }
+        o += "]}";
+    }
     if (cfg.dxOn)                                                       // DX hours
         o += ",\"dxh\":{\"cty\":" + jnum((long long)cty_.entities()) + ",\"ready\":" + jbool(dxReady_) + ",\"act\":" + jbool(dxAct_) +
              ",\"until\":" + jnum((long long)dxUntil_) + ",\"next\":" + jnum((long long)dxNext_) + ",\"n\":" + jnum((long long)dxWorked_.size()) +

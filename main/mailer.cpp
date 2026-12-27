@@ -23,6 +23,7 @@
 #include "esp_app_desc.h"
 #include "mbedtls/base64.h"
 #include "google_roots.h"
+#include "parks.h"
 
 static const char* TAG = "mail";
 static App* s_app = nullptr;
@@ -188,6 +189,47 @@ static std::string send(const Job& j) {
         return "";
     }
     const char* bnd = "RigDeck-part-boundary-7d3f";
+    // The current log from a park activation with several parks (two-fer): one ADIF file per park, each with that
+    // park alone as MY_SIG_INFO, named CALL@PARK-YYYYMMDD.adi as POTA's upload wants (Wayne, 2026-12-27). One park:
+    // the log as it is, under that name.
+    std::vector<parks::ParkFile> parts;
+    if (j.what == "current log") {
+        std::string all;
+        if (FILE* lf = fopen(j.path.c_str(), "rb")) {
+            all.resize((size_t)st.st_size);
+            all.resize(fread(&all[0], 1, all.size(), lf));
+            fclose(lf);
+        }
+        parts = parks::splitLog(all, j.call, file);
+        if (parts.size() == 1) { file = parts[0].name; parts.clear(); }
+    }
+    if (!parts.empty()) {
+        std::string h = "From: RigDeck <" + j.user + ">\r\nTo: " + toHdr + "\r\nSubject: " + subject + "\r\nDate: " + date +
+                        "\r\nMIME-Version: 1.0\r\nContent-Type: multipart/mixed; boundary=\"" + bnd + "\"\r\n\r\n" +
+                        "--" + bnd + "\r\nContent-Type: text/plain; charset=utf-8\r\n\r\n" +
+                        "The " + j.what + " from RigDeck " + (rig.empty() ? "" : j.rig + " ") + "(" + esp_app_get_description()->version +
+                        "), station " + j.call + ", is attached as " + std::to_string(parts.size()) + " ADIF files, one per park:\r\n";
+        for (const auto& pf : parts) h += "  " + pf.name + ": " + std::to_string(pf.n) + " contact(s)\r\n";
+        if (!m.write(h + "\r\n")) return m.err;
+        msg("Email: sending " + std::to_string(parts.size()) + " files ...");
+        for (const auto& pf : parts) {
+            std::string ph = std::string("--") + bnd + "\r\nContent-Type: application/octet-stream; name=\"" + pf.name + "\"\r\n" +
+                             "Content-Transfer-Encoding: base64\r\nContent-Disposition: attachment; filename=\"" + pf.name + "\"\r\n\r\n";
+            std::string enc;
+            for (size_t i = 0; i < pf.text.size(); i += 57) {
+                unsigned char o76[80];
+                size_t w = 0, len = pf.text.size() - i < 57 ? pf.text.size() - i : 57;
+                mbedtls_base64_encode(o76, sizeof o76, &w, (const unsigned char*)pf.text.data() + i, len);
+                enc.append((const char*)o76, w);
+                enc += "\r\n";
+            }
+            if (!m.write(ph + enc)) return m.err;
+        }
+        if (!m.write(std::string("--") + bnd + "--\r\n.\r\n")) return m.err;
+        if (!m.reply('2', "the message")) return m.err;
+        m.cmd("QUIT", '2', "quit");
+        return "";
+    }
     std::string h = "From: RigDeck <" + j.user + ">\r\nTo: " + toHdr + "\r\nSubject: " + subject + "\r\nDate: " + date +
                     "\r\nMIME-Version: 1.0\r\nContent-Type: multipart/mixed; boundary=\"" + bnd + "\"\r\n\r\n" +
                     "--" + bnd + "\r\nContent-Type: text/plain; charset=utf-8\r\n\r\n" +

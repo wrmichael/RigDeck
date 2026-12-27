@@ -93,6 +93,7 @@ public:
 
     // --- on-device display --------------------------------------------------------------------
     // Reading state does not count as "an operator is present"; command() does (TX watchdog).
+    struct ParkCand { std::string ref, name, loc; double km = 0; bool on = false; };   // a park near us (CQ POTA / WWFF)
     struct UiState {
         std::string rigName;                         // "RigDeck name" (Settings), shown on the screen
         std::string updVer, updCh;                   // a newer release to offer ("" none, or closed for this one)
@@ -100,6 +101,9 @@ public:
         bool clkOk = false, ser = false, aud = false, civ = false, ptt = false;
         bool txEn = false, txOn = false, tune = false, wd = false, rf = false;   // rf: TX off after USB drops while transmitting
         bool askCq = false, askLog = false;                    // power-up questions: plain CQ again? new log?
+        int parkAsk = -1;                                      // which park? -1 none, else 0 POTA / 1 WWFF: pick from parkList
+        std::vector<ParkCand> parkList;                        // the closest parks, those within reach ticked
+        uint32_t parkSeq = 0;                                  // +1 at each new question
         std::string askTag, askRef;
         int rptN = 0, rptOf = 0;                                 // a CW macro repeating: sent so far / in all
         int mode = 0, op = 0, rmode = -1, data = -1, wpm = -1, smeter = 0, po = 0, swr = 0, alc = 0, comp = 0, vd = 0, idd = 0;
@@ -162,6 +166,8 @@ public:
     // (without holding the lock: the files can be big), and works out whether a window is open now.
     void dxWork();
     bool dxWanted() { std::lock_guard<std::mutex> lk(mtx_); return cfg.dxOn != 0; }
+    std::string cqTagNow() { std::lock_guard<std::mutex> lk(mtx_); return cfg.cqTag; }   // from other tasks
+    std::string mySigInfoNow() { std::lock_guard<std::mutex> lk(mtx_); return cfg.mySigInfo; }
     std::string logDirPath() const { return logDir_; }
     bool myPos(double& lat, double& lon, std::string& src) const { return aprsMyPos(lat, lon, src); }   // parks near here
     std::string ctyPath() const { return logOnSd_ ? logDir_ + "/cty.dat" : ""; }   // "" without a microSD card
@@ -304,6 +310,11 @@ public:
     void note(const std::string& msg);                 // status line message from platform code
     StaStatus staStatus();
     std::function<void(bool connect)> wifiControl;    // set by the platform: (re)join with saved settings / leave
+    // CQ POTA / WWFF (Wayne, 2026-12-27): which park are we in? The platform looks up the parks closest to us
+    // (prog: 0 POTA, 1 WWFF) and answers through parkFound, from its own task.
+    std::function<void(int prog)> parkLookup;
+    // hits closest first; why: "" or why there is no list (no file, no position)
+    void parkFound(int prog, const std::vector<ParkCand>& hits, const std::string& why);
     int mode() const { return mode_.load(); }
 
 private:
@@ -647,6 +658,11 @@ private:
     int64_t lastUiMono_ = 0, bandReqHz_ = 0;
     bool watchdogTripped_ = false, wasConn_ = false;
     bool askCq_ = false, askLog_ = false;            // power-up questions still open (touch screen and web page)
+    int parkAsk_ = -1;                               // a park question open (0 POTA, 1 WWFF), its list
+    std::vector<ParkCand> parkList_;
+    uint32_t parkSeq_ = 0;
+    void parkCheck(const char* why);                 // CQ POTA / WWFF set: look up the park we are in
+    void parkSet(int prog, const std::vector<std::string>& refs, const char* how);
     int64_t lateLogSlot_ = -1, connMono_ = 0, modeCheckAt_ = 0, aprsModeNag_ = 0;
     int modeWant_ = 0, modeTries_ = 0;                // radio mode wanted after a mode change (1 USB-D, 5 FM-D), checked
     int idLogged_ = -1;

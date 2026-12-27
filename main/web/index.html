@@ -519,13 +519,16 @@ table.imp th{color:var(--dim);font-weight:500}
       <label for="s_mySig">Programme (ADIF MY_SIG)</label><input id="s_mySig" maxlength="12" placeholder="optional, e.g. WWFF">
       <label for="s_cqTag">Call CQ as</label><input id="s_cqTag" maxlength="4" size="6" list="cqTags" placeholder="plain CQ"><datalist id="cqTags"><option value="DX"><option value="POTA"><option value="SOTA"><option value="WWFF"><option value="NA"><option value="EU"><option value="TEST"></datalist>
       <label for="s_bootAskCq">At power-up, when not plain CQ</label><select id="s_bootAskCq"><option value="1">Ask: back to plain CQ without the park reference?</option><option value="0">Do not ask</option></select>
+      <label for="s_parkNear">CQ POTA / WWFF: the park within (m)</label><input id="s_parkNear" type="number" min="100" max="50000" step="100" style="width:90px">
+      <label for="s_parkUpd">Park lists updated</label><select id="s_parkUpd"><option value="0">By hand only</option><option value="7">Every 7 days</option><option value="30">Every 30 days</option><option value="90">Every 90 days</option></select>
     </div>
     <p class="hint">The callsign and grid go into every message and log entry. Operator, park reference and programme go into the ADIF log; "Call CQ as" adds a tag to your CQ (CQ POTA, CQ DX).</p>
-    <h3 style="margin:14px 0 4px">Parks near here (POTA)</h3>
+    <h3 style="margin:14px 0 4px">Parks near here (<span id="pkProg">POTA</span>)</h3>
     <p class="hint" id="pkInfo">…</p>
-    <div class="row"><button type="button" id="pkGet">Download the park list on the RigDeck</button><button type="button" id="pkFileBtn">Upload all_parks_ext.csv …</button><input type="file" id="pkFile" accept=".csv,text/csv" hidden><button type="button" id="pkFind">Look again</button><span id="pkMsg" class="hint"></span></div>
+    <div class="row"><button type="button" id="pkGet">Download POTA's list on the RigDeck</button><button type="button" id="pkGetW">Download WWFF's list</button><button type="button" id="pkFileBtn">Upload all_parks_ext.csv or wwff_directory.csv …</button><input type="file" id="pkFile" accept=".csv,text/csv" hidden><button type="button" id="pkFind">Look again</button><span id="pkMsg" class="hint"></span></div>
     <table id="pkTab" style="margin-top:6px"></table>
-    <p class="hint">The list is POTA's (pota.app/all_parks_ext.csv, about 11 MB), kept on the microSD card. The RigDeck downloads it over the home network, or download it in this browser and upload it here. The position is the GPS fix, else the fixed position (APRS settings), else the grid square. Use sets the park reference and the programme POTA.</p>
+    <p class="hint">Two lists, kept on the microSD card: POTA's (pota.app/all_parks_ext.csv, about 11 MB) and WWFF's directory (wwff.co/wwff-data/wwff_directory.csv, about 25 MB). The RigDeck downloads them over the home network, or download one in this browser and upload it here; "Park lists updated" downloads the lists on the card again after that many days, while on the home network. The list shown is WWFF's while CQ WWFF is set, else POTA's. The position is the GPS fix, else the fixed position (APRS settings), else the grid square. Use sets the park reference and the programme.<br>
+    When "Call CQ as" is set to POTA or WWFF, and when the log is cleared while it is, the RigDeck looks for the park you are in: one park within the distance above is set as the reference by itself; with several (a two-fer) or none, it asks, with the parks to tick.</p>
   </div>
   <div class="setsub hide" data-st="radio">
     <h3>Radio</h3>
@@ -963,6 +966,11 @@ function render(){
   {const a=S.ask, el=$("askBar");                     // power-up questions (also on the touch screen)
    let h="";
    if(a&&a.cq)h=`Still set up for the park: ${a.tag?"CQ "+esc(a.tag):"plain CQ"}${a.ref?", reference "+esc(a.ref)+" logged with every contact":""}. Back to plain CQ, without a reference? <button data-ask="cq" data-v="yes">Plain CQ</button> <button data-ask="cq" data-v="no">Keep</button>`;
+   else if(S.parkAsk){const q=S.parkAsk,n=q.list.filter(p=>p.on).length,d=q.near>=1000?(q.near/1000)+" km":q.near+" m";
+     h=`<div style="margin-bottom:6px"><b>Which park are you in?</b> CQ ${esc(q.prog)}: ${n>1?n+" parks within "+d+" (a two-fer?). All are ticked: untick the ones you are not in.":"no park within "+d+". Tick the one(s) you are in."}</div>`+
+       q.list.map((p,i)=>`<label style="display:block;margin:2px 0"><input type="checkbox" data-pk="${esc(p.ref)}"${p.on?" checked":""}> <b>${esc(p.ref)}</b> ${esc(p.name)} <span class="hint">${p.km<10?p.km.toFixed(1):Math.round(p.km)} km ${esc(p.loc)}</span></label>`).join("")+
+       `<div style="margin-top:6px"><button data-pkuse="1">Use</button> <button data-pkuse="0">Keep the reference as it is</button></div>`;
+     h=`<!--${q.seq}-->`+h;}
    else if(a&&a.log)h=`The current log has ${a.log} contact(s) from before. Start a new log? They stay in the archive. <button data-ask="log" data-v="yes">New log</button> <button data-ask="log" data-v="no">Keep</button>`;
    if(el.dataset.h!==h){el.dataset.h=h;el.innerHTML=h;}
    el.classList.toggle("hide",!h);}
@@ -1613,7 +1621,7 @@ function aprsRender(a){
 }
 $("aprsSt").addEventListener("click",e=>{const b=e.target.closest("button[data-t]");if(b){e.stopPropagation();cmd("aprstrack",{c:b.dataset.t,on:b.classList.contains("on")?"0":"1"});return;}const tr=e.target.closest("tr[data-c]");if(tr){$("aprsTo").value=tr.dataset.c;$("aprsTxt").focus();}});
 $("aprsBeacon").onclick=()=>cmd("aprsbeacon");
-// POTA parks near here (/api/parks): the closest parks from the list on the card; Use = reference + POTA.
+// Parks near here (/api/parks): the closest parks from the list on the card (WWFF's while CQ WWFF); Use = reference + programme.
 let pkTimer=0;
 const pkDir=b=>["N","NE","E","SE","S","SW","W","NW"][Math.round(((b%360)+360)%360/45)%8];
 async function pkLoad(){
@@ -1621,25 +1629,28 @@ async function pkLoad(){
   if(demo){$("pkInfo").textContent="99023 parks on the card. Position: GPS";return;}
   let j;
   try{j=await (await fetch("/api/parks",{cache:"no-store"})).json();}catch(e){$("pkInfo").textContent="(this RigDeck version has no park list)";return;}
-  $("pkInfo").textContent=(!j.have?"No park list on the card yet.":!j.pos?"No position yet (GPS, the fixed position or the grid square).":
+  const pg=j.prog||"POTA";$("pkProg").textContent=pg;
+  $("pkInfo").textContent=(!j.have?`No ${pg} list on the card yet.`:!j.pos?"No position yet (GPS, the fixed position or the grid square).":
     `${j.total} parks on the card${j.ftime>1e9?" (from "+new Date(j.ftime*1000).toISOString().slice(0,10)+")":""}. Position: ${j.src}.`)+(j.busy?" Working …":"")+(j.status?" "+j.status:"");
   const t=$("pkTab");t.textContent="";
   for(const p of j.near){
     const tr=t.insertRow(),km=p.km<10?p.km.toFixed(1):Math.round(p.km);
     tr.insertCell().textContent=p.ref;tr.insertCell().textContent=p.name;tr.insertCell().textContent=`${km} km ${pkDir(p.brg)}`;tr.insertCell().textContent=p.loc;
     const b=document.createElement("button");b.type="button";b.textContent=p.ref===j.ref?"In use":"Use";b.disabled=p.ref===j.ref;
-    b.onclick=async()=>{await fetch("/api/parks",{method:"POST",body:new URLSearchParams({a:"use",ref:p.ref})});$("s_mySigInfo").value=p.ref;$("s_mySig").value="POTA";pkLoad();};
+    b.onclick=async()=>{await fetch("/api/parks",{method:"POST",body:new URLSearchParams({a:"use",ref:p.ref})});$("s_mySigInfo").value=p.ref;$("s_mySig").value=pg;pkLoad();};
     tr.insertCell().appendChild(b);
   }
   if(j.busy)pkTimer=setTimeout(pkLoad,2000);
 }
-$("pkGet").onclick=async()=>{$("pkMsg").textContent="";await fetch("/api/parks",{method:"POST",body:new URLSearchParams({a:"get"})});pkTimer=setTimeout(pkLoad,1500);};
+$("pkGet").onclick=async()=>{$("pkMsg").textContent="";await fetch("/api/parks",{method:"POST",body:new URLSearchParams({a:"get",prog:"pota"})});pkTimer=setTimeout(pkLoad,1500);};
+$("pkGetW").onclick=async()=>{$("pkMsg").textContent="";await fetch("/api/parks",{method:"POST",body:new URLSearchParams({a:"get",prog:"wwff"})});pkTimer=setTimeout(pkLoad,1500);};
 $("pkFind").onclick=async()=>{await fetch("/api/parks",{method:"POST",body:new URLSearchParams({a:"find"})});pkTimer=setTimeout(pkLoad,2500);};
 $("pkFileBtn").onclick=()=>$("pkFile").click();
 $("pkFile").onchange=async()=>{
   const f=$("pkFile").files[0];$("pkFile").value="";if(!f)return;
   $("pkMsg").textContent=`Sending ${(f.size/1e6).toFixed(1)} MB …`;
-  try{const j=await (await fetch("/api/parks?up=1",{method:"POST",body:f})).json();
+  const wwff=/^\uFEFF?"?reference"?,"?status/.test(await f.slice(0,64).text());   // WWFF's directory or POTA's list
+  try{const j=await (await fetch("/api/parks?up=1"+(wwff?"&prog=wwff":""),{method:"POST",body:f})).json();
     $("pkMsg").textContent=j.ok?`${j.parks} parks saved on the card.`:"Not saved: "+(j.err||"failed");
   }catch(e){$("pkMsg").textContent="The upload stopped ("+e.message+"). Try again closer to the Wi-Fi.";}
   pkTimer=setTimeout(pkLoad,2500);
@@ -2243,7 +2254,10 @@ $("msetRen").onclick=async()=>{const n=$("msetName").value.trim(),k="mset"+S.cfg
 $("msetDel").onclick=async()=>{const cur=+S.cfg.msetOn,other=msets().map(x=>x[0]).find(i=>i!==cur);if(!other)return banner("The last set cannot be deleted");
   if(!confirm("Delete the macro set \""+(S.cfg["mset"+cur]||"").split("~")[0]+"\"?"))return;
   let j=await cmd("set",{msetOn:other});if(!j||j.ok===false)return;msetPick(other);j=await cmd("set",{["mset"+cur]:""});if(j&&j.ok){S.cfg["mset"+cur]="";render.mset="";}};
-$("askBar").onclick=e=>{const b=e.target.closest("[data-ask]");if(b){b.disabled=true;cmd("bootask",{item:b.dataset.ask,v:b.dataset.v});}};
+$("askBar").onclick=e=>{const b=e.target.closest("[data-ask]");if(b){b.disabled=true;cmd("bootask",{item:b.dataset.ask,v:b.dataset.v});}
+  const u=e.target.closest("[data-pkuse]");                                     // which park? (CQ POTA / WWFF)
+  if(u){u.disabled=true;const refs=u.dataset.pkuse==="1"?[...$("askBar").querySelectorAll("[data-pk]:checked")].map(x=>x.dataset.pk).join(","):"";
+    cmd("parkset",{refs});if(refs){$("s_mySigInfo").value=refs;$("s_mySig").value=S.parkAsk?S.parkAsk.prog:"POTA";}}};
 {let lpT=0,lpDone=false;const mac=(n,rep)=>{const a={n,call:$("qlCall").value,rs:$("qlRs").value||"599"};if(rep)a.repeat="1";cmd("macro",a);};
  const lpEnd=()=>{clearTimeout(lpT);lpT=0;};
  $("qlMacros").addEventListener("pointerdown",e=>{const b=e.target.closest("[data-macro]");lpDone=false;lpEnd();if(b)lpT=setTimeout(()=>{lpT=0;lpDone=true;mac(b.dataset.macro,true);},600);});

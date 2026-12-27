@@ -1345,6 +1345,8 @@ const SField kSet[] = {
     {"mySig", "Programme (MY_SIG)", 0, SK_UPPER, 12, nullptr, nullptr, "optional, e.g. WWFF"},
     {"cqTag", "Call CQ as", 0, SK_DROP, 0, "CQ\nCQ DX\nCQ POTA\nCQ SOTA\nCQ WWFF\nCQ NA\nCQ EU\nCQ TEST", "|DX|POTA|SOTA|WWFF|NA|EU|TEST", nullptr},
     {"bootAskCq", "At power-up, not plain CQ", 0, SK_DROP, 0, "Ask: back to plain CQ?\nDo not ask", "1|0", nullptr},
+    {"parkNear", "Park within (m)", 0, SK_NUM, 5, nullptr, nullptr, "CQ POTA / WWFF: the park this close is yours (100 - 50000)"},
+    {"parkUpd", "Park lists updated", 0, SK_DROP, 0, "By hand only\nEvery 7 days\nEvery 30 days\nEvery 90 days", "0|7|30|90", nullptr},
     {"txLevel", "TX audio level % (maximum)", 1, SK_NUM, 3, nullptr, nullptr, "1 - 100"},
     {"autoAlc", "Lower audio when ALC shows", 1, SK_DROP, 0, "On (recommended)\nOff", "1|0", nullptr},
     {"rfPower", "RF power %", 1, SK_NUM, 3, nullptr, nullptr, "-1 = leave the radio's"},
@@ -2702,6 +2704,7 @@ void askBox(const char* item, const char* title, const std::string& text, const 
     lv_obj_add_event_cb(no, onAsk, LV_EVENT_CLICKED, nullptr);
     lv_obj_add_event_cb(yes, onAsk, LV_EVENT_CLICKED, (void*)1);
 }
+void parkAskRefresh(const App::UiState& s);          // ui_parks.inc
 void askRefresh(const App::UiState& s) {
     if (gAskBox) {                                      // answered on the web page: close it here
         if ((gAskItem == "cq" && !s.askCq) || (gAskItem == "log" && !s.askLog)) {
@@ -2738,6 +2741,7 @@ void refresh(lv_timer_t*) {
     g_app->uiState(s);
     char b[96];
     askRefresh(s);
+    parkAskRefresh(s);
 
     if (s.waitNext != gWaitNext) {                       // POTA mode: CQ button <-> Next QSO
         gWaitNext = s.waitNext;

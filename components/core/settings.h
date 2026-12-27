@@ -45,6 +45,8 @@ struct Settings {
     // The board's speaker (7B): the radio's receive audio on it (switch on the main, SSB / CW and trainer screens)
     int spkRadio = 0, spkVol = 60;
     int logMapN = 200;                   // contacts map: the newest this many contacts of the log
+    int parkNear = 2000;                 // CQ POTA / WWFF: a park whose point is this close (m) is the one we are in
+    int parkUpd = 30;                    // park lists (POTA, WWFF) downloaded again after this many days; 0 = by hand only
     // CW trainer on the touch screen (the web page keeps its own in the browser)
     int ctWpm = 20, ctEff = 20, ctTone = 600, ctVol = 60, ctOrder = 0, ctN = 2, ctAuto = 1, ctKey = 0;
     int ctGroups = 10, ctGlen = 5, ctList = 0, ctOnce = 1, ctQstyle = 0;
