@@ -111,8 +111,12 @@ ESP32-S3 wiring (USB-A socket breakout, then a normal A-to-B printer cable to th
 Power the board from its other USB port or a 5 V supply. A clip-on ferrite on the USB cable is
 cheap insurance against RF getting into the board.
 
-3D-printed cases:
+3D-printed cases (with your own callsign or none: [wrmichael.github.io/RigDeck/case](https://wrmichael.github.io/RigDeck/case/)
+makes the STL or the OpenSCAD file in the browser):
 
+- [case/esp32-p4-nano](case/esp32-p4-nano) for the ESP32-P4-NANO: base with a small speaker beside the board, snap-on lid.
+- [case/esp32-p4-7b-deep-shell-power](case/esp32-p4-7b-deep-shell-power): a remix of Bruce's deep back shell (below) with a
+  slider for the 7B's power switch. Not yet printed.
 - [Deep Back Shell for Waveshare ESP32-P4-WIFI6-Touch-LCD-7B (RigDeck)](https://www.printables.com/model/1941809-deep-back-shell-for-waveshare-esp32-p4-wifi6-touch)
   by Bruce (@Bruce_440385) on Printables, CC BY 4.0: a 40 mm deep back shell for the 7B with room for an internal
   LP103665 3000 mAh battery and the speaker that comes with the board. microSD and USB-A/USB-C access, prints with

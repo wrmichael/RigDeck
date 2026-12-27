@@ -10,6 +10,14 @@
 use <Audiowide-Regular.ttf>   // font file next to this file (OFL)
 callsign = "AC9HP";    // engraved 0.6 mm into the lid's top in Audiowide ("" = none)
 call_h = 9;
+call_w = 49;            // widest the callsign may be (mm, across the lid): a longer one is drawn smaller
+// Audiowide's width of each character at size 10 (measured), so a long callsign is drawn smaller to fit call_w
+aw_chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/-";
+aw_w = [11.25, 10.88, 10.12, 11.0, 10.25, 9.88, 11.12, 11.38, 3.62, 9.88, 11.0, 9.88, 12.88, 11.38, 11.62, 11.0, 11.62,
+        11.12, 10.62, 9.88, 11.25, 10.75, 13.62, 10.75, 10.62, 9.75, 12.5, 4.75, 10.25, 9.75, 10.5, 10.25, 10.12, 8.75,
+        10.12, 10.12, 7.12, 7.75];
+function aw_one(c) = let(k = search(c, aw_chars)) (len(k) > 0 && is_num(k[0])) ? aw_w[k[0]] : 13.6;
+function aw_width(s, i = 0) = i >= len(s) ? 0 : aw_one(s[i]) + aw_width(s, i + 1);
 part = "base";         // "base", "lid", "both" (side by side), "test_base" (board end), "test_lid" (one end of the lid)
 
 // ---------------- board ----------------
@@ -122,7 +130,7 @@ module lid() {
         for (i = [0 : 6]) translate([cx(8) + i * 5.5, wall + 10, -1]) cube([2.2, inner_w - 20, lid_t + 2]);
         // callsign over the speaker end, read from above (the lid prints face down: mirrored here)
         if (callsign != "") translate([spx0 + spk[0] / 2 + spk_gap, oy / 2, -0.01]) mirror([1, 0, 0]) rotate([0, 0, 90])
-            linear_extrude(0.61) text(callsign, size = min(call_h, spk[0] - 6), font = "Audiowide", halign = "center", valign = "center");
+            linear_extrude(0.61) text(callsign, size = min(call_h, spk[0] - 6, call_w * 10 / max(1, aw_width(callsign))), font = "Audiowide", halign = "center", valign = "center");
     }
 }
 

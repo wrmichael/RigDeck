@@ -44,6 +44,14 @@ gps_dep      = [37.5, 5, 15, 15];  // 15 x 15 mm pocket (x0, z0, w, h), centered
 gps_dep_depth = 1;    // 1 mm deep into the 2 mm wall
 callsign     = "AC9HP"; // engraved 0.6 mm into the back panel's outer face in Audiowide ("" = none)
 call_h       = 9;     // letter height
+call_w       = 50;    // widest the callsign may be (mm, grille edge to screw holes): a longer one is drawn smaller
+// Audiowide's width of each character at size 10 (measured), so a long callsign is drawn smaller to fit call_w
+aw_chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/-";
+aw_w = [11.25, 10.88, 10.12, 11.0, 10.25, 9.88, 11.12, 11.38, 3.62, 9.88, 11.0, 9.88, 12.88, 11.38, 11.62, 11.0, 11.62,
+        11.12, 10.62, 9.88, 11.25, 10.75, 13.62, 10.75, 10.62, 9.75, 12.5, 4.75, 10.25, 9.75, 10.5, 10.25, 10.12, 8.75,
+        10.12, 10.12, 7.12, 7.75];
+function aw_one(c) = let(k = search(c, aw_chars)) (len(k) > 0 && is_num(k[0])) ? aw_w[k[0]] : 13.6;
+function aw_width(s, i = 0) = i >= len(s) ? 0 : aw_one(s[i]) + aw_width(s, i + 1);
 call_xy      = [55, 8];  // centre on the back panel, clear of the grilles
 hex_vents    = true;  // hex grille in back panel (speaker + vent band)
 // power switch opening in the +X wall (board's own switch, below the USB-C ports) - POSITION TO BE MEASURED
@@ -152,7 +160,7 @@ difference() {
                 hexgrid(spk[0]+3, spk[1]+3, spk[2]-3, spk[3]-3);          // over the speaker
                 hexgrid(ox0+8, 49, ox1-8, 61, -13.3, 42, 6.7, 69);        // vent band (as original, clear of centered keyhole)
                 if (callsign != "") translate([call_xy[0], call_xy[1], -0.01]) mirror([1, 0, 0])
-                    linear_extrude(0.61) text(callsign, size = call_h, font = "Audiowide", halign = "center", valign = "center");
+                    linear_extrude(0.61) text(callsign, size = min(call_h, call_w * 10 / max(1, aw_width(callsign))), font = "Audiowide", halign = "center", valign = "center");
             }
             // keyhole (wall mount), centered horizontally (x = -3.3, footprint
             // center; moved from x = -50 on 2026-12-19 so it hangs level),

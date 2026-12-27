@@ -9,7 +9,7 @@ Wi-Fi): the board and a small speaker side by side in the base, and a flat lid t
 
 Outside about 90 x 55 x 31 mm with the lid on (the first version was 126 x 55 x 49).
 
-**Second version, not yet printed.** The board size and mounting holes come from Waveshare's dimension drawing. The
+**Second version, printed 2026-12-27: it works.** The board size and mounting holes come from Waveshare's dimension drawing. The
 first print (2026-12-26) showed the USB-A port stands on its side (its opening is now 15 mm high) and that 1.5 mm of
 wall over the RJ45 bowed (now 4 mm). Estimates, marked GUESS in the `.scad` file: the speaker's size (28 x 40 x
 15 mm, from a photo: measure yours and set `spk`), the BOOT / RESET slot positions, the PCB thickness. Print the two
@@ -32,5 +32,5 @@ test pieces first: they also show whether the snap is too tight or too loose (`s
 - Speaker: lies face down in a pocket beside the board, over a hex grille in the floor; four feet lift the case so
   the sound gets out. A notch in the pocket wall for the lead to the board's speaker header.
 - Lid: snaps on with four tabs that click into a groove inside the long walls; vent slots over the board; AC9HP
-  engraved 0.6 mm deep in Audiowide. Your own callsign: set `callsign` in the `.scad` file (`""` for none).
+  engraved 0.6 mm deep in Audiowide. Your own callsign: [wrmichael.github.io/RigDeck/case](https://wrmichael.github.io/RigDeck/case/) makes the STL or `.scad` file, or set `callsign` in the `.scad` file (`""` for none). A long callsign is drawn smaller to fit (`call_w`).
   To open it, lift one long side.

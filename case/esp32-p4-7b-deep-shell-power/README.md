@@ -12,8 +12,8 @@ Changes from the original:
   Slide it into the track from one end before the board goes in.
 - Sturdier screw posts (one snapped off at its base): 12 mm instead of 10 mm, widening to 18 mm at the floor,
   with four braces.
-- AC9HP engraved 0.6 mm deep in Audiowide on the back. Your own callsign: set `callsign` in the `.scad` file
-  (`""` for none).
+- AC9HP engraved 0.6 mm deep in Audiowide on the back. Your own callsign: [wrmichael.github.io/RigDeck/case](https://wrmichael.github.io/RigDeck/case/) makes the STL or `.scad` file, or set `callsign` in the `.scad` file
+  (`""` for none). A long callsign is drawn smaller to fit (`call_w`).
 
 ![Slider](preview-slider.png)
 

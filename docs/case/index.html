@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" type="image/png" href="../img/icon.png">
+<title>RigDeck cases with your callsign</title>
+<meta name="description" content="3D-printed cases for RigDeck boards with your own callsign engraved: download the STL or the OpenSCAD file.">
+<style>
+@font-face{font-family:"Audiowide";src:url("../fonts/Audiowide-Regular.ttf") format("truetype");font-display:swap}
+:root{--bg:#0d1317;--pan:#151e25;--pan2:#1c2831;--line:#2a3944;--amb:#f6b93b;--ok:#3fcf8e;--bad:#ff6b6b;--txt:#e6edf1;--dim:#9fb0bb;
+--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--txt);font:18px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:860px;margin:0 auto;padding:28px 16px 60px}
+h1{font:400 44px/1.1 "Audiowide",system-ui,sans-serif;margin:0;color:var(--amb);letter-spacing:.5px}
+.tag{font-size:20px;color:var(--dim);margin:6px 0 26px}
+h2{font-size:22px;margin:0 0 12px}
+.card{background:var(--pan);border:1px solid var(--line);border-radius:12px;padding:22px;margin:0 0 20px}
+label.f{display:block;font-weight:600;margin:0 0 6px}
+input[type=text]{font:400 30px "Audiowide",system-ui,sans-serif;text-transform:uppercase;background:var(--pan2);color:var(--txt);
+border:1px solid var(--line);border-radius:10px;padding:10px 14px;width:100%;max-width:380px;letter-spacing:1px}
+input[type=text]:focus{outline:3px solid var(--amb);outline-offset:1px}
+.parts{display:flex;flex-direction:column;gap:10px;margin:4px 0 0}
+.parts label{display:flex;gap:10px;align-items:flex-start;cursor:pointer;background:var(--pan2);border:1px solid var(--line);border-radius:10px;padding:10px 14px}
+.parts label:has(input:checked){border-color:var(--amb)}
+.parts input{margin-top:6px;accent-color:var(--amb)}
+.parts small{display:block;color:var(--dim);font-size:15px}
+.row{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin:18px 0 0}
+.btn{display:inline-block;background:var(--amb);color:#1a1300;border:0;border-radius:10px;padding:14px 26px;font:700 20px system-ui,sans-serif;cursor:pointer;text-decoration:none}
+.btn:hover{filter:brightness(1.08)}
+.btn:disabled{opacity:.5;cursor:default;filter:none}
+.btn:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.btn.alt{background:var(--pan2);color:var(--txt);border:1px solid var(--line);font-size:18px;padding:12px 20px}
+#status{min-height:1.6em;margin:14px 0 0;color:var(--dim)}
+#status.ok{color:var(--ok)} #status.bad{color:var(--bad)}
+.err{color:var(--bad);font-size:16px;min-height:1.4em;margin:6px 0 0}
+.preview{margin:16px 0 0;background:#c4a723;color:#0d1317;border-radius:10px;padding:14px;text-align:center;
+font:400 40px "Audiowide",system-ui,sans-serif;letter-spacing:1px;min-height:80px;display:flex;align-items:center;justify-content:center}
+.preview.none{background:var(--pan2);color:var(--dim);font:16px system-ui,sans-serif}
+ul{padding-left:1.3em} li{margin:6px 0}
+code{font:16px var(--mono);background:var(--pan2);padding:2px 6px;border-radius:4px}
+a{color:var(--amb)}
+footer{margin-top:30px;color:var(--dim);font-size:15px}
+</style>
+</head>
+<body>
+<main>
+<h1>RigDeck cases</h1>
+<p class="tag">3D-printed cases with your own callsign engraved in the RigDeck font, or with none.</p>
+
+<div class="card">
+  <label class="f" for="call">Callsign</label>
+  <input type="text" id="call" maxlength="10" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="N0CALL">
+  <div class="err" id="callErr"></div>
+  <div class="preview none" id="prev">No callsign: the case is plain.</div>
+</div>
+
+<div class="card">
+  <h2>Part</h2>
+  <div class="parts" id="parts">
+    <label><input type="radio" name="part" value="nano-lid" checked><span><b>ESP32-P4-NANO: lid</b>
+      <small>Snap-on lid, callsign over the speaker. Prints top face down.</small></span></label>
+    <label><input type="radio" name="part" value="nano-both"><span><b>ESP32-P4-NANO: base and lid on one plate</b>
+      <small>Both parts, 10 mm apart, ready to slice.</small></span></label>
+    <label><input type="radio" name="part" value="7b-shell"><span><b>ESP32-P4-WIFI6-Touch-LCD-7B: deep back shell with power slider</b>
+      <small>Callsign on the back. Remix of Bruce's deep back shell (CC BY 4.0). The slider is a separate part, below.</small></span></label>
+  </div>
+  <div class="row">
+    <button class="btn" id="stl" disabled>Download STL</button>
+    <button class="btn alt" id="scad">Download .scad</button>
+  </div>
+  <div id="status">Loading OpenSCAD for the browser…</div>
+</div>
+
+<div class="card">
+  <h2>Parts with no callsign</h2>
+  <ul>
+    <li><a id="lnBase" href="#">ESP32-P4-NANO base (STL)</a></li>
+    <li><a id="lnSlider" href="#">7B power slider (STL)</a></li>
+    <li><a id="lnFont" href="../fonts/Audiowide-Regular.ttf" download>Audiowide font</a>: put it next to the <code>.scad</code> file to open it in OpenSCAD.</li>
+  </ul>
+  <p>Notes, test pieces and what still needs a test print: the READMEs in
+  <a href="https://github.com/wrmichael/RigDeck/tree/main/case/esp32-p4-nano">case/esp32-p4-nano</a> and
+  <a href="https://github.com/wrmichael/RigDeck/tree/main/case/esp32-p4-7b-deep-shell-power">case/esp32-p4-7b-deep-shell-power</a>.</p>
+</div>
+
+<footer>
+  A long callsign is engraved smaller so it fits. The STL is made in your browser by
+  <a href="https://github.com/lorenzowritescode/openscad-wasm">OpenSCAD for WebAssembly</a> (GPL 2, loaded from jsDelivr);
+  nothing is sent anywhere. Font: Audiowide (SIL Open Font License).
+  <a href="../index.html">RigDeck flasher</a> · <a href="../guide.html">Guide</a>
+</footer>
+</main>
+
+<script type="module">
+// Case sources: the repo's case/ folder (raw GitHub on the Pages site; ../../case/ when the repo is served locally).
+const onPages = location.hostname.endsWith("github.io");
+const SRC = onPages ? "https://raw.githubusercontent.com/wrmichael/RigDeck/main/case/" : "../../case/";
+const WASM = "https://cdn.jsdelivr.net/npm/openscad-wasm-prebuilt@1.2.0/dist/openscad.js";
+const PARTS = {
+  "nano-lid":  { scad: "esp32-p4-nano/rigdeck-nano-case.scad", part: "lid",  name: "rigdeck-nano-case-lid" },
+  "nano-both": { scad: "esp32-p4-nano/rigdeck-nano-case.scad", part: "both", name: "rigdeck-nano-case-both" },
+  "7b-shell":  { scad: "esp32-p4-7b-deep-shell-power/rigdeck-back-shell-deep-pwr.scad", part: "shell", name: "rigdeck-7b-back-shell-deep-pwr" },
+};
+const $ = id => document.getElementById(id);
+$("lnBase").href = SRC + "esp32-p4-nano/rigdeck-nano-case-base.stl";
+$("lnSlider").href = SRC + "esp32-p4-7b-deep-shell-power/rigdeck-7b-power-slider.stl";
+
+const status = (t, cls = "") => { $("status").textContent = t; $("status").className = cls; };
+const callOk = c => /^[A-Z0-9/-]*$/.test(c);
+const call = () => $("call").value.trim().toUpperCase();
+const sel = () => PARTS[document.querySelector("input[name=part]:checked").value];
+const fileName = (p, c, ext) => p.name + "-" + (c ? c.replace(/\//g, "_") : "plain") + ext;
+
+function check() {
+  const c = call(), ok = callOk(c);
+  $("callErr").textContent = ok ? "" : "Letters, digits, / and - only.";
+  $("prev").textContent = c || "No callsign: the case is plain.";
+  $("prev").className = c ? "preview" : "preview none";
+  return ok;
+}
+$("call").addEventListener("input", check);
+
+const cache = {};
+async function fetchBytes(url) {
+  if (!cache[url]) cache[url] = fetch(url).then(r => { if (!r.ok) throw new Error(url + ": " + r.status); return r.arrayBuffer(); });
+  return new Uint8Array(await cache[url]);
+}
+function save(data, name, type) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([data], { type }));
+  a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+}
+// the .scad with this callsign and part written in
+function edited(text, p, c) {
+  return text.replace(/^(callsign\s*=\s*)"[^"]*"/m, (m, a) => a + JSON.stringify(c))
+             .replace(/^(part\s*=\s*)"[^"]*"/m, (m, a) => a + JSON.stringify(p.part));
+}
+
+$("scad").addEventListener("click", async () => {
+  if (!check()) return;
+  const p = sel(), c = call();
+  try {
+    const text = new TextDecoder().decode(await fetchBytes(SRC + p.scad));
+    save(edited(text, p, c), fileName(p, c, ".scad"), "text/plain");
+    status("Saved " + fileName(p, c, ".scad") + ". Put the Audiowide font next to it to open it in OpenSCAD.", "ok");
+  } catch (e) { status("Could not get the .scad file: " + e.message, "bad"); }
+});
+
+let createOpenSCAD = null;
+import(WASM).then(m => { createOpenSCAD = m.createOpenSCAD; $("stl").disabled = false; status("Ready."); })
+  .catch(e => status("OpenSCAD for the browser did not load (" + e.message + "). The .scad download still works.", "bad"));
+
+$("stl").addEventListener("click", async () => {
+  if (!check() || !createOpenSCAD) return;
+  const p = sel(), c = call();
+  $("stl").disabled = true; status("Making the STL…");
+  const log = [];
+  try {
+    const [scad, font] = await Promise.all([fetchBytes(SRC + p.scad), fetchBytes("../fonts/Audiowide-Regular.ttf")]);
+    // a new instance each time: OpenSCAD's main() is meant to run once
+    const o = await createOpenSCAD({ noInitialRun: true, print: s => log.push(s), printErr: s => log.push(s) });
+    const fs = o.getInstance().FS;
+    fs.writeFile("/case.scad", scad);
+    fs.writeFile("/Audiowide-Regular.ttf", font);
+    const t0 = performance.now();
+    const rc = o.getInstance().callMain(["/case.scad", "-o", "/out.stl", "--backend=manifold",
+      "-D", "part=" + JSON.stringify(p.part), "-D", "callsign=" + JSON.stringify(c)]);
+    let stl = null; try { stl = fs.readFile("/out.stl"); } catch (e) {}
+    if (rc !== 0 || !stl || !stl.length) throw new Error(log.filter(l => /ERROR|WARNING/.test(l)).join(" ") || "no output (code " + rc + ")");
+    save(stl, fileName(p, c, ".stl"), "model/stl");
+    status("Saved " + fileName(p, c, ".stl") + " (" + Math.round(stl.length / 1024) + " kB, " + ((performance.now() - t0) / 1000).toFixed(1) + " s).", "ok");
+  } catch (e) { status("Could not make the STL: " + e.message, "bad"); }
+  $("stl").disabled = false;
+});
+check();
+</script>
+</body>
+</html>
