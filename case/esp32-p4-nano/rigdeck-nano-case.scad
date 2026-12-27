@@ -23,7 +23,9 @@ post_d    = 6;
 // ports, in board coordinates (x along the edge, from the left), heights above the board's top face
 usbc   = [20.52, 29.48, 3.4];       // drawing: 20.52 from each side; height GUESS 3.4
 rj45   = [5.5, 22.5, 13.6];         // GUESS from the drawing's picture: x 5.5..22.5, standard RJ45 13.6 high
-usba   = [23.3, 30.3, 7.2];         // GUESS from the picture: x 23.3..30.3, single USB-A 7.2 high
+usba   = [23.3, 30.3, 15.0];        // x 23.3..30.3 from the drawing; it stands on its side (tongue upright, first print 2026-12-26), about 14.5 high
+btn    = [35.5, 41.3];              // BOOT and RESET push from the board's top edge (5.80 apart on the drawing; first print: no way in)
+btn_slot = [5, 3];                  // slot size for a pin (width along the wall, height)
 sd     = [6.51, 21.0, 2.2];         // underside; drawing's back view (mirrored): 6.51 from the edge = front x 6.51..21; height GUESS
 port_m = 1.0;                       // clearance round each port opening
 
@@ -39,7 +41,8 @@ inner_l = max(spk_l + 4, board + 12) + 2 * 9;   // inner length (x): the speaker
 inner_w = max(spk_w + 4, board + 2 * gap);
 board_x = 10;           // board's left edge from the inner west wall (clear of the screw post)
 r       = 4;            // outer corner radius
-base_h  = floor_t + post_h + board_t + rj45[2] + 1.5;   // base wall height (clears the RJ45)
+base_h  = floor_t + post_h + board_t + max(rj45[2], usba[2]) + 4;   // base wall height: 4 mm of wall over the tallest port
+                                    // (1.5 mm on the first print bowed up over the RJ45)
 lid_h   = spk_d + 2 + 2;                                // lid: speaker depth + rib clearance + top
 lip     = 2;            // the lid's inner lip that drops into the base
 corner_post_d = 7;      // lid screws: M3 from the top, through the lid's posts into the base's (length: lid_h + 8 mm, ~M3 x 30)
@@ -70,6 +73,7 @@ module base() {
         top = bz + board_t;
         // north wall (board's top edge): USB-C above the board, microSD below it
         translate([cx(usbc[0]) - port_m, oy - wall - 1, top - port_m]) cube([usbc[1] - usbc[0] + 2 * port_m, wall + 2, usbc[2] + 2 * port_m]);
+        for (b = btn) translate([cx(b) - btn_slot[0] / 2, oy - wall - 1, top + 1 - btn_slot[1] / 2]) cube([btn_slot[0], wall + 2, btn_slot[1]]);   // BOOT, RESET
         translate([cx(sd[0]) - port_m, oy - wall - 1, bz - sd[2] - port_m]) cube([sd[1] - sd[0] + 2 * port_m, wall + 2, sd[2] + port_m + 0.2]);
         // south wall (board's bottom edge): RJ45 and USB-A
         translate([cx(rj45[0]) - port_m, -1, top - 0.2]) cube([rj45[1] - rj45[0] + 2 * port_m, wall + 2, rj45[2] + port_m + 0.2]);
