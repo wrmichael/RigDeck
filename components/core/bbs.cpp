@@ -127,7 +127,8 @@ int Bbs::countFor(const std::string& user, bool unreadOnly) const {
 
 std::vector<std::string> Bbs::users() const {
     std::vector<std::string> u;
-    for (const auto& s : ses_) if (s->link.state() == ax25::Link::CONNECTED) u.push_back(s->user);
+    for (const auto& s : ses_)
+        if (s->netId ? s->login == Session::IN : s->link.state() == ax25::Link::CONNECTED) u.push_back(s->netId ? s->user + ", net" : s->user);
     return u;
 }
 
@@ -206,7 +207,8 @@ void Bbs::command(Session& s, const std::string& raw) {
         say(s, h.empty() ? "Nobody heard yet.\n" : "Heard:\n" + h);
     } else if (cmd == "B" || cmd == "BYE" || cmd == "Q" || cmd == "QUIT") {
         say(s, "73 de " + call + "\n");
-        s.link.disconnect(0);
+        if (s.netId) s.netClosed = true;
+        else s.link.disconnect(0);
         return;
     } else say(s, "Unknown command " + cmd + ". Type ? for help.\n");
     prompt(s);
@@ -250,15 +252,107 @@ void Bbs::onFrame(const ax25::Frame& f, int64_t now) {
     }
     std::unique_ptr<Session> s(new Session());
     s->link.me = call;
-    s->link.acceptIncoming = ses_.size() < maxUsers;
+    size_t radioUsers = 0;
+    for (auto& o : ses_) if (!o->netId) radioUsers++;
+    s->link.acceptIncoming = radioUsers < maxUsers;
     s->user = from;
     s->link.onFrame(f, now);
     for (auto& o : s->link.takeOut()) out_.push_back(o);
     if (s->link.state() == ax25::Link::CONNECTED) ses_.push_back(std::move(s));
 }
 
+int Bbs::netOpen() {
+    if (dir.empty() || !checkLogin) return 0;
+    size_t n = 0;
+    for (auto& s : ses_) if (s->netId) n++;
+    if (n >= maxNet) return 0;
+    std::unique_ptr<Session> s(new Session());
+    s->netId = netNext_++;
+    s->login = Session::LOGIN_CALL;
+    s->greeted = true;
+    say(*s, "RigDeck BBS " + call + "\nCallsign: ");
+    int id = s->netId;
+    ses_.push_back(std::move(s));
+    return id;
+}
+
+Bbs::Session* Bbs::netFind(int id) {
+    for (auto& s : ses_) if (s->netId == id) return s.get();
+    return nullptr;
+}
+
+void Bbs::netLine(Session& s, const std::string& raw) {
+    if (s.login == Session::IN) { line(s, raw); return; }
+    std::string l = trim(raw);
+    if (s.login == Session::LOGIN_CALL) {
+        std::string c = upper(l);
+        if (c.empty()) { say(s, "Callsign: "); return; }
+        s.user = c;
+        s.login = Session::LOGIN_PW;
+        s.hide = true;
+        say(s, "Password: ");
+        return;
+    }
+    s.hide = false;
+    say(s, "\n");
+    if (!ax25::validCall(s.user) || !checkLogin(s.user, l)) {
+        log_.push_back(s.user + " login refused (network)");
+        if (++s.badTries >= 3) { say(s, "Login refused.\n"); s.netClosed = true; return; }
+        s.login = Session::LOGIN_CALL;
+        say(s, "Login refused.\nCallsign: ");
+        return;
+    }
+    s.login = Session::IN;
+    int mineN = countFor(s.user, false), fresh = countFor(s.user, true);
+    say(s, "Hello " + s.user + ". " + std::to_string(msgs_.size()) + " messages, " + std::to_string(mineN) + " for you" +
+               (fresh ? " (" + std::to_string(fresh) + " new)" : "") + ".\nType ? for help.\n");
+    prompt(s);
+    log_.push_back(s.user + " connected (network)");
+}
+
+void Bbs::netIn(int id, const std::string& text) {
+    Session* s = netFind(id);
+    if (!s || s->netClosed) return;
+    for (char c : text) {
+        bool afterCr = s->lastCr;
+        s->lastCr = c == '\r';
+        if (c == '\n' && afterCr) continue;                            // CR LF: one line end
+        if (c == 0 && afterCr) { s->lastCr = true; continue; }          // telnet's CR NUL
+        if (c == '\r' || c == '\n') {
+            std::string l;
+            l.swap(s->in);
+            netLine(*s, l);
+            if (s->netClosed) return;
+            continue;
+        }
+        if (c == '\b' || c == 0x7f) { if (!s->in.empty()) s->in.pop_back(); continue; }
+        if ((unsigned char)c < 0x20 && c != '\t' && c != 0x1a) continue;
+        if (s->in.size() < 400) s->in += c;
+    }
+}
+
+std::string Bbs::netTake(int id, bool& closed, bool& hideInput) {
+    Session* s = netFind(id);
+    closed = !s || s->netClosed;
+    hideInput = s && s->hide;
+    if (!s) return "";
+    std::string o;
+    o.swap(s->netOut);
+    return o;
+}
+
+void Bbs::netDrop(int id) {
+    for (size_t i = 0; i < ses_.size(); i++)
+        if (ses_[i]->netId == id) {
+            if (ses_[i]->login == Session::IN) log_.push_back(ses_[i]->user + " disconnected (network)");
+            ses_.erase(ses_.begin() + (long)i);
+            return;
+        }
+}
+
 void Bbs::tick(int64_t now) {
     for (auto& s : ses_) {
+        if (s->netId) continue;
         s->link.tick(now);
         for (auto& e : s->link.takeEvents()) {
             if (e.type == ax25::Link::Event::INFO) {
@@ -278,7 +372,7 @@ void Bbs::tick(int64_t now) {
         for (auto& o : s->link.takeOut()) out_.push_back(o);
     }
     for (size_t i = 0; i < ses_.size();) {
-        if (ses_[i]->link.state() == ax25::Link::DISCONNECTED) { log_.push_back(ses_[i]->user + " disconnected"); ses_.erase(ses_.begin() + (long)i); }
+        if (!ses_[i]->netId && ses_[i]->link.state() == ax25::Link::DISCONNECTED) { log_.push_back(ses_[i]->user + " disconnected"); ses_.erase(ses_.begin() + (long)i); }
         else i++;
     }
 }

@@ -123,6 +123,56 @@ int main() {
     run(w, b, now, now + 30000, 0);
     CHECK(w.state() == ax25::Link::DISCONNECTED);
 
+    // ---- the BBS over the network (telnet): login, commands, wrong passwords, bye
+    {
+        bbs::Bbs n;
+        n.call = "AC9HP-1"; n.dir = dir; n.utcMs = b.utcMs;
+        n.load();
+        CHECK(n.netOpen() == 0);                                       // no login check set: refused
+        n.checkLogin = [](const std::string& c, const std::string& p) { return c == "KB9XYZ" && p == "secret99"; };
+        bool closed = false, hide = false;
+        int id = n.netOpen();
+        CHECK(id > 0);
+        std::string o = n.netTake(id, closed, hide);
+        CHECK(o.find("Callsign:") != std::string::npos && !closed && !hide);
+        n.netIn(id, "kb9xyz\r\n");
+        o = n.netTake(id, closed, hide);
+        CHECK(o.find("Password:") != std::string::npos && hide);       // the password is not echoed
+        n.netIn(id, "wrong\r\0");
+        o = n.netTake(id, closed, hide);
+        CHECK(o.find("Login refused") != std::string::npos && !hide && !closed);
+        CHECK(n.users().empty());
+        n.netIn(id, "KB9XYZ\rsecret99\r");                             // CR only, two lines in one read
+        o = n.netTake(id, closed, hide);
+        CHECK(o.find("Hello KB9XYZ") != std::string::npos && o.find("AC9HP-1 BBS >") != std::string::npos);
+        CHECK(n.users().size() == 1 && n.users()[0] == "KB9XYZ, net");
+        n.netIn(id, "LM\n");
+        o = n.netTake(id, closed, hide);
+        CHECK(o.find("Test message") == std::string::npos || o.find("KB9XYZ") != std::string::npos);
+        n.netIn(id, "S ALL\nFrom telnet\nfirst line\n\nthird line\n/EX\n");
+        o = n.netTake(id, closed, hide);
+        CHECK(o.find("saved for ALL") != std::string::npos);
+        bool found = false;
+        for (auto& kv : n.msgs()) if (kv.second.subject == "From telnet") { found = true; CHECK(kv.second.from == "KB9XYZ"); CHECK(kv.second.body == "first line\n\nthird line\n"); }
+        CHECK(found);
+        n.netIn(id, "B\r\n");
+        o = n.netTake(id, closed, hide);
+        CHECK(o.find("73 de AC9HP-1") != std::string::npos && closed);
+        n.netDrop(id);
+        CHECK(n.users().empty());
+        int ids[3];
+        for (int i = 0; i < 3; i++) { ids[i] = n.netOpen(); CHECK(ids[i] > 0); }
+        CHECK(n.netOpen() == 0);                                       // 3 at once
+        for (int i = 0; i < 3; i++) {                                  // three wrong passwords hang up
+            n.netTake(ids[0], closed, hide);
+            n.netIn(ids[0], "KB9XYZ\nnope\n");
+        }
+        n.netTake(ids[0], closed, hide);
+        CHECK(closed);
+        for (int i = 0; i < 3; i++) n.netDrop(ids[i]);
+        CHECK(n.netOpen() > 0);
+    }
+
     printf(fails ? "t_bbs: %d of %d FAILED\n" : "t_bbs: all %d checks passed\n", fails ? fails : checks, checks);
     return fails ? 1 : 0;
 }

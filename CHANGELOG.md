@@ -1,5 +1,11 @@
 # Changes
 
+## 1.1.103-beta
+- The packet BBS over telnet (Wayne; off by default): Settings, Packet, "BBS over telnet, TCP port" (23 is telnet's
+  usual port). Each user logs in with a callsign and password set on the Packet tab's BBS box (Telnet logins); RigDeck
+  keeps a salted SHA-256 hash, not the password, and does not echo it. The same commands as over the air; up to 3
+  telnet users besides the stations on the air; closed after 15 minutes without input or three wrong passwords.
+
 ## 1.1.102-beta
 - Parks near here (POTA; Wayne): RigDeck keeps POTA's park list (pota.app/all_parks_ext.csv) on the microSD card,
   downloaded over the home network (touch screen: Settings, Station, Parks near, Download list; web page: Settings,

@@ -592,6 +592,7 @@ footer{margin-top:56px;color:var(--dim);font-size:14px}
       <li>Personal mail is shown only to the sender and the addressee; bulletins (to ALL, QST, CQ) to everyone.</li>
       <li>On the Packet tab, the BBS box shows who is connected and every message; read, kill or post one yourself as the sysop.</li>
       <li>Up to 500 messages: when it is full, the oldest bulletins and read mail make room.</li>
+      <li><b>Over telnet</b> (off by default): set <b>BBS over telnet, TCP port</b> in Settings, Packet (23 is telnet's usual port), then add logins in the Packet tab's BBS box, <b>Telnet logins</b>: a callsign and a password of 6 or more characters for each user. Users connect with <code>telnet &lt;RigDeck's address&gt; &lt;port&gt;</code> (or PuTTY, Telnet type), give their callsign and password, and use the same commands as over the air; they show as "CALL, net" in the BBS box. Up to 3 at once, besides the stations on the air; closed after 15 minutes without input, or after three wrong passwords. RigDeck keeps only a salted hash of each password. Telnet is not encrypted: use it on your own network, not across the internet.</li>
     </ul>
   </li>
 </ul>

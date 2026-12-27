@@ -1,4 +1,5 @@
 #include "app.h"
+#include "sha256.h"
 #include "cwtrain.h"
 #include "version.h"
 #include <ctime>
@@ -2395,9 +2396,64 @@ void App::bbsLocalFrame(const ax25::Frame& f, int64_t mono) {        // mtx_ hel
     bbs_.onFrame(f, mono);
     bbs_.maxUsers = keep;
 }
+bool App::bbsLoginOk(const std::string& call, const std::string& pw) const {
+    std::string want = upperTrim(call);
+    size_t p = 0;
+    while (p < cfg.bbsUsers.size()) {
+        size_t e = cfg.bbsUsers.find(',', p);
+        if (e == std::string::npos) e = cfg.bbsUsers.size();
+        std::string it = cfg.bbsUsers.substr(p, e - p);
+        p = e + 1;
+        size_t a = it.find(':'), b = it.find(':', a + 1);
+        if (a == std::string::npos || b == std::string::npos) continue;
+        if (upperTrim(it.substr(0, a)) != want) continue;
+        std::string h = sha256::hex(it.substr(a + 1, b - a - 1) + pw), w = it.substr(b + 1);
+        unsigned d = h.size() != w.size();
+        for (size_t i = 0; i < h.size() && i < w.size(); i++) d |= (unsigned)(h[i] ^ w[i]);
+        return d == 0;
+    }
+    return false;
+}
+int App::bbsNetOpen() {
+    std::lock_guard<std::mutex> lk(mtx_);
+    int64_t mono = clk::monoMs();
+    if (!bbsLoaded_) bbsTick(mono);
+    if (!bbsLoaded_ || cfg.bbsUsers.empty()) return 0;
+    bbs_.checkLogin = [this](const std::string& c, const std::string& p) { return bbsLoginOk(c, p); };
+    return bbs_.netOpen();
+}
+void App::bbsNetIn(int id, const std::string& text) {
+    std::lock_guard<std::mutex> lk(mtx_);
+    bbs_.netIn(id, text);
+    for (auto& l : bbs_.takeLog()) { pktMon("BBS: " + l); logLine("BBS: " + l); }
+}
+std::string App::bbsNetTake(int id, bool& closed, bool& hideInput) {
+    std::lock_guard<std::mutex> lk(mtx_);
+    return bbs_.netTake(id, closed, hideInput);
+}
+void App::bbsNetDrop(int id) {
+    std::lock_guard<std::mutex> lk(mtx_);
+    bbs_.netDrop(id);
+    for (auto& l : bbs_.takeLog()) { pktMon("BBS: " + l); logLine("BBS: " + l); }
+}
 std::string App::bbsJson() {                                          // mtx_ held
     std::string note = !cfg.bbsOn ? "off" : !logOnSd_ ? "needs a microSD card" : bbsMyCall() == pktMyCall() ? "BBS call must differ from the packet call" : "";
-    std::string o = std::string("{\"on\":") + jbool(bbsActive() && note.empty()) + ",\"call\":" + jstr(bbsMyCall()) + ",\"note\":" + jstr(note) + ",\"count\":" + jnum((long long)bbs_.msgs().size()) + ",\"users\":[";
+    std::string o = std::string("{\"on\":") + jbool(bbsActive() && note.empty()) + ",\"call\":" + jstr(bbsMyCall()) + ",\"note\":" + jstr(note) + ",\"count\":" + jnum((long long)bbs_.msgs().size()) +
+                    ",\"telnet\":" + jnum((long long)cfg.bbsTelnet) + ",\"logins\":[";
+    {
+        bool f1 = true;
+        size_t p = 0;
+        while (p < cfg.bbsUsers.size()) {
+            size_t e = cfg.bbsUsers.find(',', p);
+            if (e == std::string::npos) e = cfg.bbsUsers.size();
+            std::string it = cfg.bbsUsers.substr(p, e - p);
+            p = e + 1;
+            if (it.find(':') == std::string::npos) continue;
+            o += std::string(f1 ? "" : ",") + jstr(it.substr(0, it.find(':')));
+            f1 = false;
+        }
+    }
+    o += "],\"users\":[";
     bool first = true;
     for (const auto& u : bbs_.users()) { o += std::string(first ? "" : ",") + jstr(u); first = false; }
     return o + "]}";
@@ -3407,6 +3463,31 @@ std::string App::command(const std::string& c, const std::map<std::string, std::
         return ok();
     }
     // ---- BBS sysop (web page): list, read, post, kill
+    // ---- BBS telnet logins (web page): call + password; an empty password removes the login
+    if (c == "bbsuser") {
+        std::string call = upperTrim(arg(a, "call")), pw = arg(a, "pw");
+        if (!ax25::validCall(call)) return err("Not a callsign: " + call);
+        if (!pw.empty() && pw.size() < 6) return err("Use a password of at least 6 characters");
+        std::string keep;
+        size_t p = 0;
+        while (p < cfg.bbsUsers.size()) {
+            size_t e = cfg.bbsUsers.find(',', p);
+            if (e == std::string::npos) e = cfg.bbsUsers.size();
+            std::string it = cfg.bbsUsers.substr(p, e - p);
+            p = e + 1;
+            if (it.empty() || upperTrim(it.substr(0, it.find(':'))) == call) continue;
+            keep += (keep.empty() ? "" : ",") + it;
+        }
+        if (!pw.empty()) {
+            std::string salt = sha256::hex(call + std::to_string(clk::utcMs()) + std::to_string(clk::monoMs())).substr(0, 16);
+            keep += (keep.empty() ? "" : ",") + call + ":" + salt + ":" + sha256::hex(salt + pw);
+        }
+        if (keep.size() > 2000) return err("Too many logins");
+        cfg.bbsUsers = keep;
+        if (!cfg.save(dir_ + "/settings.txt")) return err("Could not save the settings");
+        logLine("BBS: telnet login " + std::string(pw.empty() ? "removed" : "set") + " for " + call);
+        return ok();
+    }
     if (c == "bbslist" || c == "bbsread" || c == "bbspost" || c == "bbskill") {
         if (!bbsActive()) return err(cfg.bbsOn ? "The BBS needs a microSD card" : "The BBS is off (Settings, Packet)");
         if (!bbsLoaded_) bbsTick(clk::monoMs());

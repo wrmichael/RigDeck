@@ -14,6 +14,7 @@ extern "C" void rng_report(void);
 #include "netdiag.h"
 #include "https_srv.h"
 #include "kiss_net.h"
+#include "bbs_telnet.h"
 #include "ui.h"
 #include "clock.h"
 #include "freertos/FreeRTOS.h"
@@ -299,6 +300,7 @@ extern "C" void app_main(void) {
     web_start(s_app);
     peers_start(s_app);
     kiss_start(s_app);
+    bbs_telnet_start(s_app);
     rxstream_start();
 #if CONFIG_IDF_TARGET_ESP32P4
     wifichip_start(s_app);

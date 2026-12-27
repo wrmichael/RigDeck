@@ -39,7 +39,16 @@ public:
     const std::map<int, Msg>& msgs() const { return msgs_; }
     bool post(const std::string& from, const std::string& to, const std::string& subject, const std::string& body, std::string& err);
     bool kill(int n);
-    std::vector<std::string> users() const;     // callsigns connected now
+    std::vector<std::string> users() const;     // callsigns connected now (", net" after those on the network)
+
+    // The same BBS over the network (telnet, bbs_telnet.cpp): a session asks for a callsign and password first,
+    // checked by checkLogin. Text in and out as plain lines ("\n"); the transport handles telnet itself.
+    std::function<bool(const std::string& call, const std::string& pw)> checkLogin;
+    size_t maxNet = 3;
+    int netOpen();                              // a new network session (greeting queued); 0 = too many
+    void netIn(int id, const std::string& text);
+    std::string netTake(int id, bool& closed, bool& hideInput);   // text to send; closed: hang up after it
+    void netDrop(int id);                       // the network connection went away
 
 private:
     struct Session {
@@ -48,7 +57,15 @@ private:
         enum { CMD, SUBJ, BODY } st = CMD;
         std::string to, subj, body;
         bool greeted = false;
+        int netId = 0;                          // 0: an AX.25 link; else a network session
+        std::string netOut;
+        bool netClosed = false, hide = false, lastCr = false;
+        int badTries = 0;
+        enum { LOGIN_CALL, LOGIN_PW, IN } login = IN;
     };
+    int netNext_ = 1;
+    Session* netFind(int id);
+    void netLine(Session& s, const std::string& l);
     std::map<int, Msg> msgs_;
     int next_ = 1;
     std::vector<std::unique_ptr<Session>> ses_;
@@ -59,7 +76,7 @@ private:
     void line(Session& s, const std::string& l);
     void command(Session& s, const std::string& l);
     void prompt(Session& s);
-    void say(Session& s, const std::string& t) { s.link.send(t); }
+    void say(Session& s, const std::string& t) { if (s.netId) s.netOut += t; else s.link.send(t); }
     std::string path(int n) const;
     bool save(const Msg& m);
     std::string now() const;

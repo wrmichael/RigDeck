@@ -1,4 +1,4 @@
-set(srcs "app_main.cpp" "usb_radio.cpp" "net.cpp" "web.cpp" "peers_net.cpp" "kiss_net.cpp" "rxstream.cpp" "speaker.cpp" "gps_module.cpp" "ota.cpp" "memtrace.c" "netdiag.cpp" "https_srv.cpp" "auth.cpp" "rng.c" "crashinfo.c" "stallwd.cpp" "logo_font.c" "lv_mem_psram.c")
+set(srcs "app_main.cpp" "usb_radio.cpp" "net.cpp" "web.cpp" "peers_net.cpp" "kiss_net.cpp" "bbs_telnet.cpp" "rxstream.cpp" "speaker.cpp" "gps_module.cpp" "ota.cpp" "memtrace.c" "netdiag.cpp" "https_srv.cpp" "auth.cpp" "rng.c" "crashinfo.c" "stallwd.cpp" "logo_font.c" "lv_mem_psram.c")
 if(IDF_TARGET STREQUAL "esp32p4")
     # Wi-Fi chip (ESP32-C6 co-processor) version and firmware update over ESP-Hosted
     # (a dependency in idf_component.yml, so its headers are already available here).
@@ -20,7 +20,7 @@ target_compile_options(${COMPONENT_LIB} PRIVATE -Wno-error -Wno-format -Wno-miss
 # Not time-critical, compiled for size: the factory partition (3 MB, written by USB / the web flasher) is nearly full.
 # Compiled for size (3 MB factory partition); not usb_radio, speaker, rxstream, display (audio and drawing paths)
 set_source_files_properties(ctydat.cpp parks_srv.cpp ui.cpp mailer.cpp https_srv.cpp auth.cpp web.cpp net.cpp worklist.cpp ota.cpp
-    app_main.cpp sdlog.cpp wifi_chip.cpp k0dog.cpp peers_net.cpp updcheck.cpp mapfile.cpp kiss_net.cpp netdiag.cpp
+    app_main.cpp sdlog.cpp wifi_chip.cpp k0dog.cpp peers_net.cpp updcheck.cpp mapfile.cpp kiss_net.cpp bbs_telnet.cpp netdiag.cpp
     gps_module.cpp PROPERTIES COMPILE_OPTIONS "-Os")
 # Crash report kept across the restart (crashinfo.c)
 target_link_libraries(${COMPONENT_LIB} INTERFACE "-Wl,--wrap=httpd_register_uri_handler" "-Wl,--wrap=esp_random" "-Wl,--wrap=esp_fill_random" "-Wl,--wrap=esp_panic_handler" "-Wl,--wrap=_esp_error_check_failed" "-Wl,--wrap=esp_restart"

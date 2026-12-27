@@ -189,6 +189,12 @@ public:
     // KISS TNC over TCP (kiss_net.cpp): frames from PC programs, frames heard for them, clients connected.
     void kissFromHost(const std::vector<uint8_t>& frame);
     void kissTake(std::vector<std::vector<uint8_t>>& out);
+    // the BBS over telnet (bbs_telnet.cpp's task): sessions by id; text as plain lines
+    int bbsNetOpen();                                            // 0: BBS off, no logins set, or full
+    void bbsNetIn(int id, const std::string& text);
+    std::string bbsNetTake(int id, bool& closed, bool& hideInput);
+    void bbsNetDrop(int id);
+    bool bbsLoginOk(const std::string& call, const std::string& pw) const;
     std::atomic<int> kissClients{0};          // the K0DOG game is on the microSD card (k0dog.cpp)
     bool freshSettings = false;                    // no settings file at start-up: a new unit
     bool saveSettings() { std::lock_guard<std::mutex> lk(mtx_); return cfg.save(dir_ + "/settings.txt"); }

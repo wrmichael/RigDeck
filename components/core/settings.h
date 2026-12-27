@@ -149,6 +149,8 @@ struct Settings {
     int kissPort = 8001;                 // KISS TNC on TCP for PC programs (0 = off)
     int bbsOn = 0;                       // packet BBS (mailbox) on the microSD card, answering on bbsCall
     std::string bbsCall;                 // BBS call-SSID (empty = the packet call with -1)
+    int bbsTelnet = 0;                   // the BBS over telnet on this TCP port (0 = off; 23 is telnet's own)
+    std::string bbsUsers;                // telnet logins: "CALL:salt:sha256hex(salt+password),..." (no passwords kept)
     long long aprsFreq = 144390000;      // North America; 144.800 in Europe
     int aprsSub = 0;                     // APRS on the radio's second receiver (right USB audio channel) in FT modes:
                                          // 0 off, 1 receive, 2 receive and transmit (FTX-1 SUB, in the FT gaps)

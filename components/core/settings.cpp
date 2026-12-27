@@ -258,6 +258,12 @@ bool Settings::set(const std::string& k, const std::string& v) {
     if (k == "pktTxDelay") return toInt(v, 100, 2000, pktTxDelay);
     if (k == "kissPort") return toInt(v, 0, 65535, kissPort);
     if (k == "bbsOn") return toInt(v, 0, 1, bbsOn);
+    if (k == "bbsTelnet") return toInt(v, 0, 65535, bbsTelnet);
+    if (k == "bbsUsers") {
+        if (v.size() > 2000 || v.find_first_of("\n\r=") != std::string::npos) return false;
+        bbsUsers = v;
+        return true;
+    }
     if (k == "bbsCall") { std::string c = upperTrim(v); if (!c.empty() && !aprs::validCallSsid(c)) return false; bbsCall = c; return true; }
     if (k == "aprsCall") { std::string c = upperTrim(v); if (!c.empty() && !aprs::validCallSsid(c)) return false; aprsCall = c; return true; }
     if (k == "aprsFreq") { long long hz = atoll(v.c_str()); if (hz < 28000000 || hz > 450000000) return false; aprsFreq = hz; return true; }
@@ -352,7 +358,7 @@ std::string Settings::serialize(bool secrets) const {
     I("gpsModule", gpsModule); I("gpsModBaud", gpsModBaud); I("gpsRxPin", gpsRxPin); I("gpsPpsPin", gpsPpsPin);
     I("bright", bright); I("contrast", contrast); I("uiTheme", uiTheme); I("uiMeter", uiMeter); I("uiRotate", uiRotate); I("uiCtl", uiCtl); I("consoleLog", consoleLog); I("betaNotice", betaNotice); S("updSeen", updSeen); I("confirmQso", confirmQso); I("deadman", deadman); S("dnw", dnw); I("prioOn", prioOn); S("prio", prio); I("dxKm", dxKm);
     I("dxOn", dxOn); S("dxWin", dxWin); I("dxGrey", dxGrey); I("dxGreyMin", dxGreyMin);
-    S("pktCall", pktCall); s += "pktFreq=" + std::to_string(pktFreq) + "\n"; I("pktAccept", pktAccept); I("pktTxDelay", pktTxDelay); I("kissPort", kissPort); I("bbsOn", bbsOn); S("bbsCall", bbsCall);
+    S("pktCall", pktCall); s += "pktFreq=" + std::to_string(pktFreq) + "\n"; I("pktAccept", pktAccept); I("pktTxDelay", pktTxDelay); I("kissPort", kissPort); I("bbsOn", bbsOn); S("bbsCall", bbsCall); I("bbsTelnet", bbsTelnet); if (secrets) S("bbsUsers", bbsUsers);
     S("aprsCall", aprsCall); s += "aprsFreq=" + std::to_string(aprsFreq) + "\n"; I("aprsBeaconMin", aprsBeaconMin); I("aprsSmart", aprsSmart); I("aprsSbFast", aprsSbFast); I("aprsSbSlow", aprsSbSlow);
     I("aprsSbLow", aprsSbLow); I("aprsSbHigh", aprsSbHigh); I("aprsSbTurn", aprsSbTurn); I("aprsSbMinTurn", aprsSbMinTurn); I("aprsTrail", aprsTrail); I("aprsTrack", aprsTrack); I("aprsTrackKeep", aprsTrackKeep);
     I("aprsSub", aprsSub); S("aprsSym", aprsSym); S("aprsComment", aprsComment);

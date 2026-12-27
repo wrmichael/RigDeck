@@ -189,6 +189,10 @@ roadmap) and Claude Code on Wayne's PC (builds, flashing, crash lookups). Both p
   RF gain per band+mode (pwrMem), FT8/FT4 multi-answer (ftMulti, off by default), stuck-PTT guard (civ.cpp
   radioSaysTx). .89's "stuck in TX" was the Xiegu's own VOX keyed by USB audio (Wayne set it to MIC), not RigDeck.
   Cases in case/esp32-p4-nano and case/esp32-p4-7b-deep-shell-power (not yet printed).
+- **1.1.103-beta (PC session, 2026-12-26): the BBS over telnet** (Wayne: "Telnet now, SSH later"; logins callsign +
+  password). bbs.cpp network sessions (netOpen/netIn/netTake/netDrop), main/bbs_telnet.cpp, settings bbsTelnet /
+  bbsUsers (salted SHA-256, components/core/sha256.cpp; not in the web JSON), web command bbsuser. Tried on .53
+  (port 2323), then set back off. **SSH later: Wayne chose an own small server on mbedTLS (stays MIT), not wolfSSH (GPL).**
 - **Next (Wayne, 2026-12-26): games in packet BBS mode.** Engines in firmware, games on the card (RigDeck/games):
   blackjack and video poker built in; Scott Adams .dat (ScottFree format) and Z-machine v3/v5/v8 story files that
   users copy on (RigDeck ships none); several players at once, SAVE/RESTORE per callsign on the card.

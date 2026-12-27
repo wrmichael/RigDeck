@@ -452,6 +452,11 @@ table.imp th{color:var(--dim);font-weight:500}
         <textarea id="bbBody" rows="5" maxlength="3000" style="width:100%;margin-top:6px;font-family:var(--mono)" placeholder="Message"></textarea>
         <button type="button" class="pri" id="bbPost">Post</button>
       </details>
+      <details style="margin-top:8px"><summary>Telnet logins (the BBS on the home network)</summary>
+        <div id="btNote" class="dim" style="margin:6px 0"></div>
+        <div id="btList" style="margin-bottom:6px"></div>
+        <div class="row" style="flex-wrap:wrap;gap:8px"><input id="btCall" placeholder="Callsign" maxlength="6" style="width:110px;text-transform:uppercase"><input id="btPw" type="password" placeholder="Password (6 or more)" autocomplete="new-password" style="width:200px"><button type="button" id="btSet">Set login</button></div>
+      </details>
     </div>
   </div>
   <div class="pan" style="margin-bottom:10px">
@@ -636,6 +641,7 @@ table.imp th{color:var(--dim);font-weight:500}
       <label for="s_kissPort">KISS TNC TCP port (0 = off)</label><input id="s_kissPort" inputmode="numeric" placeholder="8001">
       <label for="s_bbsOn">Packet BBS (mailbox on the microSD card)</label><select id="s_bbsOn"><option value="0">Off</option><option value="1">On (answers with Enable TX on)</option></select>
       <label for="s_bbsCall">BBS call-SSID (empty = packet call with -1)</label><input id="s_bbsCall" maxlength="9" style="text-transform:uppercase" placeholder="AC9HP-1">
+      <label for="s_bbsTelnet">BBS over telnet, TCP port (0 = off; logins are set in the Packet page's BBS box)</label><input id="s_bbsTelnet" inputmode="numeric" placeholder="0">
     </div>
   </div>
   <div class="setsub hide" data-st="log">
@@ -1306,12 +1312,22 @@ function bbState(b){
   if(!b)return;
   $("bbNote").textContent=b.on?`Stations connect to ${b.call} (with Enable TX on). ${b.count} message${b.count===1?"":"s"}${b.users.length?" · connected now: "+b.users.join(", "):""}. Commands for users: ? L LM LB R n RM S call SB ALL K n I J B.`:b.note==="off"?"The BBS is off. Turn it on in Settings, Packet.":"BBS: "+b.note;
   $("bbBox").hidden=!b.on;BB.on=b.on;
+  const lg=b.logins||[];
+  $("btNote").textContent=b.telnet?`Telnet on port ${b.telnet}: telnet ${location.hostname}${b.telnet===23?"":" "+b.telnet}, then a callsign and password below.${lg.length?"":" No logins yet: nobody can log in."}`:"Telnet is off: set a port in Settings, Packet (23 is telnet's usual port).";
+  const key=lg.join(",");
+  if(key!==BB.lg){BB.lg=key;$("btList").innerHTML=lg.map(c=>`<span style="display:inline-flex;gap:4px;align-items:center;margin:0 10px 4px 0">${bbEsc(c)} <button type="button" data-u="${bbEsc(c)}">Remove</button></span>`).join("")||'<span class="dim">No logins</span>';}
   if(b.on&&b.count!==BB.count){BB.count=b.count;bbLoad();}
 }
 async function bbLoad(){
   const j=await cmd("bbslist");if(!j||!j.msgs)return;
   $("bbList").innerHTML=j.msgs.map(m=>`<tr><td>${m.n}</td><td>${bbEsc(m.to)}</td><td>${bbEsc(m.from)}</td><td>${bbEsc(m.date)}</td><td><a href="#" data-r="${m.n}">${bbEsc(m.subj||"(no subject)")}</a>${m.read||/^(ALL|QST|CQ)$/.test(m.to)?"":" <span class=\"dim\">unread</span>"}</td><td><button type="button" data-k="${m.n}">Kill</button></td></tr>`).join("")||'<tr><td colspan="6" class="dim">No messages</td></tr>';
 }
+$("btSet").onclick=async()=>{
+  const call=$("btCall").value.trim().toUpperCase(),pw=$("btPw").value;
+  if(!call||pw.length<6){banner("A callsign and a password of 6 or more characters");return;}
+  const j=await cmd("bbsuser",{call,pw});if(j&&j.ok){$("btPw").value="";banner("Login set for "+call);}
+};
+$("btList").onclick=async e=>{const c=e.target.dataset.u;if(c&&confirm("Remove the telnet login for "+c+"?"))await cmd("bbsuser",{call:c,pw:""});};
 $("bbList").onclick=async e=>{
   const r=e.target.dataset.r,k=e.target.dataset.k;
   if(r){e.preventDefault();const j=await cmd("bbsread",{n:r});if(j&&j.ok){$("bbRead").hidden=false;$("bbRead").textContent=j.body;}}
