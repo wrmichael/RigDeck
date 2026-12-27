@@ -173,14 +173,20 @@ module cover() {
         // vents below the speaker, clear of the callsign (it is cut there; before 2026-12-27 they ran through it)
         hexgrid(-70, -30, 18, -20, FD - 1, cover_t + 2, callsign != "" ? (spk[0] + spk[2]) / 2 - call_w / 2 - 5 : 999, -34,
                 callsign != "" ? (spk[0] + spk[2]) / 2 + call_w / 2 + 5 : -999, -20);
-        translate([-3.3, 50, FD - 1]) cylinder(h = cover_t + 2, d = 12);                         // keyhole (wall mount)
+        // keyhole (wall mount), with a slot both ways: the screen can be turned (Settings, Orientation), so the case
+        // hangs either edge up (Wayne, 2026-12-27)
+        translate([-3.3, 50, FD - 1]) cylinder(h = cover_t + 2, d = 12);
         translate([-3.3 - 2.75, 50, FD - 1]) cube([5.5, 16.6, cover_t + 2]);
+        translate([-3.3 - 2.75, 50 - 16, FD - 1]) cube([5.5, 16, cover_t + 2]);
         // battery door: the opening, a 1 mm step round it for the door, a slot at the +y end for the door's tongue
         door_opening(FD - 7, depth + 1, 0);
         door_opening(depth - 1, depth + 1, door_step);
         translate([(batt[0] + batt[2]) / 2 - 8, batt[3] - 0.01, FD - 1.2]) cube([16, 1.6, 1.21]);
-        if (callsign != "") translate([(spk[0] + spk[2]) / 2, -27, depth - 0.6])
-            mirror([0, 1, 0]) linear_extrude(0.7) text(callsign, size = min(call_h, call_w * 10 / max(1, aw_width(callsign))), font = "Audiowide", halign = "center", valign = "center");
+        // the callsign twice, one along each long edge and turned to it, so one reads upright whichever edge is up
+        // (mirrored here because of fixm, to read right on the finished case)
+        if (callsign != "") for (c = [[(spk[0] + spk[2]) / 2, -27, 0], [-32, 69.5, 180]]) translate([c[0], c[1], depth - 0.6])
+            rotate([0, 0, c[2]]) mirror([0, 1, 0]) linear_extrude(0.7)
+                text(callsign, size = min(call_h, call_w * 10 / max(1, aw_width(callsign))), font = "Audiowide", halign = "center", valign = "center");
         // wire notches in the pocket ribs, toward the board's speaker and battery connectors (-y side)
         translate([-54, spk[1] - 2.1, FD - 6.1]) cube([4, 2.2, 6.2]);
         translate([40, batt[1] - 2.1, FD - 4.1]) cube([4, 2.2, 4.2]);

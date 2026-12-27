@@ -13,7 +13,9 @@ are not measured; print the two test pieces first.
   (Waveshare's drawing): each is a tongue cut free on three sides, with a nub inside that presses the board's button.
 - **Back cover** (`rigdeck-7b-backload-cover-*.stl`): snaps onto the frame with six tabs, no screws. Four posts press
   the screen module forward at its mounting points. A screw can still go through each post if you want it tighter.
-  The cover has the speaker pocket and grille, vents, a keyhole for a wall hook, and your callsign.
+  The cover has the speaker pocket and grille, vents, a keyhole for a wall hook (slotted both ways, so the case hangs
+  either edge up: the screen can be turned in Settings, Orientation), and your callsign along both long edges, one
+  turned each way, so one reads upright whichever edge is up.
 - **Battery door** (`rigdeck-7b-backload-door.stl`): over the battery pocket (LP103665, 65 x 36 x 10 mm). A tongue at
   one end goes under the cover, and a latch at the other end clicks under the opening's edge. Lift it at the finger
   notch to change the battery without taking the cover off.
