@@ -1,5 +1,13 @@
 # Changes
 
+## 1.1.109-beta
+- Find my park (Wayne): a button in Parks near here (touch screen: Settings, Station, Parks near; web page: Settings,
+  Station) asks which park you are in at any time, also with plain CQ, without switching CQ POTA off and on.
+- Without a GPS fix RigDeck no longer picks a park by itself (Wayne: "may not always have a GPS"): the fixed
+  position is usually home and a grid square's centre can be tens of km off, so it always asks, with the closest
+  parks to that position and none ticked, and says where the position came from. For parks a GPS fix now comes
+  first, before the fixed position (APRS still uses the fixed position first).
+
 ## 1.1.108-beta
 - CQ POTA / CQ WWFF finds the park you are in (Wayne): when "Call CQ as" is set to POTA or WWFF, and when the log is
   cleared while it is, RigDeck looks up the parks closest to its position. One park within the new setting "the

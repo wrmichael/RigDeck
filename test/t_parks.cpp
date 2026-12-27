@@ -130,6 +130,20 @@ int main() {
         CHECK(a.cfg.mySigInfo == "KFF-2274" && a.cfg.mySig == "WWFF");
         a.parkFound(1, {}, "no WWFF list on the card");
         CHECK(a.cfg.mySigInfo == "KFF-2274");
+        // no GPS fix: never set by itself, asked with nothing ticked, saying where the position came from
+        a.parkFound(1, {{"KFF-9999", "Near", "K-IN", 0.2, false}}, "", false, "grid EM79");
+        a.uiState(u);
+        CHECK(u.parkAsk == 1 && !u.parkExact && u.parkWhere == "grid EM79" && u.parkList.size() == 1 && !u.parkList[0].on);
+        CHECK(a.cfg.mySigInfo == "KFF-2274");
+        CHECK(a.stateJson(0, 0, false).find("\"exact\":false,\"where\":\"grid EM79\"") != std::string::npos);
+        a.command("parkset", {{"refs", "KFF-9999"}});
+        CHECK(a.cfg.mySigInfo == "KFF-9999" && a.cfg.mySig == "WWFF");
+        // Find my park with plain CQ: POTA's list, the answer taken
+        a.command("set", {{"cqTag", ""}});
+        size_t n0 = asked.size();
+        CHECK(a.command("parklook", {}).find("\"ok\":true") != std::string::npos && asked.size() == n0 + 1 && asked.back() == 0);
+        a.parkFound(0, {{"US-1234", "Fort Park", "US-IN", 0.3, false}}, "");
+        CHECK(a.cfg.mySigInfo == "US-1234" && a.cfg.mySig == "POTA");
     }
 
     if (const char* real = getenv("PARKS_CSV")) {

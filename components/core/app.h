@@ -104,6 +104,8 @@ public:
         int parkAsk = -1;                                      // which park? -1 none, else 0 POTA / 1 WWFF: pick from parkList
         std::vector<ParkCand> parkList;                        // the closest parks, those within reach ticked
         uint32_t parkSeq = 0;                                  // +1 at each new question
+        bool parkExact = true;                                 // position from GPS; else parkWhere says from where
+        std::string parkWhere;
         std::string askTag, askRef;
         int rptN = 0, rptOf = 0;                                 // a CW macro repeating: sent so far / in all
         int mode = 0, op = 0, rmode = -1, data = -1, wpm = -1, smeter = 0, po = 0, swr = 0, alc = 0, comp = 0, vd = 0, idd = 0;
@@ -314,7 +316,12 @@ public:
     // (prog: 0 POTA, 1 WWFF) and answers through parkFound, from its own task.
     std::function<void(int prog)> parkLookup;
     // hits closest first; why: "" or why there is no list (no file, no position)
-    void parkFound(int prog, const std::vector<ParkCand>& hits, const std::string& why);
+    // exact: the position is a GPS fix. Without one (a fixed position, the grid's centre) RigDeck never picks a
+    // park by itself: it asks, saying where its position came from (where).
+    void parkFound(int prog, const std::vector<ParkCand>& hits, const std::string& why, bool exact = true, const std::string& where = "");
+    // Where we are, for parks: a GPS fix from the last 10 minutes first (2), else the fixed position or the grid's
+    // centre (1: rough), else none (0).
+    int parkPos(double& lat, double& lon, std::string& src) const;
     int mode() const { return mode_.load(); }
 
 private:
@@ -661,6 +668,9 @@ private:
     int parkAsk_ = -1;                               // a park question open (0 POTA, 1 WWFF), its list
     std::vector<ParkCand> parkList_;
     uint32_t parkSeq_ = 0;
+    int parkWant_ = -1;                              // the programme of the lookup asked for last
+    bool parkExact_ = true;
+    std::string parkWhere_;
     void parkCheck(const char* why);                 // CQ POTA / WWFF set: look up the park we are in
     void parkSet(int prog, const std::vector<std::string>& refs, const char* how);
     int64_t lateLogSlot_ = -1, connMono_ = 0, modeCheckAt_ = 0, aprsModeNag_ = 0;

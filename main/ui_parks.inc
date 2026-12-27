@@ -60,6 +60,10 @@ void onPkClose(lv_event_t*) {
     lv_obj_add_flag(pkBox, LV_OBJ_FLAG_HIDDEN);
     if (pkTimer) { lv_timer_delete(pkTimer); pkTimer = nullptr; }
 }
+void onPkFind(lv_event_t*) {                               // the park question, now (also with plain CQ)
+    int prog = ui_parks_view_fn ? ui_parks_view_fn().prog : parks::POTA;
+    if (cmd("parklook", {{"prog", prog == parks::WWFF ? "wwff" : "pota"}})) note("Looking for the park you are in ...");
+}
 void onPkGet(lv_event_t*) { if (ui_parks_get_fn) ui_parks_get_fn(); else note("Download the park list from the web page"); }
 
 void onParksOpen(lv_event_t*) {
@@ -69,8 +73,9 @@ void onParksOpen(lv_event_t*) {
         lv_obj_add_flag(pkBox, LV_OBJ_FLAG_CLICKABLE);
         lv_obj_t* hd = box(pkBox, 0, 0, W, 64, PAN);
         button(hd, 10, 8, 104, 48, LV_SYMBOL_LEFT " Back", onPkClose);
-        label(hd, 128, 18, f20, AMB, "Parks near here");
-        button(hd, W - 210, 8, 200, 48, LV_SYMBOL_DOWNLOAD " Download list", onPkGet);
+        label(hd, 128, 18, f20, AMB, TALL ? "Parks" : "Parks near here");
+        button(hd, W - (TALL ? 160 : 210), 8, TALL ? 150 : 200, 48, TALL ? LV_SYMBOL_DOWNLOAD " Download" : LV_SYMBOL_DOWNLOAD " Download list", onPkGet);
+        button(hd, W - (TALL ? 330 : 430), 8, TALL ? 160 : 210, 48, LV_SYMBOL_GPS " Find my park", onPkFind);
         pkStatus = label(pkBox, 14, 72, f16, DIM, "");
         lv_obj_set_width(pkStatus, W - 28);
         lv_label_set_long_mode(pkStatus, LV_LABEL_LONG_MODE_WRAP);
@@ -166,7 +171,9 @@ void parkAskRefresh(const App::UiState& s) {
     int m = g_app->cfg.parkNear;
     snprintf(near, sizeof near, m >= 1000 ? "%.1f km" : "%.0f m", m >= 1000 ? m / 1000.0 : (double)m);
     const char* pn = s.parkAsk == 1 ? "WWFF" : "POTA";
-    setText(paText, within > 1 ? std::string("CQ ") + pn + ": " + num(within) + " parks within " + near +
+    if (!s.parkExact) setText(paText, std::string("CQ ") + pn + ": no GPS fix, so these are the parks closest to the " + s.parkWhere +
+                                          ". Tick the one(s) you are in, then Use. Keep leaves the Reference as it is.");
+    else setText(paText, within > 1 ? std::string("CQ ") + pn + ": " + num(within) + " parks within " + near +
                                      " (a two-fer?). All are ticked: untick the ones you are not in, then Use."
                                : std::string("CQ ") + pn + ": no park within " + near +
                                      ". The closest are below: tick the one(s) you are in, then Use. Keep leaves the Reference as it is.");

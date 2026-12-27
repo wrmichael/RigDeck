@@ -123,7 +123,7 @@ static void find() {
     v.prog = prog;
     v.haveFile = have;
     v.fileTime = have ? (gotAt(prog) ? gotAt(prog) : (int64_t)st.st_mtime) : 0;
-    v.havePos = s_app->myPos(lat, lon, src);
+    v.havePos = s_app->parkPos(lat, lon, src) > 0;
     v.posSrc = src;
     v.lat = lat; v.lon = lon;
     if (have && v.havePos) v.near = parks::nearest(p, lat, lon, 8, &v.total);
@@ -135,10 +135,10 @@ static void find() {
 // App's question (CQ POTA / WWFF set, a new log): the 10 closest parks of that programme. The answer is handed to App
 // from a short task on an internal stack: setting the reference saves the settings to flash, which a PSRAM stack
 // (this task's) must not do.
-struct LookAnswer { int prog; std::vector<App::ParkCand> hits; std::string why; };
+struct LookAnswer { int prog; std::vector<App::ParkCand> hits; std::string why; bool exact = true; std::string where; };
 static void answerTask(void* arg) {
     LookAnswer* a = (LookAnswer*)arg;
-    s_app->parkFound(a->prog, a->hits, a->why);
+    s_app->parkFound(a->prog, a->hits, a->why, a->exact, a->where);
     delete a;
     vTaskDelete(nullptr);
 }
@@ -150,10 +150,13 @@ static void lookup(int prog) {
     struct stat st;
     if (p.empty()) a->why = "needs a microSD card";
     else if (stat(p.c_str(), &st) != 0) a->why = std::string("no ") + pn + " list on the card yet: download it (Settings, Station, Parks near here)";
-    else if (!s_app->myPos(lat, lon, src)) a->why = "no position (GPS, fixed position or grid)";
-    else
+    else if (int q = s_app->parkPos(lat, lon, src); q == 0) a->why = "no position (GPS, fixed position or grid)";
+    else {
+        a->exact = q == 2;
+        a->where = src;
         for (const auto& h : parks::nearest(p, lat, lon, 10))
             a->hits.push_back({h.p.ref, h.p.name, h.p.loc, h.km, false});
+    }
     if (xTaskCreate(answerTask, "parkans", 4096, a, 3, nullptr) != pdPASS) {
         ESP_LOGW(TAG, "could not answer the park question (short of memory)");
         delete a;
@@ -197,7 +200,7 @@ static void task(void*) {
         }
         double lat, lon;
         std::string src;
-        bool pos = s_app->myPos(lat, lon, src);
+        bool pos = s_app->parkPos(lat, lon, src) > 0;
         int prog = viewProg();
         std::string p = path(prog);
         struct stat st;

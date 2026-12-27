@@ -3620,9 +3620,13 @@ std::string App::command(const std::string& c, const std::map<std::string, std::
         parkSet(prog, refs, "chosen");
         return ok();
     }
-    if (c == "parklook") {                                           // look up the park again (button)
-        if (parkProg(cfg.cqTag) < 0) return err("Set CQ POTA or CQ WWFF first");
-        parkCheck("asked");
+    if (c == "parklook") {                                           // "Find my park" (button): prog=wwff|pota, else CQ's, else POTA
+        std::string p = arg(a, "prog");
+        int prog = p == "wwff" ? 1 : p == "pota" ? 0 : parkProg(cfg.cqTag) >= 0 ? parkProg(cfg.cqTag) : 0;
+        if (!parkLookup) return err("no park list on this RigDeck");
+        parkWant_ = prog;
+        logLine(std::string("parks: Find my park (") + (prog == 1 ? "WWFF" : "POTA") + ")");
+        parkLookup(prog);
         return ok();
     }
     if (c == "bootask") {                                            // power-up question: back to plain CQ?
@@ -3879,6 +3883,7 @@ static int parkProg(const std::string& tag) { return tag == "POTA" ? 0 : tag == 
 void App::parkCheck(const char* why) {                // (mtx_ held)
     int prog = parkProg(cfg.cqTag);
     if (prog < 0 || !parkLookup) return;
+    parkWant_ = prog;
     logLine(std::string("parks: CQ ") + cfg.cqTag + " (" + why + "): looking up the park we are in");
     parkLookup(prog);
 }
@@ -3894,9 +3899,14 @@ void App::parkSet(int prog, const std::vector<std::string>& refs, const char* ho
     status((refs.size() > 1 ? "Parks " : "Park ") + j + " (" + cfg.mySig + ") logged with every contact");
 }
 
-void App::parkFound(int prog, const std::vector<ParkCand>& hits, const std::string& why) {
+int App::parkPos(double& lat, double& lon, std::string& src) const {
+    if (gpsPosMono_ && clk::monoMs() - gpsPosMono_ < 600000) { lat = gpsLat_; lon = gpsLon_; src = gpsSrc_; return 2; }
+    return aprsMyPos(lat, lon, src) ? 1 : 0;
+}
+
+void App::parkFound(int prog, const std::vector<ParkCand>& hits, const std::string& why, bool exact, const std::string& where) {
     std::lock_guard<std::mutex> lk(mtx_);
-    if (parkProg(cfg.cqTag) != prog) return;          // CQ changed meanwhile
+    if (prog != parkWant_) return;                    // another lookup asked for since (CQ changed)
     const char* pn = prog == 1 ? "WWFF" : "POTA";
     if (hits.empty()) {
         status(std::string("CQ ") + pn + ": no park found" + (why.empty() ? "" : ": " + why) + ". Set the reference by hand (Settings).");
@@ -3906,10 +3916,13 @@ void App::parkFound(int prog, const std::vector<ParkCand>& hits, const std::stri
     std::vector<ParkCand> list = hits;
     if (list.size() > 10) list.resize(10);
     int within = 0;
-    for (auto& h : list) { h.on = h.km * 1000 <= cfg.parkNear; within += h.on; }
-    char b[160];
-    snprintf(b, sizeof b, "parks: %d %s park(s) within %d m; closest %s %.1f km", within, pn, cfg.parkNear, list[0].ref.c_str(), list[0].km);
+    for (auto& h : list) { h.on = exact && h.km * 1000 <= cfg.parkNear; within += h.on; }
+    char b[200];
+    snprintf(b, sizeof b, "parks: %d %s park(s) within %d m; closest %s %.1f km%s%s", within, pn, cfg.parkNear, list[0].ref.c_str(), list[0].km,
+             exact ? "" : "; no GPS fix, position: ", exact ? "" : where.c_str());
     logLine(b);
+    parkExact_ = exact;
+    parkWhere_ = where;
     if (within == 1) {                                // the one we are in: set it, no question
         std::vector<std::string> one;
         for (auto& h : list) if (h.on) one.push_back(h.ref);
@@ -3947,7 +3960,7 @@ void App::uiState(UiState& u) {
     u.slotLen = (int)L; u.slotT = (int)(u.utc % L);
     u.txEn = seq.txEnabled; u.txOn = txState_ == ST_TX; u.tune = tuneReq_; u.wd = watchdogTripped_; u.rf = rfTripped_;
     u.askCq = askCq_; u.askLog = askLog_ && logCount_ > 0; u.askTag = cfg.cqTag; u.askRef = cfg.mySigInfo;
-    u.parkAsk = parkAsk_; u.parkSeq = parkSeq_;
+    u.parkAsk = parkAsk_; u.parkSeq = parkSeq_; u.parkExact = parkExact_; u.parkWhere = parkWhere_;
     if (parkAsk_ >= 0) u.parkList = parkList_; else u.parkList.clear();
     u.waitNext = seq.waitNext;
     u.txMsg = seq.txMsg; u.txPar = seq.txParity; u.txFreq = cfg.txFreq; u.tries = seq.retries;
@@ -4244,7 +4257,8 @@ std::string App::stateJson(uint32_t sinceDecode, uint32_t sincePsk, bool withCfg
     if (askCq_ || (askLog_ && logCount_ > 0))                           // power-up questions still open
         o += std::string(",\"ask\":{\"cq\":") + jbool(askCq_) + ",\"tag\":" + jstr(cfg.cqTag) + ",\"ref\":" + jstr(cfg.mySigInfo) + ",\"log\":" + jnum(askLog_ ? logCount_ : 0) + "}";
     if (parkAsk_ >= 0) {                                               // which park? (CQ POTA / WWFF)
-        o += std::string(",\"parkAsk\":{\"prog\":") + jstr(parkAsk_ == 1 ? "WWFF" : "POTA") + ",\"near\":" + jnum(cfg.parkNear) + ",\"seq\":" + jnum((int64_t)parkSeq_) + ",\"list\":[";
+        o += std::string(",\"parkAsk\":{\"prog\":") + jstr(parkAsk_ == 1 ? "WWFF" : "POTA") + ",\"near\":" + jnum(cfg.parkNear) + ",\"seq\":" + jnum((int64_t)parkSeq_) +
+             ",\"exact\":" + jbool(parkExact_) + ",\"where\":" + jstr(parkWhere_) + ",\"list\":[";
         for (size_t i = 0; i < parkList_.size(); i++) {
             char km[16]; snprintf(km, sizeof km, "%.2f", parkList_[i].km);
             o += std::string(i ? "," : "") + "{\"ref\":" + jstr(parkList_[i].ref) + ",\"name\":" + jstr(parkList_[i].name) + ",\"loc\":" + jstr(parkList_[i].loc) +

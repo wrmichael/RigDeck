@@ -525,10 +525,10 @@ table.imp th{color:var(--dim);font-weight:500}
     <p class="hint">The callsign and grid go into every message and log entry. Operator, park reference and programme go into the ADIF log; "Call CQ as" adds a tag to your CQ (CQ POTA, CQ DX).</p>
     <h3 style="margin:14px 0 4px">Parks near here (<span id="pkProg">POTA</span>)</h3>
     <p class="hint" id="pkInfo">…</p>
-    <div class="row"><button type="button" id="pkGet">Download POTA's list on the RigDeck</button><button type="button" id="pkGetW">Download WWFF's list</button><button type="button" id="pkFileBtn">Upload all_parks_ext.csv or wwff_directory.csv …</button><input type="file" id="pkFile" accept=".csv,text/csv" hidden><button type="button" id="pkFind">Look again</button><span id="pkMsg" class="hint"></span></div>
+    <div class="row"><button type="button" id="pkGet">Download POTA's list on the RigDeck</button><button type="button" id="pkGetW">Download WWFF's list</button><button type="button" id="pkFileBtn">Upload all_parks_ext.csv or wwff_directory.csv …</button><input type="file" id="pkFile" accept=".csv,text/csv" hidden><button type="button" id="pkFind">Look again</button><button type="button" id="pkMine">Find my park</button><span id="pkMsg" class="hint"></span></div>
     <table id="pkTab" style="margin-top:6px"></table>
     <p class="hint">Two lists, kept on the microSD card: POTA's (pota.app/all_parks_ext.csv, about 11 MB) and WWFF's directory (wwff.co/wwff-data/wwff_directory.csv, about 25 MB). The RigDeck downloads them over the home network, or download one in this browser and upload it here; "Park lists updated" downloads the lists on the card again after that many days, while on the home network. The list shown is WWFF's while CQ WWFF is set, else POTA's. The position is the GPS fix, else the fixed position (APRS settings), else the grid square. Use sets the park reference and the programme.<br>
-    When "Call CQ as" is set to POTA or WWFF, and when the log is cleared while it is, the RigDeck looks for the park you are in: one park within the distance above is set as the reference by itself; with several (a two-fer) or none, it asks, with the parks to tick.</p>
+    When "Call CQ as" is set to POTA or WWFF, and when the log is cleared while it is, the RigDeck looks for the park you are in (or press Find my park): one park within the distance above is set as the reference by itself; with several (a two-fer) or none, it asks, with the parks to tick. Without a GPS fix (the position is then the fixed position or the grid square's centre, which can be far off) it always asks.</p>
   </div>
   <div class="setsub hide" data-st="radio">
     <h3>Radio</h3>
@@ -967,7 +967,7 @@ function render(){
    let h="";
    if(a&&a.cq)h=`Still set up for the park: ${a.tag?"CQ "+esc(a.tag):"plain CQ"}${a.ref?", reference "+esc(a.ref)+" logged with every contact":""}. Back to plain CQ, without a reference? <button data-ask="cq" data-v="yes">Plain CQ</button> <button data-ask="cq" data-v="no">Keep</button>`;
    else if(S.parkAsk){const q=S.parkAsk,n=q.list.filter(p=>p.on).length,d=q.near>=1000?(q.near/1000)+" km":q.near+" m";
-     h=`<div style="margin-bottom:6px"><b>Which park are you in?</b> CQ ${esc(q.prog)}: ${n>1?n+" parks within "+d+" (a two-fer?). All are ticked: untick the ones you are not in.":"no park within "+d+". Tick the one(s) you are in."}</div>`+
+     h=`<div style="margin-bottom:6px"><b>Which park are you in?</b> CQ ${esc(q.prog)}: ${!q.exact?"no GPS fix, so these are the parks closest to the "+esc(q.where)+". Tick the one(s) you are in.":n>1?n+" parks within "+d+" (a two-fer?). All are ticked: untick the ones you are not in.":"no park within "+d+". Tick the one(s) you are in."}</div>`+
        q.list.map((p,i)=>`<label style="display:block;margin:2px 0"><input type="checkbox" data-pk="${esc(p.ref)}"${p.on?" checked":""}> <b>${esc(p.ref)}</b> ${esc(p.name)} <span class="hint">${p.km<10?p.km.toFixed(1):Math.round(p.km)} km ${esc(p.loc)}</span></label>`).join("")+
        `<div style="margin-top:6px"><button data-pkuse="1">Use</button> <button data-pkuse="0">Keep the reference as it is</button></div>`;
      h=`<!--${q.seq}-->`+h;}
@@ -1645,6 +1645,7 @@ async function pkLoad(){
 $("pkGet").onclick=async()=>{$("pkMsg").textContent="";await fetch("/api/parks",{method:"POST",body:new URLSearchParams({a:"get",prog:"pota"})});pkTimer=setTimeout(pkLoad,1500);};
 $("pkGetW").onclick=async()=>{$("pkMsg").textContent="";await fetch("/api/parks",{method:"POST",body:new URLSearchParams({a:"get",prog:"wwff"})});pkTimer=setTimeout(pkLoad,1500);};
 $("pkFind").onclick=async()=>{await fetch("/api/parks",{method:"POST",body:new URLSearchParams({a:"find"})});pkTimer=setTimeout(pkLoad,2500);};
+$("pkMine").onclick=()=>cmd("parklook",{prog:($("pkProg").textContent==="WWFF"?"wwff":"pota")});   // the park question, now
 $("pkFileBtn").onclick=()=>$("pkFile").click();
 $("pkFile").onchange=async()=>{
   const f=$("pkFile").files[0];$("pkFile").value="";if(!f)return;
