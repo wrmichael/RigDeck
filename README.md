@@ -122,8 +122,8 @@ makes the STL or the OpenSCAD file in the browser):
   LP103665 3000 mAh battery and the speaker that comes with the board. microSD and USB-A/USB-C access, prints with
   no supports, four 8-12 mm button-head screws; parametric OpenSCAD source included.
 - [case/esp32-p4-wifi6-dev-kit](case/esp32-p4-wifi6-dev-kit) for Waveshare's ESP32-P4-WIFI6-DEV-KIT (four USB-A
-  ports), base and lid with an engraved callsign, made by a script. Not yet test-fitted on a board, and RigDeck has
-  no build for that board yet.
+  ports): the board sits on pins, the lid snaps on and holds it down (no screws). Not yet test-fitted on a board,
+  and RigDeck has no build for that board yet.
 
 ## IC-705
 

@@ -66,7 +66,7 @@ sw_lever     = [1.6, 2.0];  // GUESS: lever size (along the wall, height): the f
 stem         = [4, 3];      // nub through the wall slot (along y, height z)
 plate        = [16, 11, 1.6];   // slider plate (along y, height z, thickness)
 pwr_r        = 1;     // slot corner radius
-part         = "shell";   // "shell" or "slider"
+part         = "shell";   // "shell", "slider" or "both" (the shell with the slider beside it, one plate)
 test_piece   = false; // true = only the +X end of the shell (USB slot + power switch opening), a short fit-test print
 
 // ---------------- fixed geometry (measured from the original STL / board) ----------------
@@ -223,6 +223,7 @@ module slider() {
 }
 
 if (part == "slider") translate([0, 0, plate[1] / 2]) rotate([90, 0, 0]) slider();   // printed on its long edge: no overhangs
+else if (part == "both") { shell(); translate([0, oy0 - 12, plate[1] / 2]) rotate([90, 0, 0]) slider(); }   // one plate: the slider beside the shell
 else if (test_piece)   // the +X end only: 14 mm of the wall with the USB slot and the power switch opening, on its back
     intersection() { shell(); translate([ox1-14, oy0-1, -1]) cube([15, oy1-oy0+2, case_depth+2]); }
 else shell();

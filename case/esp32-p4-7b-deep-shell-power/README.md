@@ -27,5 +27,7 @@ piece and the slider first.
 | `rigdeck-7b-power-slider.stl` | The slider. Prints on its long edge. |
 | `rigdeck-7b-back-shell-deep-pwr.stl` | The whole shell. |
 | `rigdeck-7b-back-shell-deep-pwr-plain.stl` | The whole shell without a callsign. |
-| `rigdeck-back-shell-deep-pwr.scad` | OpenSCAD source (`test_piece = true`: fit-test piece; `part = "slider"`: the slider). |
+| `rigdeck-7b-back-shell-deep-pwr-with-slider.stl` | The shell and the slider on one plate. |
+| `rigdeck-7b-back-shell-deep-pwr-with-slider-plain.stl` | The same, without a callsign. |
+| `rigdeck-back-shell-deep-pwr.scad` | OpenSCAD source (`test_piece = true`: fit-test piece; `part = "slider"`: the slider; `part = "both"`: shell and slider on one plate). |
 | `Audiowide-Regular.ttf` | The callsign font (SIL Open Font License), used by the `.scad` file. |

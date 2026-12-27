@@ -27,7 +27,11 @@ test pieces first: they also show whether the snap is too tight or too loose (`s
 | `rigdeck-nano-case.scad` | OpenSCAD source; `part` = `base`, `lid`, `both`, `test_base` or `test_lid`. |
 | `Audiowide-Regular.ttf` | The callsign font (SIL Open Font License), used by the `.scad` file. |
 
-- Base: the board on four 5 mm posts (M2.5 self-tapping screws). USB-C wall: USB-C above the board, two slots for
+- Base: the board on four 5 mm posts, snapped in with no screws: a pin on each post goes through the board's
+  mounting hole, two lips on the west wall hold one edge and two clips the other. Put the board in west edge first,
+  under the lips, then press the other edge down until the clips click over it; to take it out, push the clips
+  toward the speaker. Not yet printed: the pins' size (`pin_d`, 2.3 mm) and the clips are estimates.
+  `board_hold = "screws"` in the `.scad` file gives the posts for four M2.5 self-tapping screws instead. USB-C wall: USB-C above the board, two slots for
   a pin to press BOOT and RESET, the microSD slot below the board. Other long side: RJ45 and USB-A.
 - Speaker: lies face down in a pocket beside the board, over a hex grille in the floor; four feet lift the case so
   the sound gets out. A notch in the pocket wall for the lead to the board's speaker header.

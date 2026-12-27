@@ -24,7 +24,14 @@ part = "base";         // "base", "lid", "both" (side by side), "test_base" (boa
 board     = 50;
 board_t   = 1.6;        // GUESS: PCB thickness
 hole_off  = 2.45;       // hole centres from the edges (drawing)
-pilot_d   = 2.1;        // M2.5 self-tapping screws into the posts
+pilot_d   = 2.1;        // board_hold = "screws": M2.5 self-tapping screws into the posts
+board_hold = "clips";   // "clips": the board snaps in (pins in its holes, two clips on one side, two lips on the other);
+                        // "screws": four M2.5 screws into the posts, as before
+pin_d     = 2.3;        // GUESS: pins through the board's mounting holes (the holes take M2.5 screws: about 2.7 mm)
+clip_by   = [14, 36];   // along the board's east and west edges (board y), where the clips and lips hold it
+clip_w    = 6;          // clip / lip width along the edge
+clip_t    = 1.0;        // clip thickness (it flexes away from the board as the board goes in)
+clip_lip  = 0.6;        // how far the clip's hook and the wall's lip reach over the board's edge
 post_h    = 5;          // board bottom above the floor (microSD socket and parts underneath)
 post_d    = 6;
 
@@ -69,6 +76,7 @@ function cx(bx) = wall + board_x + bx;        // board x -> case x
 function cy(by) = wall + gap + (board - by);  // board y (0 = top edge) -> case y (south wall = 0)
 spx0 = wall + board_x + board + mid;           // speaker pocket, inside
 spy0 = (oy - spk[1]) / 2 - spk_gap;
+holes = [[hole_off, hole_off], [board - hole_off, hole_off], [hole_off, board - hole_off], [board - hole_off, board - hole_off]];
 tabs = [[ox * 0.3, 0], [ox * 0.7, 0], [ox * 0.3, 1], [ox * 0.7, 1]];   // x centre, side (0 south, 1 north)
 
 module rbox(l, w, h, rr) { linear_extrude(h) offset(r = rr) offset(delta = -rr) square([l, w]); }
@@ -82,6 +90,28 @@ module base() {
             }
             for (h = [[hole_off, hole_off], [board - hole_off, hole_off], [hole_off, board - hole_off], [board - hole_off, board - hole_off]])
                 translate([cx(h[0]), cy(h[1]), floor_t - 0.5]) cylinder(h = post_h + 0.5, d = post_d);
+            if (board_hold == "clips") {
+                // pins through the board's holes (the board cannot slide), pointed so it finds them
+                for (h = holes) translate([cx(h[0]), cy(h[1]), bz - 0.01]) {
+                    cylinder(h = board_t + 0.3, d = pin_d);
+                    translate([0, 0, board_t + 0.3]) cylinder(h = 0.8, d1 = pin_d, d2 = pin_d - 1.0);
+                }
+                // east edge (toward the speaker): two clips standing up from the floor, a hook over the board's edge
+                for (b = clip_by) translate([cx(board) + 0.15, cy(b) - clip_w / 2, floor_t - 0.5]) {
+                    cube([clip_t, clip_w, bz - floor_t + 0.5 + board_t + 0.15 + 1.2]);
+                    // hook: flat underneath (holds the board), sloped on top (the board pushes the clip aside)
+                    translate([0, 0, bz - floor_t + 0.5 + board_t + 0.15]) hull() {
+                        translate([-clip_lip, 0, 0]) cube([clip_lip + 0.01, clip_w, 0.4]);
+                        translate([0, 0, 1.19]) cube([0.01, clip_w, 0.01]);
+                    }
+                }
+                // west edge: two fixed lips on the wall; the board goes in west edge first, under them
+                for (b = clip_by) translate([wall - 0.01, cy(b) - clip_w / 2, bz + board_t + 0.15])
+                    hull() {
+                        cube([board_x + clip_lip + 0.01, clip_w, 0.6]);
+                        translate([0, 0, 1.6]) cube([0.01, clip_w, 0.01]);
+                    }
+            }
             // speaker pocket: a low wall round it (the speaker lies face down on the grille)
             translate([spx0 - 1.2, spy0 - 1.2, floor_t - 0.5]) difference() {
                 cube([spk[0] + 2 * spk_gap + 2.4, spk[1] + 2 * spk_gap + 2.4, 4.5]);
@@ -91,8 +121,7 @@ module base() {
             // feet
             for (p = [[6, 6], [ox - 6, 6], [6, oy - 6], [ox - 6, oy - 6]]) translate([p[0], p[1], -feet_h]) cylinder(h = feet_h + 0.01, d = 8);
         }
-        for (h = [[hole_off, hole_off], [board - hole_off, hole_off], [hole_off, board - hole_off], [board - hole_off, board - hole_off]])
-            translate([cx(h[0]), cy(h[1]), 0.6]) cylinder(h = post_h + floor_t, d = pilot_d);
+        if (board_hold == "screws") for (h = holes) translate([cx(h[0]), cy(h[1]), 0.6]) cylinder(h = post_h + floor_t, d = pilot_d);
         top = bz + board_t;
         // north wall (board's top edge): USB-C above the board, BOOT / RESET slots, microSD below the board
         translate([cx(usbc[0]) - port_m, oy - wall - 1, top - port_m]) cube([usbc[1] - usbc[0] + 2 * port_m, wall + 2, usbc[2] + 2 * port_m]);
