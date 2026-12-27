@@ -121,11 +121,18 @@ module frame() {
             }
             // the push buttons' nubs, reaching in to the board's buttons
             for (b = buttons) translate([ox0 + wall - 0.01, b[0] - 1.3, b[1] - 1.5]) cube([btn_reach + 0.01, 2.6, 3]);
-            // the slider's track on the inside of the +X wall: two rails with lips over the plate's edges, open at both ends
+            // the slider's track on the inside of the +X wall: two rails, open at both ends, each with a sloped lip
+            // 0.8 mm over the plate's edge. The plate is pressed straight in toward the wall (knob into its slot): its
+            // edges ride up the slopes and the lips snap over them. (Wayne's first print had square 1.5 mm lips:
+            // the plate could not get in.) Up and down the knob in its slot holds the plate; the lips only keep it
+            // against the wall.
             for (sgn = [-1, 1]) {
-                xi = ox1 - wall; L = plate[0] + sw_travel + 6; g = plate[2] + 0.4; hz = plate[1] / 2 + 0.3;
+                xi = ox1 - wall; L = plate[0] + sw_travel + 6; g = plate[2] + 0.4; hz = plate[1] / 2 + 0.3; lip = 0.8;
                 translate([xi - g - 1.4, pwr_y - L / 2, sgn > 0 ? pwr_z + hz : pwr_z - hz - 2]) cube([g + 1.4 + 0.01, L, 2]);
-                translate([xi - g - 1.4, pwr_y - L / 2, sgn > 0 ? pwr_z + hz - 1.5 : pwr_z - hz]) cube([1.4, L, 1.5]);
+                hull() {
+                    translate([xi - g - 0.2, pwr_y - L / 2, sgn > 0 ? pwr_z + hz - lip : pwr_z - hz]) cube([0.2, L, lip + 0.01]);
+                    translate([xi - g - 1.4, pwr_y - L / 2, sgn > 0 ? pwr_z + hz - 0.01 : pwr_z - hz]) cube([0.2, L, 0.02]);
+                }
             }
         }
     }

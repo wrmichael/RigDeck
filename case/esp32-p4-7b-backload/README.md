@@ -13,8 +13,11 @@ are not measured; print the two test pieces first.
 - **Battery door** (`rigdeck-7b-backload-door.stl`): over the battery pocket (LP103665, 65 x 36 x 10 mm). A tongue at
   one end goes under the cover, and a latch at the other end clicks under the opening's edge. Lift it at the finger
   notch to change the battery without taking the cover off.
-- **Power slider** (`rigdeck-7b-backload-slider.stl`): the same slider as the deep shell's. It slides into the track
-  from the open back before the screen goes in.
+- **Power slider** (`rigdeck-7b-backload-slider.stl`): the same slider as the deep shell's. Fit it before the screen
+  goes in: knob (the end with three ridges) out through the slot in the USB wall, prongs toward the board, then press
+  the plate straight in until both rails' sloped lips snap over its edges. Set it to the board switch's position
+  before the board goes in, so the switch lever sits between the prongs. (Frames printed before 2026-12-27 have
+  square lips the plate cannot pass: shave one lip with a knife.)
 
 `rigdeck-7b-backload-cover-set-*.stl` puts the cover, the door and the slider on one plate.
 
