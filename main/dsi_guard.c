@@ -18,6 +18,8 @@
 #include "esp_rom_sys.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "freertos/idf_additions.h"
+#include "esp_heap_caps.h"
 #include "freertos/semphr.h"
 #include "esp_lcd_mipi_dsi.h"
 #include "esp_lcd_panel_interface.h"
@@ -156,7 +158,9 @@ static void guard_task(void* arg)
 void dsi_guard_start(void)
 {
     dsi_guard_qos(true);
-    xTaskCreatePinnedToCore(guard_task, "dsiguard", 3072, NULL, 3, NULL, 1);
+    // stack in PSRAM: internal memory is short on the 7B boards; this task only reads and writes the display's
+    // registers (no flash writes)
+    xTaskCreatePinnedToCoreWithCaps(guard_task, "dsiguard", 3072, NULL, 3, NULL, 1, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
     ESP_LOGI(TAG, "video feed watched (%s), memory priority for the screen on", s_dpi ? "found" : "NOT found");
 }
 

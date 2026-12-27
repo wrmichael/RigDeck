@@ -11,6 +11,8 @@
 #include <sys/stat.h>
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "freertos/idf_additions.h"
+#include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "adif.h"
 #include "aprs.h"
@@ -175,15 +177,18 @@ static esp_err_t hPost(httpd_req_t* req) {
         status("Park list: receiving the file ...");
         Writer w(p);
         bool ok = w.f != nullptr;
-        static char buf[4096];
+        const size_t bufLen = 4096;                                    // only while uploading, from PSRAM
+        char* buf = (char*)heap_caps_malloc(bufLen, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+        if (!buf) ok = false;
         size_t left = req->content_len;
         while (ok && left > 0) {
-            int r = httpd_req_recv(req, buf, left < sizeof buf ? left : sizeof buf);
+            int r = httpd_req_recv(req, buf, left < bufLen ? left : bufLen);
             if (r == HTTPD_SOCK_ERR_TIMEOUT) continue;
             if (r <= 0) { ok = false; break; }
             left -= (size_t)r;
             ok = w.feed(buf, (size_t)r);
         }
+        heap_caps_free(buf);
         std::string why = w.done(ok);
         s_busy = false;
         if (!why.empty()) { status("Park list not saved: " + why); return httpd_resp_sendstr(req, ("{\"ok\":false,\"err\":\"" + jesc(why) + "\"}").c_str()); }
@@ -219,5 +224,9 @@ void parks_start(App& app) {
     ui_parks_get_fn = parks_download;
     ui_parks_use_fn = [](const std::string& r) { parks_use(r); };
 #endif
-    xTaskCreate(task, "parks", 6144, nullptr, 2, nullptr);
+    // stack in PSRAM (internal memory is short on the 7B boards): it downloads and reads the list on the microSD
+    // card only, no flash writes (parks_use, which saves settings, runs on the caller's task)
+    if (xTaskCreatePinnedToCoreWithCaps(task, "parks", 6144, nullptr, 2, nullptr, tskNO_AFFINITY,
+                                        MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT) != pdPASS)
+        ESP_LOGE(TAG, "could not start the parks task");
 }

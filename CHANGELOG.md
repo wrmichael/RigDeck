@@ -1,5 +1,13 @@
 # Changes
 
+## 1.1.106-beta
+- 7B boards: about 19 kB more internal memory free. Since 1.1.102 the park list, the telnet BBS and the screen's
+  video-feed watch each kept a task stack in internal memory, and the park list a fixed 4 kB upload buffer; the
+  stacks are now in PSRAM and the buffer is taken only during an upload. On the mobile unit, away from home Wi-Fi,
+  internal DMA-capable memory had gone from about 50 kB (1.1.101) to 14 kB.
+- Share: the secure page now starts only with 20 kB of that memory free (was 12 kB). On the mobile unit it started
+  with 14 kB, and then every connection from the phone failed ("the https would not come up") until a restart.
+
 ## 1.1.105-beta
 - Several at once now in FT8 / FT4 Auto hunt too (Wayne; the same experimental setting, off by default, renamed
   "Several at once"): RigDeck calls up to the set number of stations heard calling CQ in one slot, each at its own

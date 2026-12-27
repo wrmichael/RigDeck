@@ -215,8 +215,8 @@ static bool startLocked(const char* why, std::string* err = nullptr) {
     // Not when internal DMA-capable RAM is already low (7B boards at the edge of the network, or busy): the
     // browsers' connections to it need some, and running out stops the web page.
     size_t dma = heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA);
-    if (dma < 12 * 1024) {
-        ESP_LOGW(TAG, "secure page not started (%s): internal DMA-capable RAM %u kB free, below 12 kB", why, (unsigned)(dma / 1024));
+    if (dma < 20 * 1024) {
+        ESP_LOGW(TAG, "secure page not started (%s): internal DMA-capable RAM %u kB free, below 20 kB", why, (unsigned)(dma / 1024));
         if (err) *err = "RigDeck is short of memory right now: try again in a minute";
         return false;
     }

@@ -6,6 +6,8 @@
 #include <string>
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "freertos/idf_additions.h"
+#include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "esp_timer.h"
 #include "lwip/sockets.h"
@@ -163,5 +165,9 @@ void task(void*) {
 
 void bbs_telnet_start(App& app) {
     s_app = &app;
-    xTaskCreate(task, "bbstel", 6144, nullptr, 3, nullptr);
+    // stack in PSRAM: internal (DMA-capable) memory is short on the 7B boards, and this task only uses the network
+    // and the microSD card (no flash writes, which would need an internal stack)
+    if (xTaskCreatePinnedToCoreWithCaps(task, "bbstel", 6144, nullptr, 3, nullptr, tskNO_AFFINITY,
+                                        MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT) != pdPASS)
+        ESP_LOGE("bbstel", "could not start the telnet task");
 }

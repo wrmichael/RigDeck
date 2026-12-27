@@ -270,21 +270,21 @@ static esp_err_t hMic(httpd_req_t* req) {
 
 #if CONFIG_ESP_HTTPS_SERVER_ENABLE
 // Share: start the secure page. Short of internal DMA-capable RAM (mobile unit away from home, 2026-12-20: 2-6 kB
-// where 12 kB are needed): stop any transmission (FT8 / FT4, CW, tune) and its buffers, wait up to 5 s for the RAM
+// where 12 kB were thought enough; 2026-12-27: it started at 14 kB and every connection then failed, so 20 kB): stop any transmission (FT8 / FT4, CW, tune) and its buffers, wait up to 5 s for the RAM
 // to come back and try once more; if it does not, say how much there is and that a restart frees it.
 static bool shareStart(const char* why, std::string* err) {
     if (https_start(why, err)) return true;
     auto dmaFree = [] { return (unsigned)(heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA) / 1024); };
-    if (dmaFree() >= 12) return false;                 // another reason: keep its message
+    if (dmaFree() >= 20) return false;                 // another reason: keep its message
     bool tx = s_app->txActive();
     s_app->command("halt", {});
     s_app->command("cwstop", {});
-    ESP_LOGW(TAG, "Share: internal DMA-capable RAM %u kB, below 12 kB: %s, waiting up to 5 s",
+    ESP_LOGW(TAG, "Share: internal DMA-capable RAM %u kB, below 20 kB: %s, waiting up to 5 s",
              dmaFree(), tx ? "transmission stopped" : "nothing was transmitting");
-    for (int i = 0; i < 10 && dmaFree() < 12; i++) vTaskDelay(pdMS_TO_TICKS(500));
+    for (int i = 0; i < 10 && dmaFree() < 20; i++) vTaskDelay(pdMS_TO_TICKS(500));
     if (https_start(why, err)) return true;
-    if (err && dmaFree() < 12)
-        *err = "RigDeck is short of memory for the secure page (" + std::to_string(dmaFree()) + " kB of the 12 kB it "
+    if (err && dmaFree() < 20)
+        *err = "RigDeck is short of memory for the secure page (" + std::to_string(dmaFree()) + " kB of the 20 kB it "
                "needs" + (tx ? ", even with transmitting stopped" : "") + "). Restart RigDeck to free it, then Share again.";
     return false;
 }

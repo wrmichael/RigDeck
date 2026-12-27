@@ -18,7 +18,8 @@ aw_w = [11.25, 10.88, 10.12, 11.0, 10.25, 9.88, 11.12, 11.38, 3.62, 9.88, 11.0, 
         10.12, 10.12, 7.12, 7.75];
 function aw_one(c) = let(k = search(c, aw_chars)) (len(k) > 0 && is_num(k[0])) ? aw_w[k[0]] : 13.6;
 function aw_width(s, i = 0) = i >= len(s) ? 0 : aw_one(s[i]) + aw_width(s, i + 1);
-part = "base";         // "base", "lid", "both" (side by side), "test_base" (board end), "test_lid" (one end of the lid)
+part = "base";         // "base", "lid", "both" (side by side), "test_base" (board end), "test_lid" (one end of the lid),
+                       // "test_speaker" (the speaker pocket with its clips)
 
 // ---------------- board ----------------
 board     = 50;
@@ -45,8 +46,11 @@ sd     = [6.51, 21.0, 2.2];         // underside; 6.51 from the edge (drawing); 
 port_m = 1.0;                       // clearance round each port opening
 
 // ---------------- speaker (on the floor beside the board, facing down onto a grille) ----------------
-spk = [28, 40, 15];     // GUESS from a photo: across (x), along (y), depth. Measure yours and set it here.
-spk_gap = 0.6;          // clearance round the speaker in its pocket
+spk = [27, 21, 15];     // GUESS from Wayne's photo of the printed case (2026-12-27, against the 50 mm board): across (x),
+                        // along (y), depth; the first guess (28 x 40) left it loose. Measure yours and set it here.
+spk_t = 5.5;            // GUESS: the speaker's thickness; the clips' hooks catch its top edge at this height
+spk_gap = 0.4;          // clearance round the speaker in its pocket
+spk_clip_w = 8;         // two clips, in the middle of the long sides, that flex out and click over the speaker
 
 // ---------------- case ----------------
 wall    = 2;
@@ -113,10 +117,23 @@ module base() {
                     }
             }
             // speaker pocket: a low wall round it (the speaker lies face down on the grille)
-            translate([spx0 - 1.2, spy0 - 1.2, floor_t - 0.5]) difference() {
-                cube([spk[0] + 2 * spk_gap + 2.4, spk[1] + 2 * spk_gap + 2.4, 4.5]);
-                translate([1.2, 1.2, -1]) cube([spk[0] + 2 * spk_gap, spk[1] + 2 * spk_gap, 7]);
-                translate([-1, 1.2 + spk[1] / 2 - 2, 2]) cube([3, 4, 5]);      // notch for the lead, toward the board
+            translate([spx0 - 1.2, spy0 - 1.2, floor_t - 0.5]) {
+                W = spk[0] + 2 * spk_gap; L = spk[1] + 2 * spk_gap;
+                difference() {
+                    cube([W + 2.4, L + 2.4, 4.5]);
+                    translate([1.2, 1.2, -1]) cube([W, L, 7]);
+                    translate([-1, 1.2 + L / 2 - 2, 2]) cube([3, 4, 5]);       // notch for the lead, toward the board
+                    // the wall cut away round each clip (0.6 mm slots), so the clip can flex
+                    for (y = [-1, L + 1.2]) translate([1.2 + W / 2 - spk_clip_w / 2 - 0.6, y, 0.5]) cube([spk_clip_w + 1.2, 2.2, 5]);
+                }
+                // the clips: standing from the floor, a hook over the speaker's top edge, sloped on top so it pushes in
+                for (side = [0, 1]) translate([1.2 + W / 2 - spk_clip_w / 2, side ? L + 1.2 : 0, 0]) {
+                    cube([spk_clip_w, 1.2, 0.5 + spk_t + 2.2]);
+                    translate([0, side ? 0 : 1.2, 0.5 + spk_t + 0.15]) hull() {
+                        cube([spk_clip_w, 0.01, 1.8]);
+                        translate([0, side ? -0.8 : 0.8 - 0.01, 0]) cube([spk_clip_w, 0.01, 0.6]);
+                    }
+                }
             }
             // feet
             for (p = [[6, 6], [ox - 6, 6], [6, oy - 6], [ox - 6, oy - 6]]) translate([p[0], p[1], -feet_h]) cylinder(h = feet_h + 0.01, d = 8);
@@ -168,5 +185,7 @@ else if (part == "lid") lid();
 else if (part == "both") { base(); translate([0, oy + 10, -feet_h]) lid(); }   // one plate: both on the bed, 10 mm apart
 else if (part == "test_base")   // the board end: posts, every port opening, one snap groove
     intersection() { base(); translate([-1, -1, -feet_h - 1]) cube([cx(board) + 4, oy + 2, base_h + feet_h + 2]); }
+else if (part == "test_speaker")   // the speaker pocket and its clips only, to try the fit
+    intersection() { base(); translate([spx0 - 3, spy0 - 3, -feet_h - 1]) cube([spk[0] + 2 * spk_gap + 6, spk[1] + 2 * spk_gap + 6, 20]); }
 else if (part == "test_lid")    // one end of the lid with two tabs, to try the snap in the test base
     intersection() { lid(); translate([-1, -1, -1]) cube([ox * 0.3 + tab_l / 2 + 3, oy + 2, 20]); }
