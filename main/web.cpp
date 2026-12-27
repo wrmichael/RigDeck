@@ -22,6 +22,7 @@ void ota_register(httpd_handle_t srv);
 #endif
 #include "peers_net.h"
 #include "screenshot.h"
+#include "dsi_guard.h"
 #include "https_srv.h"
 #include "auth.h"
 #include "lwip/sockets.h"
@@ -164,6 +165,21 @@ static esp_err_t hCmd(httpd_req_t* req) {
     parseForm(body, a);
     std::string c = a["c"];
     a.erase("c");
+#if CONFIG_IC7100_DISPLAY
+    if (c == "dsi") {                                 // the screen's video feed (dsi_guard.c): op=stat | resync | qos (v=0/1)
+        const std::string& op = a["op"];
+        if (op == "resync") dsi_guard_resync();
+        else if (op == "qos") dsi_guard_qos(a["v"] != "0");
+#ifdef RD_DSI_FLOOD
+        else if (op == "starve") dsi_guard_starve(atoi(a["ms"].c_str()));
+        else if (op == "auto") dsi_guard_auto(a["v"] != "0");
+#endif
+        char j[120];
+        snprintf(j, sizeof j, "{\"underruns\":%u,\"resyncs\":%u,\"during\":%u,\"qos\":%d}", (unsigned)dsi_guard_underruns(),
+                 (unsigned)dsi_guard_resyncs(), (unsigned)dsi_guard_resync_underruns(), dsi_guard_qos_on() ? 1 : 0);
+        return sendJson(req, j);
+    }
+#endif
     return sendJson(req, s_app->command(c, a));
 }
 

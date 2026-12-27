@@ -7,6 +7,7 @@
 #include "bsp/display.h"
 #include "ui.h"
 #include "screenshot.h"
+#include "dsi_guard.h"
 
 static const char *TAG = "display";
 
@@ -77,6 +78,7 @@ void display_start(void)
         ESP_LOGE(TAG, "display did not start; continuing with the web interface only");
         return;
     }
+    dsi_guard_start();
     bsp_display_backlight_on();
     ui_brightness_fn = set_brightness;               // the saved brightness is applied on the first refresh
     screenshot_take_fn = take_screenshot;

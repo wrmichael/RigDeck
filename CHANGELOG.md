@@ -1,5 +1,12 @@
 # Changes
 
+## 1.1.104-beta
+- Touch screen (7B): the picture slipped and stayed rolled up or across (seen on the mobile unit and on .53) when the
+  display's feed from memory fell behind for a moment (an "underrun"). The feed's memory reads now go first on the
+  chip, and after an underrun RigDeck starts the picture again from the top of the frame by itself. The log says
+  "the screen's video feed fell behind (N time(s)) ...". Tried on a board with underruns made on purpose: each one
+  was caught and the feed restarted; whether the picture comes back straight every time is not yet seen.
+
 ## 1.1.103-beta
 - The packet BBS over telnet (Wayne; off by default): Settings, Packet, "BBS over telnet, TCP port" (23 is telnet's
   usual port). Each user logs in with a callsign and password set on the Packet tab's BBS box (Telnet logins); RigDeck

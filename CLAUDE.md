@@ -193,6 +193,17 @@ roadmap) and Claude Code on Wayne's PC (builds, flashing, crash lookups). Both p
   password). bbs.cpp network sessions (netOpen/netIn/netTake/netDrop), main/bbs_telnet.cpp, settings bbsTelnet /
   bbsUsers (salted SHA-256, components/core/sha256.cpp; not in the web JSON), web command bbsuser. Tried on .53
   (port 2323), then set back off. **SSH later: Wayne chose an own small server on mbedTLS (stays MIT), not wolfSSH (GPL).**
+- **1.1.104-beta (PC session, 2026-12-27, released as Beta): the 7B screen's picture slipping** (rolled up, wrapped,
+  stayed until a restart or another slip; mobile unit upright, and .53). Cause found in ESP-IDF 6.1: a DSI bridge
+  underrun (the DPI DMA could not read PSRAM in time) only prints on the serial port. main/dsi_guard.c: DW_GDMA read
+  priority 15 on the AXI interconnect; esp_intr_alloc wrapped to count underruns in the bridge interrupt; after an
+  underrun the feed is restarted from the frame's top (bridge output off, DMA abort, bridge reset, DMA from the
+  current frame buffer); log "the screen's video feed fell behind". Web command c=dsi&op=stat|resync|qos. Tested on
+  .53 with underruns made on purpose (DMA suspended, test build RD_DSI_FLOOD): caught and restarted, no loop, no
+  crash. NOT yet seen: that the picture comes back straight (needs eyes on the screen), and what overloads it in
+  real use (CPU and AXI-GDMA memory floods did not). The mobile unit's log will show "fell behind" lines.
+- Open (seen 2026-12-27, not changed yet, ask Wayne): "Send log to" over UDP says "sent" while the home network is
+  not joined (the packet goes out the board's own hotspot); the contact is marked sent and "Send unsent" skips it.
 - **Next (Wayne, 2026-12-26): games in packet BBS mode.** Engines in firmware, games on the card (RigDeck/games):
   blackjack and video poker built in; Scott Adams .dat (ScottFree format) and Z-machine v3/v5/v8 story files that
   users copy on (RigDeck ships none); several players at once, SAVE/RESTORE per callsign on the card.
