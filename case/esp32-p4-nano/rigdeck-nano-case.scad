@@ -128,7 +128,7 @@ module lid() {
 
 if (part == "base") base();
 else if (part == "lid") lid();
-else if (part == "both") { base(); translate([0, oy + 10, feet_h]) lid(); }
+else if (part == "both") { base(); translate([0, oy + 10, -feet_h]) lid(); }   // one plate: both on the bed, 10 mm apart
 else if (part == "test_base")   // the board end: posts, every port opening, one snap groove
     intersection() { base(); translate([-1, -1, -feet_h - 1]) cube([cx(board) + 4, oy + 2, base_h + feet_h + 2]); }
 else if (part == "test_lid")    // one end of the lid with two tabs, to try the snap in the test base

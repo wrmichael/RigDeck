@@ -21,6 +21,7 @@ test pieces first: they also show whether the snap is too tight or too loose (`s
 | `rigdeck-nano-case-test_lid.stl` | Fit test: one end of the lid with two snap tabs. |
 | `rigdeck-nano-case-base.stl` | Base. Prints floor down. |
 | `rigdeck-nano-case-lid.stl` | Lid. Prints top face down, tabs up. |
+| `rigdeck-nano-case-both.stl` | Base and lid on one plate, 10 mm apart, both on the bed. |
 | `rigdeck-nano-case.scad` | OpenSCAD source; `part` = `base`, `lid`, `both`, `test_base` or `test_lid`. |
 | `Audiowide-Regular.ttf` | The callsign font (SIL Open Font License), used by the `.scad` file. |
 
