@@ -115,6 +115,8 @@ cheap insurance against RF getting into the board.
 makes the STL or the OpenSCAD file in the browser):
 
 - [case/esp32-p4-nano](case/esp32-p4-nano) for the ESP32-P4-NANO: base with a small speaker beside the board, snap-on lid.
+- [case/esp32-p4-7b-backload](case/esp32-p4-7b-backload): a 7B case the screen goes into from the back: front frame,
+  snap-on back cover with a battery door, power slider, BOOT and RESET buttons. Not yet printed.
 - [case/esp32-p4-7b-deep-shell-power](case/esp32-p4-7b-deep-shell-power): a remix of Bruce's deep back shell (below) with a
   slider for the 7B's power switch. Not yet printed.
 - [Deep Back Shell for Waveshare ESP32-P4-WIFI6-Touch-LCD-7B (RigDeck)](https://www.printables.com/model/1941809-deep-back-shell-for-waveshare-esp32-p4-wifi6-touch)

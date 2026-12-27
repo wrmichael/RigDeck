@@ -301,12 +301,18 @@ void Sequencer::onDecodes(const std::vector<Decode>& list, int parity) {
         for (const auto& c : v) if (!best || better(c, *best)) best = &c;
         return best;
     };
-    bool multi = multiN > 1 && opMode == 1 && txEnabled && !autoStop;
+    bool multi = multiN > 1 && (opMode == 1 || opMode == 2) && txEnabled && !autoStop;
     if (!multi) extra.clear();
     auto owned = [&](const std::string& c) {
         return std::any_of(extra.begin(), extra.end(), [&](const Extra& x) { return x.dxCall == c; });
     };
-    if (forMe) { respondTo(forMeP, forMe->snr, parity); if (multi) feedExtras(callers, parity, ""); return; }
+    bool hunt = multi && opMode == 2;
+    if (forMe) {
+        respondTo(forMeP, forMe->snr, parity);
+        if (multi) feedExtras(callers, parity, "");
+        if (hunt) huntExtras(cqs, parity);
+        return;
+    }
     if (waitNext || (autoStop && dxCall.empty())) {                // POTA mode / no internet: nothing new on its own,
         if (multi) feedExtras(callers, parity, "", false);         // (contacts already under way go on)
         for (const auto& c : callers)                              // except the last station repeating
@@ -321,12 +327,37 @@ void Sequencer::onDecodes(const std::vector<Decode>& list, int parity) {
             std::string took = c->p.from;
             respondTo(c->p, c->d->snr, parity);
             if (multi) feedExtras(callers, parity, took);
+            if (hunt) huntExtras(cqs, parity);
             return;
         }
     }
     if (multi) feedExtras(callers, parity, "");
     if (opMode == 2 && txEnabled && dxCall.empty())
         if (const Cand* c = pick(cqs)) callStation(c->p.from, c->p.grid, c->d->snr, parity);
+    if (hunt) huntExtras(cqs, parity);
+}
+
+// Auto hunt with several at once: call more of the stations heard calling CQ, beside the main contact. Only CQs
+// heard in this slot, and only while every contact under way sends in the same slot as they would (the other
+// slot stays free to listen).
+void Sequencer::huntExtras(const std::vector<Cand>& cqs, int parity) {
+    int tp = 1 - parity;
+    if (dxCall.empty() || txMsg < 1 || txMsg > 5 || txParity != tp) return;
+    for (const auto& x : extra) if (x.txParity != tp) return;
+    std::vector<const Cand*> fresh;
+    for (const auto& c : cqs) {
+        if (c.p.from == dxCall) continue;
+        if (std::any_of(extra.begin(), extra.end(), [&](const Extra& x) { return x.dxCall == c.p.from; })) continue;
+        fresh.push_back(&c);
+    }
+    std::stable_sort(fresh.begin(), fresh.end(), [&](const Cand* a, const Cand* b) { return better(*a, *b); });
+    for (const Cand* c : fresh) {
+        if ((int)extra.size() >= multiN - 1) break;
+        Extra x;
+        for (int s = 1; s <= 3; s++)
+            if (std::none_of(extra.begin(), extra.end(), [&](const Extra& e) { return e.slot == s; })) { x.slot = s; break; }
+        if (runExtra(x, [&] { callStation(c->p.from, c->p.grid, c->d->snr, parity); })) extra.push_back(x);
+    }
 }
 
 // --- several callers at once (experimental) ---

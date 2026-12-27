@@ -1353,7 +1353,7 @@ const SField kSet[] = {
     {"maxRetries", "Repeats before giving up", 1, SK_NUM, 2, nullptr, nullptr, ""},
     {"watchdogMin", "TX watchdog, minutes", 1, SK_NUM, 3, nullptr, nullptr, ""},
     {"cwWpm", "FT-CW speed, wpm", 1, SK_NUM, 2, nullptr, nullptr, "20 - 50, same at both stations"},
-    {"ftMulti", "Several callers at once (test)", 1, SK_DROP, 0, "Off\nOn: Auto CQ, FT8 / FT4", "0|1", nullptr},
+    {"ftMulti", "Several callers at once (test)", 1, SK_DROP, 0, "Off\nOn: Auto CQ / hunt, FT8 / FT4", "0|1", nullptr},
     {"ftMultiN", "How many at once", 1, SK_DROP, 0, "2 (6 dB less each)\n3 (9.5 dB less each)\n4 (12 dB less each)", "2|3|4", nullptr},
     {"confirmQso", "POTA mode: confirm each QSO", 1, SK_DROP, 0, "Off\nOn: press Next QSO after each", "0|1", nullptr},
     {"dnw", "Do-not-work list", 1, SK_TEXT, 600, nullptr, nullptr, "e.g. W1ABC, XX9* (more on the web page)"},

@@ -98,7 +98,7 @@ public:
     void setTxMsg(int n);
     void setOpMode(int m);
 
-    // Answering several callers at once (experimental, Settings "multiN" > 1; Auto CQ only): up to multiN - 1 more
+    // Answering several callers at once (experimental, Settings "multiN" > 1; Auto CQ and Auto hunt): up to multiN - 1 more
     // contacts run beside the main one (dxCall ...), each sent at its own audio offset in the same slot. Each runs
     // the same exchange as the main contact (respondTo / txDone with its fields swapped in).
     struct Extra {
@@ -119,6 +119,7 @@ private:
     void swapIn(Extra& x);                                        // exchange x with the main contact's fields
     bool runExtra(Extra& x, const std::function<void()>& f);       // f on x's fields; false = x has ended
     void feedExtras(const std::vector<Cand>& callers, int parity, const std::string& mainTaken, bool takeNew = true);
+    void huntExtras(const std::vector<Cand>& cqs, int parity);    // Auto hunt: call more CQing stations
     bool better(const Cand& a, const Cand& b) const;              // a before b by the priority list
     void setTx(int n);
     void logQso();

@@ -1,0 +1,32 @@
+# RigDeck 7B case, loaded from the back (snap-on cover, battery door)
+
+For the Waveshare ESP32-P4-WIFI6-Touch-LCD-7B. **Not yet printed.** Values marked GUESS in the .scad file
+are not measured; print the two test pieces first.
+
+- **Front frame** (`rigdeck-7b-backload-frame.stl`): a 1.6 mm lip holds the screen's glass at the front. The screen
+  goes in from the back. The frame has the USB-A / USB-C slot, the microSD slot, vents, and a track for the power
+  slider. BOOT and RESET are two push buttons in the end wall, set 4.39 mm and 9.07 mm from the board's top edge
+  (Waveshare's drawing): each is a tongue cut free on three sides, with a nub inside that presses the board's button.
+- **Back cover** (`rigdeck-7b-backload-cover-*.stl`): snaps onto the frame with six tabs, no screws. Four posts press
+  the screen module forward at its mounting points. A screw can still go through each post if you want it tighter.
+  The cover has the speaker pocket and grille, vents, a keyhole for a wall hook, and your callsign.
+- **Battery door** (`rigdeck-7b-backload-door.stl`): over the battery pocket (LP103665, 65 x 36 x 10 mm). A tongue at
+  one end goes under the cover, and a latch at the other end clicks under the opening's edge. Lift it at the finger
+  notch to change the battery without taking the cover off.
+- **Power slider** (`rigdeck-7b-backload-slider.stl`): the same slider as the deep shell's. It slides into the track
+  from the open back before the screen goes in.
+
+`rigdeck-7b-backload-cover-set-*.stl` puts the cover, the door and the slider on one plate.
+
+Test pieces: `test_usb_end` (the frame's USB end: port slots and the slider track) and `test_corner` (a front corner:
+how the glass sits under the lip).
+
+Print: the frame on its front face, the cover and the door on their outer faces. No supports are needed, except
+possibly the port slots' tops.
+
+Made from the measurements of the deep back shell in [../esp32-p4-7b-deep-shell-power](../esp32-p4-7b-deep-shell-power), a remix of
+Bruce's "Deep Back Shell for Waveshare ESP32-P4-WIFI6-Touch-LCD-7B (RigDeck)" (Printables 1941809, CC BY 4.0).
+This case is CC BY 4.0 as well. Font: Audiowide (OFL).
+
+To change the callsign, set `callsign` in `rigdeck-7b-backload.scad` (`""` for none) and export with `part = "cover"`
+or `"cover_set"`.

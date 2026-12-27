@@ -1,5 +1,11 @@
 # Changes
 
+## 1.1.105-beta
+- Several at once now in FT8 / FT4 Auto hunt too (Wayne; the same experimental setting, off by default, renamed
+  "Several at once"): RigDeck calls up to the set number of stations heard calling CQ in one slot, each at its own
+  audio offset with an equal share of the power, and works each one through to its own log entry. Only CQs heard in
+  the slot the contacts under way listen in are taken.
+
 ## 1.1.104-beta
 - Touch screen (7B): the picture slipped and stayed rolled up or across (seen on the mobile unit and on .53) when the
   display's feed from memory fell behind for a moment (an "underrun"). The feed's memory reads now go first on the

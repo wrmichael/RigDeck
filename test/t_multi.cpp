@@ -71,10 +71,32 @@ int main() {
     s.onDecodes(dec({"AC9HP K1AAA FN42", "AC9HP K2BBB FN31"}), 1);
     CHECK(s.extra.empty() && s.nextTxAll(0, tx, sl) && tx.size() == 1);
 
-    // Not in Auto hunt.
-    Sequencer h = s; h.opMode = 2; h.multiN = 3; h.clearQso();
-    h.onDecodes(dec({"AC9HP K1AAA FN42", "AC9HP K2BBB FN31"}), 1);
-    CHECK(h.extra.empty());
+    // Auto hunt: three CQs heard in one slot are called at once; a CQ heard in the other slot is left alone.
+    {
+        Sequencer h;
+        std::vector<QsoLog> hl;
+        h.myCall = "AC9HP"; h.myGrid = "EM69"; h.opMode = 2; h.multiN = 3; h.maxRetries = 3; h.now = [] { return t; };
+        h.onLog = [&](const QsoLog& l) { hl.push_back(l); };
+        h.txEnabled = true;
+        h.onDecodes(dec({"CQ K1AAA FN42", "CQ K2BBB FN31", "CQ K3CCC FM29", "CQ K4DDD EM73"}), 1);
+        CHECK(h.dxCall == "K1AAA" && h.extra.size() == 2);
+        CHECK(h.nextTxAll(0, tx, sl) && tx.size() == 3);
+        CHECK(has(tx, "K1AAA AC9HP EM69") && has(tx, "K2BBB AC9HP EM69") && has(tx, "K3CCC AC9HP EM69"));
+        CHECK(!h.nextTxAll(1, tx, sl));                             // nothing in the other slot
+        h.nextTxAll(0, tx, sl); h.txDoneAll(sl);
+        h.onDecodes(dec({"CQ K9ZZZ EN52"}), 0);                     // other slot: not taken
+        CHECK(h.extra.size() == 2);
+        // K1AAA and K2BBB answer with a report; K3CCC answers someone else (we keep calling it, then give up)
+        h.onDecodes(dec({"AC9HP K1AAA -10", "AC9HP K2BBB -11", "W1XYZ K3CCC -03"}), 1);
+        CHECK(h.nextTxAll(0, tx, sl) && has(tx, "K1AAA AC9HP R-05") && has(tx, "K2BBB AC9HP R-06"));
+        h.txDoneAll(sl);
+        h.onDecodes(dec({"AC9HP K1AAA RR73", "AC9HP K2BBB RR73"}), 1);
+        CHECK(h.nextTxAll(0, tx, sl) && has(tx, "K1AAA AC9HP 73") && has(tx, "K2BBB AC9HP 73"));
+        h.txDoneAll(sl);
+        CHECK(hl.size() == 2);
+        for (int i = 0; i < 4; i++) { if (h.nextTxAll(0, tx, sl)) h.txDoneAll(sl); h.onDecodes({}, 1); }
+        CHECK(h.extra.empty() && hl.size() == 2);
+    }
 
     // POTA mode (confirm each QSO): the main contact ends and waits for Next QSO; the extra one still finishes.
     {
