@@ -25,6 +25,12 @@ static esp_netif_t* s_staNetif = nullptr;
 static bool s_want = false;                          // the home network should be joined
 static bool s_sntp = false;
 static int s_retry = 0;
+// Several networks (Settings: home network, network 2, 3, 4): the one being tried, failures on it in a row, and
+// whole rounds through the list without a connection (the wait between rounds grows like a single network's).
+static int s_netIdx = 0;
+static int s_netFails = 0;
+static int s_round = 0;
+static std::atomic<int> s_applyIdx{-1};             // a network to set up before the next try (from the retry timer)
 // s_st is changed by the Wi-Fi event task, the retry timer (esp_timer task), the join / leave task and the
 // signal-strength task: its strings are only touched with s_stMtx held (two tasks assigning one std::string at
 // once corrupt the heap). The app's copy is made from a snapshot, outside this lock.
@@ -109,7 +115,29 @@ static void staConnectNow() {
     setState("connecting");
     esp_wifi_connect();
 }
-static void onRetryTimer(void*) { staConnectNow(); }
+// Put network i of the list into the Wi-Fi chip (name, password).
+static void staConfig(int i) {
+    auto nets = s_app->cfg.staNets();
+    if (nets.empty()) return;
+    i %= (int)nets.size();
+    wifi_config_t sta = {};
+    strlcpy((char*)sta.sta.ssid, nets[i].first.c_str(), sizeof sta.sta.ssid);
+    strlcpy((char*)sta.sta.password, nets[i].second.c_str(), sizeof sta.sta.password);
+    sta.sta.scan_method = WIFI_ALL_CHANNEL_SCAN;        // strongest access point with this name
+    sta.sta.sort_method = WIFI_CONNECT_AP_BY_SIGNAL;
+    sta.sta.pmf_cfg.capable = true;
+    esp_wifi_set_config(WIFI_IF_STA, &sta);
+    { std::lock_guard<std::mutex> lk(s_stMtx); s_st.ssid = nets[i].first; }
+}
+static void onRetryTimer(void*) {
+    int i = s_applyIdx.exchange(-1);
+    if (i >= 0) {
+        auto nets = s_app->cfg.staNets();
+        if (!nets.empty()) ESP_LOGI(TAG, "joining \"%s\" (network %d of %d)", nets[i % nets.size()].first.c_str(), i % (int)nets.size() + 1, (int)nets.size());
+        staConfig(i);
+    }
+    staConnectNow();
+}
 
 // Signal strength is asked once per connection, from its own short-lived task. The Wi-Fi
 // co-processor's older firmware may not answer this request at all (each attempt then blocks for
@@ -184,23 +212,19 @@ static void setHostname() {
 // Join (or re-join) the home network with the saved name and password. Creates the station
 // interface the first time, so this works without a restart.
 static void staJoin() {
-    const Settings& c = s_app->cfg;
-    if (c.staSsid.empty()) { s_want = false; setState("off"); return; }
+    auto nets = s_app->cfg.staNets();
+    if (nets.empty()) { s_want = false; setState("off"); return; }
     if (!s_staNetif) s_staNetif = esp_netif_create_default_wifi_sta();
     setHostname();
     esp_wifi_set_mode(WIFI_MODE_APSTA);
-    wifi_config_t sta = {};
-    strlcpy((char*)sta.sta.ssid, c.staSsid.c_str(), sizeof sta.sta.ssid);
-    strlcpy((char*)sta.sta.password, c.staPass.c_str(), sizeof sta.sta.password);
-    sta.sta.scan_method = WIFI_ALL_CHANNEL_SCAN;        // strongest access point with this name
-    sta.sta.sort_method = WIFI_CONNECT_AP_BY_SIGNAL;
-    sta.sta.pmf_cfg.capable = true;
-    esp_wifi_set_config(WIFI_IF_STA, &sta);
+    esp_timer_stop(s_retryTimer);
+    s_applyIdx = -1;
+    s_netIdx = 0; s_netFails = 0; s_round = 0;          // the first network in the list first
+    staConfig(0);
     s_want = true;
     s_retry = 0;
-    { std::lock_guard<std::mutex> lk(s_stMtx); s_st.ssid = c.staSsid; }
-    esp_timer_stop(s_retryTimer);
-    ESP_LOGI(TAG, "joining \"%s\"", c.staSsid.c_str());
+    if (nets.size() > 1) ESP_LOGI(TAG, "joining \"%s\" (network 1 of %d)", nets[0].first.c_str(), (int)nets.size());
+    else ESP_LOGI(TAG, "joining \"%s\"", nets[0].first.c_str());
     staConnectNow();
     startSntp();
 }
@@ -210,7 +234,7 @@ static void staLeave() {
     pingStop();
     esp_timer_stop(s_retryTimer);
     if (s_staNetif) esp_wifi_disconnect();
-    setState(s_app->cfg.staSsid.empty() ? "off" : "disconnected");
+    setState(s_app->cfg.staNets().empty() ? "off" : "disconnected");
 }
 
 static void onEvent(void*, esp_event_base_t base, int32_t id, void* data) {
@@ -231,12 +255,25 @@ static void onEvent(void*, esp_event_base_t base, int32_t id, void* data) {
         const wifi_event_sta_disconnected_t* e = (const wifi_event_sta_disconnected_t*)data;
         int r = e ? e->reason : 0;
         pingStop();
-        if (!s_want) { setState(s_app->cfg.staSsid.empty() ? "off" : "disconnected"); return; }
-        // Keep trying, a little slower each time (2, 4, 8 ... 60 s); the hotspot stays up meanwhile.
-        int delayS = s_retry < 5 ? (2 << s_retry) : 60;
-        s_retry++;
+        if (!s_want) { setState(s_app->cfg.staNets().empty() ? "off" : "disconnected"); return; }
         std::string why = reasonText(r);
-        ESP_LOGW(TAG, "home network: %s; retry in %d s", why.c_str(), delayS);
+        int n = (int)s_app->cfg.staNets().size();
+        int delayS;
+        if (n > 1 && (r == 201 || ++s_netFails >= 3)) {
+            // Not found, or failing again and again: on to the next network in the list. A whole round without a
+            // connection waits a little longer each time (2, 4, 8 ... 60 s), as one network does.
+            s_netFails = 0;
+            s_netIdx = (s_netIdx + 1) % n;
+            if (s_netIdx == 0) s_round++;
+            delayS = s_netIdx != 0 ? 1 : s_round < 5 ? (2 << s_round) : 60;
+            s_applyIdx = s_netIdx;
+            ESP_LOGW(TAG, "home network: %s; next network in %d s", why.c_str(), delayS);
+        } else {
+            // Keep trying, a little slower each time (2, 4, 8 ... 60 s); the hotspot stays up meanwhile.
+            delayS = s_retry < 5 ? (2 << s_retry) : 60;
+            s_retry++;
+            ESP_LOGW(TAG, "home network: %s; retry in %d s", why.c_str(), delayS);
+        }
         setState("retrying", why);
         esp_timer_stop(s_retryTimer);
         esp_timer_start_once(s_retryTimer, (uint64_t)delayS * 1000000ULL);
@@ -245,13 +282,16 @@ static void onEvent(void*, esp_event_base_t base, int32_t id, void* data) {
         char ip[20];
         snprintf(ip, sizeof ip, IPSTR, IP2STR(&e->ip_info.ip));
         s_retry = 0;
+        s_netFails = 0; s_round = 0;
+        std::string ssid;
         {
             std::lock_guard<std::mutex> lk(s_stMtx);
+            ssid = s_st.ssid;
             s_st.state = "connected";
             s_st.reason.clear();
             s_st.ip = ip;
         }
-        ESP_LOGI(TAG, "home network connected, address %s", ip);
+        ESP_LOGI(TAG, "home network connected (\"%s\"), address %s", ssid.c_str(), ip);
         publish();
         askRssi();
         pingStart(e->ip_info.gw.addr);
@@ -267,7 +307,7 @@ void net_start(App& app) {
     ESP_ERROR_CHECK(esp_netif_init());
     ESP_ERROR_CHECK(esp_event_loop_create_default());
     esp_netif_create_default_wifi_ap();
-    s_want = !app.cfg.staSsid.empty();
+    s_want = !app.cfg.staNets().empty();
     if (s_want) { s_staNetif = esp_netif_create_default_wifi_sta(); setHostname(); }
     esp_timer_create_args_t ta = {};
     ta.callback = onRetryTimer;

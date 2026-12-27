@@ -130,6 +130,13 @@ int main() {
     CHECK(c.pwrFor("20m FT8") == -1);
     c.rememberPwr("20m FT8", 50); c.rememberPwr("2m APRS", 25); c.rememberPwr("20m FT8", 40);
     CHECK(c.pwrFor("20m FT8") == 40 && c.pwrFor("2m APRS") == 25 && c.pwrBy == "2m APRS:25;20m FT8:40");
+    // More networks: in order, empty names left out; passwords only with the secrets.
+    CHECK(c.staNets().empty());
+    CHECK(c.set("staSsid", "GaMeRz") && c.set("staPass", "pw1") && c.set("staSsid3", "Phone") && c.set("staPass3", "pw3"));
+    CHECK(c.staNets().size() == 2 && c.staNets()[1].first == "Phone" && c.staNets()[1].second == "pw3");
+    CHECK(!c.set("staSsid2", std::string(33, 'x')));
+    CHECK(c.serialize(false).find("staSsid3=Phone") != std::string::npos && c.serialize(false).find("pw3") == std::string::npos);
+    CHECK(c.serialize(true).find("staPass3=pw3") != std::string::npos);
     Settings d;
     d.set("pwrBy", c.pwrBy);
     CHECK(d.pwrFor("2m APRS") == 25);

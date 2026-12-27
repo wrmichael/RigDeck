@@ -2,6 +2,7 @@
 #pragma once
 #include <string>
 #include <vector>
+#include <utility>
 #include <cstdint>
 
 enum OpMode { OP_MANUAL = 0, OP_AUTO_CQ = 1, OP_AUTO_HUNT = 2 };
@@ -22,6 +23,15 @@ struct Settings {
     std::string apPass = "ft8ft8ft8";    // WPA2 needs >= 8 chars; change it in the Settings tab
     std::string staSsid;                 // optional: also join an existing network
     std::string staPass;
+    // more networks, tried in turn when the one before is not found (e.g. a phone's hotspot on the road)
+    std::string staSsid2, staPass2, staSsid3, staPass3, staSsid4, staPass4;
+    // the networks set, in order: (name, password), empty names left out
+    std::vector<std::pair<std::string, std::string>> staNets() const {
+        std::vector<std::pair<std::string, std::string>> v;
+        const std::string* p[][2] = {{&staSsid, &staPass}, {&staSsid2, &staPass2}, {&staSsid3, &staPass3}, {&staSsid4, &staPass4}};
+        for (auto& x : p) if (!x[0]->empty()) v.push_back({*x[0], *x[1]});
+        return v;
+    }
     int civAddr = 0x88;                  // IC-7100 default CI-V address
     int civBaud = 19200;
     int radioType = 0;                   // 0 = find out, 1 = Icom, 2 = Yaesu, 3 = QRP Labs QMX / QMX+,

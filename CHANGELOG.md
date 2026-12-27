@@ -1,5 +1,11 @@
 # Changes
 
+## 1.1.107-beta
+- Up to four Wi-Fi networks (Wayne): Settings, Network (web page) / Wi-Fi (touch screen), Network 2, 3 and 4 under
+  the home network. When one is not found, or fails three times in a row, RigDeck tries the next; after the last it
+  starts again from the home network, waiting longer after each round (up to a minute). It stays on the network it
+  joined until that link drops.
+
 ## 1.1.106-beta
 - 7B boards: about 19 kB more internal memory free. Since 1.1.102 the park list, the telnet BBS and the screen's
   video-feed watch each kept a task stack in internal memory, and the park list a fixed 4 kB upload buffer; the

@@ -96,7 +96,7 @@ void App::begin(const std::string& dataDir, const std::string& logDir) {
     if (logOnSd_) mkdir(logDir_.c_str(), 0777);
     moveOldTextLogs();
     freshSettings = !cfg.load(dir_ + "/settings.txt");
-    if (secretsFn) secretsFn({cfg.apPass, cfg.staPass, cfg.mailPass});   // blanked out of the console log
+    if (secretsFn) secretsFn({cfg.apPass, cfg.staPass, cfg.staPass2, cfg.staPass3, cfg.staPass4, cfg.mailPass});   // blanked out of the console log
     cwDecFreq_ = cfg.cwDecFreq;
     alcLoad();
     trackedLoad();
@@ -3004,7 +3004,7 @@ std::string App::command(const std::string& c, const std::map<std::string, std::
     if (c == "wifi") {                                               // home network: do=connect (saved settings) | disconnect
         std::string d = arg(a, "do");
         if (d != "connect" && d != "disconnect") return err("bad wifi action");
-        if (d == "connect" && cfg.staSsid.empty()) return err("Enter the home network name first");
+        if (d == "connect" && cfg.staNets().empty()) return err("Enter the home network name first");
         if (!wifiControl) return err("not available");
         wifiControl(d == "connect");
         return ok();
@@ -3784,7 +3784,7 @@ std::string App::command(const std::string& c, const std::map<std::string, std::
         if (!bad.empty()) return err("Invalid value for: " + bad);
         // The hotspot's own name/password need a restart; the home network is re-joined right away.
         bool wifiChanged = wifi && (n.apSsid != cfg.apSsid || n.apPass != cfg.apPass);
-        bool staChanged = wifi && (n.staSsid != cfg.staSsid || n.staPass != cfg.staPass);
+        bool staChanged = wifi && n.staNets() != cfg.staNets();
         bool alcReset = n.txLevel != cfg.txLevel || n.autoAlc != cfg.autoAlc;   // start again from the new level
         if (n.txLevel != cfg.txLevel && !levelModel_.empty()) n.rememberLevel(levelModel_, n.txLevel);   // per radio
         bool newStation = fileCall(n.call) != station_;
@@ -3798,7 +3798,7 @@ std::string App::command(const std::string& c, const std::map<std::string, std::
             aprsSeq_++;
         }
         cfg = n;
-        if (secretsFn) secretsFn({cfg.apPass, cfg.staPass, cfg.mailPass});
+        if (secretsFn) secretsFn({cfg.apPass, cfg.staPass, cfg.staPass2, cfg.staPass3, cfg.staPass4, cfg.mailPass});
         if (mode_ != DM_CW) { cwDecFreq_ = cfg.cwDecFreq; cwDecFreqDirty_ = true; }
         if (newStation) {                                            // each station callsign has its own log files
             logOpen();
@@ -3819,7 +3819,7 @@ std::string App::command(const std::string& c, const std::map<std::string, std::
             radio.stopCw();
             if (wasRpt) status("CW repeat stopped: macro set changed");
         }
-        if (staChanged && wifiControl) wifiControl(!cfg.staSsid.empty());
+        if (staChanged && wifiControl) wifiControl(!cfg.staNets().empty());
         // A logger address on neither of RigDeck's networks is most likely a typo (e.g. 196. for 192.).
         std::string warn;
         if (cfg.logProto != LOG_NONE && !cfg.logHost.empty() && isdigit((unsigned char)cfg.logHost[0])) {

@@ -49,7 +49,7 @@ std::atomic<int> g_usbEnumErrors{0};            // "E (...) ENUM: ..." lines: a 
 // Passwords (hotspot, home network, e-mail) are blanked out of every log line: shown as ****, on the serial port, in
 // the recent log, in the console files and in the crash report's last lines. Shorter than 4 characters: not blanked
 // (no Wi-Fi or e-mail password is that short, and it would blank ordinary text).
-static const int SECRETS = 4;
+static const int SECRETS = 8;
 static char s_secret[SECRETS][64];
 static portMUX_TYPE s_secMux = portMUX_INITIALIZER_UNLOCKED;
 
