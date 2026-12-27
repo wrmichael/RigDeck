@@ -67,6 +67,9 @@ pwr_y = -14; pwr_z = zs(29);
 sw_travel = 3; sw_reach = 4; sw_lever = [1.6, 2.0]; stem = [4, 3]; plate = [16, 11, 1.6];
 // battery door
 door_step = 2.0;       // the door overlaps the opening by this all round, in a 1 mm step
+door_rim = 4;          // solid border round the door's step, no vent holes in it (Bruce's print: the opening cut
+                       // through the vents, 2026-12-27)
+door_keep = [batt[0] - door_step - door_rim, batt[1] - door_step - door_rim, batt[2] + door_step + door_rim, batt[3] + door_step + door_rim];
 $fn = 48;
 
 // ---------------- helpers ----------------
@@ -78,10 +81,14 @@ module xhole(x, y0, y1, z0, z1, r) {       // through an X-facing wall, x .. x +
 module yhole(y, x0, x1, z0, z1, r) {       // through a Y-facing wall, y .. y + 10
     translate([0, y, 0]) rotate([-90, 0, 0]) linear_extrude(10) hull() for (xx = [x0 + r, x1 - r]) for (zz = [z0 + r, z1 - r]) translate([xx, -zz]) circle(r);
 }
+// whole hex holes only: none whose centre is in the keep-out box ex0..ey1, nor (with their 2.6 mm radius) reaching into
+// the battery door's border (door_keep)
 module hexgrid(x0, y0, x1, y1, z0, h, ex0 = 999, ey0 = 999, ex1 = -999, ey1 = -999) {
+    k = door_keep;
     for (row = [0 : floor((y1 - y0) / 5.4)]) for (col = [0 : floor((x1 - x0) / 6.2)]) {
         x = x0 + col * 6.2 + (row % 2) * 3.1; y = y0 + row * 5.4;
-        if (x < x1 && !(x > ex0 && x < ex1 && y > ey0 && y < ey1)) translate([x, y, z0]) cylinder(h = h, r = 2.6, $fn = 6);
+        if (x < x1 && !(x > ex0 && x < ex1 && y > ey0 && y < ey1) && !(x > k[0] - 2.6 && x < k[2] + 2.6 && y > k[1] - 2.6 && y < k[3] + 2.6))
+            translate([x, y, z0]) cylinder(h = h, r = 2.6, $fn = 6);
     }
 }
 module ribs(r, w, z1, z0) {                // low walls round a pocket, from the cover's inner face z0 toward the front to z1
@@ -160,9 +167,14 @@ module cover() {
                 }
             }
             // posts that press the screen module forward at its mounting points (a screw can still go through)
-            for (p = posts) translate([p[0], p[1], front_t + module_back]) {
-                cylinder(h = FD - front_t - module_back + 0.01, d = 12);
-                translate([0, 0, FD - front_t - module_back - 4]) cylinder(h = 4.01, d1 = 12, d2 = 18);
+            // (their 18 mm foot is cut off 0.25 mm inside the frame's walls: whole, it reached 1-3 mm into them and the
+            // cover could not go on: Bruce's print, 2026-12-27)
+            intersection() {
+                for (p = posts) translate([p[0], p[1], front_t + module_back]) {
+                    cylinder(h = FD - front_t - module_back + 0.01, d = 12);
+                    translate([0, 0, FD - front_t - module_back - 4]) cylinder(h = 4.01, d1 = 12, d2 = 18);
+                }
+                rprism(ox0 + wall + fit, oy0 + wall + fit, ox1 - wall - fit, oy1 - wall - fit, corner_r - wall - fit, 0, depth);
             }
             ribs(spk, 2, FD - 8, FD);      // speaker pocket (the speaker's face on the cover, the grille behind it)
             ribs(batt, 2, FD - 6, FD);     // battery pocket, under the door

@@ -2,7 +2,9 @@
 
 **Fixed 2026-12-27:** the first files (2026-12-26) were a mirror image of the case: the ports, the microSD slot,
 the buttons, the power slider and the battery door were on the wrong side (Bruce's test print). Print the frame and
-the cover from the files dated 2026-12-27 or later.
+the cover from the files dated 2026-12-27 or later. Later the same day (Bruce's second test print): a solid
+4 mm border round the battery door, no vent holes cut by it; the pillars that press the screen module no longer reach
+into the frame's walls (their wide foot kept the cover from going on).
 
 For the Waveshare ESP32-P4-WIFI6-Touch-LCD-7B. First test prints 2026-12-27. Values marked GUESS in the .scad file
 are not measured; print the two test pieces first.
