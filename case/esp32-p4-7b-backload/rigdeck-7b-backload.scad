@@ -6,7 +6,10 @@
 // ../esp32-p4-7b-deep-shell-power (a remix of Bruce's "Deep Back Shell for Waveshare ESP32-P4-WIFI6-Touch-LCD-7B
 // (RigDeck)", Printables 1941809, CC BY 4.0), which fits the board; this case is CC BY 4.0 as well.
 //
-// Coordinates: x, y as in that shell; z = 0 at the front face (screen side), growing toward the back.
+// Coordinates: x, y as in that shell; z = 0 at the front face (screen side), growing toward the back. That turns
+// z around without turning x or y, which is a mirror image of the shell: every part is therefore mirrored across
+// the case's middle (y) at the end (fixm below), which makes it the shell turned over. (The first version,
+// 2026-12-26, was not: Bruce's print had the ports and the card slot on the wrong side, 2026-12-27.)
 // Values marked GUESS are not measured: print the test pieces first (part = "test_usb_end", "test_corner").
 
 use <Audiowide-Regular.ttf>   // font file next to this file (OFL)
@@ -167,7 +170,9 @@ module cover() {
         for (p = posts) translate([p[0], p[1], 0]) { cylinder(h = depth + 1, d = 3.0); translate([0, 0, depth - 18]) cylinder(h = 19, d = 6.5); }
         hexgrid(spk[0] + 3, spk[1] + 3, spk[2] - 3, spk[3] - 3, FD - 1, cover_t + 2);              // speaker grille
         hexgrid(ox0 + 8, 49, ox1 - 8, 61, FD - 1, cover_t + 2, -13.3, 42, 6.7, 69);               // vent band, clear of the keyhole
-        hexgrid(-70, -30, 18, -20, FD - 1, cover_t + 2);                                         // vents below the speaker
+        // vents below the speaker, clear of the callsign (it is cut there; before 2026-12-27 they ran through it)
+        hexgrid(-70, -30, 18, -20, FD - 1, cover_t + 2, callsign != "" ? (spk[0] + spk[2]) / 2 - call_w / 2 - 5 : 999, -34,
+                callsign != "" ? (spk[0] + spk[2]) / 2 + call_w / 2 + 5 : -999, -20);
         translate([-3.3, 50, FD - 1]) cylinder(h = cover_t + 2, d = 12);                         // keyhole (wall mount)
         translate([-3.3 - 2.75, 50, FD - 1]) cube([5.5, 16.6, cover_t + 2]);
         // battery door: the opening, a 1 mm step round it for the door, a slot at the +y end for the door's tongue
@@ -175,7 +180,7 @@ module cover() {
         door_opening(depth - 1, depth + 1, door_step);
         translate([(batt[0] + batt[2]) / 2 - 8, batt[3] - 0.01, FD - 1.2]) cube([16, 1.6, 1.21]);
         if (callsign != "") translate([(spk[0] + spk[2]) / 2, -27, depth - 0.6])
-            linear_extrude(0.7) text(callsign, size = min(call_h, call_w * 10 / max(1, aw_width(callsign))), font = "Audiowide", halign = "center", valign = "center");
+            mirror([0, 1, 0]) linear_extrude(0.7) text(callsign, size = min(call_h, call_w * 10 / max(1, aw_width(callsign))), font = "Audiowide", halign = "center", valign = "center");
         // wire notches in the pocket ribs, toward the board's speaker and battery connectors (-y side)
         translate([-54, spk[1] - 2.1, FD - 6.1]) cube([4, 2.2, 6.2]);
         translate([40, batt[1] - 2.1, FD - 4.1]) cube([4, 2.2, 4.2]);
@@ -206,11 +211,16 @@ module slider() {
     for (sgn = [-1, 1]) translate([sgn > 0 ? g / 2 : -g / 2 - 1.6, -(sw_lever[1] + 2) / 2, plate[2]]) cube([1.6, sw_lever[1] + 2, sw_reach - 0.4 + 0.5]);
 }
 
-// print orientation: the frame on its front face; the cover and door on their outer faces
-module cover_print() translate([0, oy0 + oy1, depth]) rotate([180, 0, 0]) cover();
-module door_print() translate([0, 0, depth]) rotate([180, 0, 0]) door();
+// the mirror that makes this the shell turned over (see Coordinates at the top); the door, a part of its own, is
+// mirrored across its own middle (the same shape, kept where the plates below expect it)
+module fixm() translate([0, oy0 + oy1, 0]) mirror([0, 1, 0]) children();
+module door_m() translate([0, batt[1] + batt[3], 0]) mirror([0, 1, 0]) door();
 
-if (part == "frame") frame();
+// print orientation: the frame on its front face; the cover and door on their outer faces
+module cover_print() translate([0, oy0 + oy1, depth]) rotate([180, 0, 0]) fixm() cover();
+module door_print() translate([0, 0, depth]) rotate([180, 0, 0]) door_m();
+
+if (part == "frame") fixm() frame();
 else if (part == "cover") cover_print();
 else if (part == "door") translate([0, batt[1] + batt[3], 0]) door_print();
 else if (part == "slider") translate([0, 0, plate[1] / 2]) rotate([90, 0, 0]) slider();
@@ -220,6 +230,6 @@ else if (part == "cover_set") {
         translate([-(batt[0] + batt[2]) / 2, (batt[1] + batt[3]) / 2, 0]) door_print();   // beside the cover, turned
     translate([0, oy0 - 12, plate[1] / 2]) rotate([90, 0, 0]) slider();
 }
-else if (part == "test_usb_end") intersection() { frame(); translate([ox1 - 16, oy0 - 1, -1]) cube([17, oy1 - oy0 + 2, FD + 2]); }
-else if (part == "test_corner") intersection() { frame(); translate([ox0 - 1, oy0 - 1, -1]) cube([30, 30, 12]); }
-else if (part == "in_place") { frame(); %cover(); %door(); }
+else if (part == "test_usb_end") intersection() { fixm() frame(); translate([ox1 - 16, oy0 - 1, -1]) cube([17, oy1 - oy0 + 2, FD + 2]); }
+else if (part == "test_corner") intersection() { fixm() frame(); translate([ox0 - 1, oy0 - 1, -1]) cube([30, 30, 12]); }
+else if (part == "in_place") fixm() { frame(); %cover(); %door(); }

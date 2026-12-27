@@ -1,6 +1,10 @@
 # RigDeck 7B case, loaded from the back (snap-on cover, battery door)
 
-For the Waveshare ESP32-P4-WIFI6-Touch-LCD-7B. **Not yet printed.** Values marked GUESS in the .scad file
+**Fixed 2026-12-27:** the first files (2026-12-26) were a mirror image of the case: the ports, the microSD slot,
+the buttons, the power slider and the battery door were on the wrong side (Bruce's test print). Print the frame and
+the cover from the files dated 2026-12-27 or later.
+
+For the Waveshare ESP32-P4-WIFI6-Touch-LCD-7B. First test prints 2026-12-27. Values marked GUESS in the .scad file
 are not measured; print the two test pieces first.
 
 - **Front frame** (`rigdeck-7b-backload-frame.stl`): a 1.6 mm lip holds the screen's glass at the front. The screen
