@@ -70,7 +70,7 @@ footer{margin-top:30px;color:var(--dim);font-size:15px}
     <label><input type="radio" name="part" value="7b-shell"><span><b>ESP32-P4-WIFI6-Touch-LCD-7B: deep back shell with power slider</b>
       <small>Callsign on the back; the power switch slider is on the same plate, beside the shell. Remix of Bruce's deep back shell (CC BY 4.0).</small></span></label>
     <label><input type="radio" name="part" value="7b-back"><span><b>ESP32-P4-WIFI6-Touch-LCD-7B: back-loading case</b>
-      <small>Everything in one .zip: the front frame (the screen goes in from the back), and on a second plate the snap-on back cover with your callsign, the battery door and the power slider. Not yet printed.</small></span></label>
+      <small>Everything in one .zip, one STL file per part: the front frame (the screen goes in from the back), the snap-on back cover with your callsign, the battery door and the power slider; also the cover, door and slider on one plate, and two small test pieces (a front corner for the glass fit, the USB end). Not yet printed.</small></span></label>
   </div>
   <div class="row">
     <button class="btn" id="stl" disabled>Download STL</button>
@@ -114,7 +114,13 @@ const PARTS = {
   "kit-both":  { scad: "esp32-p4-wifi6-dev-kit/rigdeck-p4kit-case.scad", part: "both", name: "rigdeck-p4kit-both" },
   "7b-back":   { scad: "esp32-p4-7b-backload/rigdeck-7b-backload.scad", part: "cover_set", name: "rigdeck-7b-backload",
                  // several plates: one .zip
-                 plates: [{ part: "frame", name: "rigdeck-7b-backload-frame", noCall: true }, { part: "cover_set", name: "rigdeck-7b-backload-cover-set" }] },
+                 plates: [{ part: "frame", name: "rigdeck-7b-backload-frame", noCall: true },
+                          { part: "cover", name: "rigdeck-7b-backload-cover" },
+                          { part: "door", name: "rigdeck-7b-backload-battery-door", noCall: true },
+                          { part: "slider", name: "rigdeck-7b-backload-power-slider", noCall: true },
+                          { part: "cover_set", name: "rigdeck-7b-backload-cover-door-slider-one-plate" },
+                          { part: "test_corner", name: "rigdeck-7b-backload-test-corner", noCall: true },
+                          { part: "test_usb_end", name: "rigdeck-7b-backload-test-usb-end", noCall: true }] },
   "7b-shell":  { scad: "esp32-p4-7b-deep-shell-power/rigdeck-back-shell-deep-pwr.scad", part: "both", name: "rigdeck-7b-back-shell-deep-pwr-with-slider" },
 };
 const $ = id => document.getElementById(id);
