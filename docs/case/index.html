@@ -69,6 +69,8 @@ footer{margin-top:30px;color:var(--dim);font-size:15px}
       <small>The board sits on pins; the lid snaps on and holds it down. No screws.</small></span></label>
     <label><input type="radio" name="part" value="7b-shell"><span><b>ESP32-P4-WIFI6-Touch-LCD-7B: deep back shell with power slider</b>
       <small>Callsign on the back; the power switch slider is on the same plate, beside the shell. Remix of Bruce's deep back shell (CC BY 4.0).</small></span></label>
+    <label><input type="radio" name="part" value="7b-back"><span><b>ESP32-P4-WIFI6-Touch-LCD-7B: back-loading case, cover set</b>
+      <small>The snap-on back cover with your callsign, the battery door and the power slider on one plate. The front frame (no callsign) is below. Not yet printed.</small></span></label>
   </div>
   <div class="row">
     <button class="btn" id="stl" disabled>Download STL</button>
@@ -82,12 +84,14 @@ footer{margin-top:30px;color:var(--dim);font-size:15px}
   <ul>
     <li><a id="lnBase" href="#">ESP32-P4-NANO base (STL)</a></li>
     <li><a id="lnKitBase" href="#">ESP32-P4-WIFI6-DEV-KIT base (STL)</a></li>
+    <li><a id="lnFrame" href="#">7B back-loading case: front frame (STL)</a></li>
     <li><a id="lnSlider" href="#">7B power slider on its own (STL)</a></li>
     <li><a id="lnFont" href="../fonts/Audiowide-Regular.ttf" download>Audiowide font</a>: put it next to the <code>.scad</code> file to open it in OpenSCAD.</li>
   </ul>
   <p>Notes, test pieces and what still needs a test print: the READMEs in
   <a href="https://github.com/wrmichael/RigDeck/tree/main/case/esp32-p4-nano">case/esp32-p4-nano</a>,
-  <a href="https://github.com/wrmichael/RigDeck/tree/main/case/esp32-p4-wifi6-dev-kit">case/esp32-p4-wifi6-dev-kit</a> and
+  <a href="https://github.com/wrmichael/RigDeck/tree/main/case/esp32-p4-wifi6-dev-kit">case/esp32-p4-wifi6-dev-kit</a>,
+  <a href="https://github.com/wrmichael/RigDeck/tree/main/case/esp32-p4-7b-backload">case/esp32-p4-7b-backload</a> and
   <a href="https://github.com/wrmichael/RigDeck/tree/main/case/esp32-p4-7b-deep-shell-power">case/esp32-p4-7b-deep-shell-power</a>.</p>
 </div>
 
@@ -109,11 +113,13 @@ const PARTS = {
   "nano-both": { scad: "esp32-p4-nano/rigdeck-nano-case.scad", part: "both", name: "rigdeck-nano-case-both" },
   "kit-lid":   { scad: "esp32-p4-wifi6-dev-kit/rigdeck-p4kit-case.scad", part: "lid", name: "rigdeck-p4kit-lid" },
   "kit-both":  { scad: "esp32-p4-wifi6-dev-kit/rigdeck-p4kit-case.scad", part: "both", name: "rigdeck-p4kit-both" },
+  "7b-back":   { scad: "esp32-p4-7b-backload/rigdeck-7b-backload.scad", part: "cover_set", name: "rigdeck-7b-backload-cover-set" },
   "7b-shell":  { scad: "esp32-p4-7b-deep-shell-power/rigdeck-back-shell-deep-pwr.scad", part: "both", name: "rigdeck-7b-back-shell-deep-pwr-with-slider" },
 };
 const $ = id => document.getElementById(id);
 $("lnBase").href = SRC + "esp32-p4-nano/rigdeck-nano-case-base.stl";
 $("lnKitBase").href = SRC + "esp32-p4-wifi6-dev-kit/rigdeck-p4kit-base.stl";
+$("lnFrame").href = SRC + "esp32-p4-7b-backload/rigdeck-7b-backload-frame.stl";
 $("lnSlider").href = SRC + "esp32-p4-7b-deep-shell-power/rigdeck-7b-power-slider.stl";
 
 const status = (t, cls = "") => { $("status").textContent = t; $("status").className = cls; };

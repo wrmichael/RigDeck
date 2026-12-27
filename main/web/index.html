@@ -1962,7 +1962,9 @@ async function shStart(w){                // the plain page: the board starts it
   catch(e){m.textContent="Could not start the secure page: "+(e.message||e);}}
 (function(){try{
   const can=!!(navigator.canShare&&navigator.canShare({files:[new File(["x"],"t.adi",{type:"text/plain"})]}));
-  $("shCur").hidden=demo||(shSecure&&!can);$("mbShare").hidden=demo||(shSecure&&!navigator.share);
+  // a phone or tablet only (its main pointer is a finger): a PC has Download for the same files
+  const touch=matchMedia("(pointer:coarse)").matches;
+  $("shCur").hidden=demo||!touch||(shSecure&&!can);$("mbShare").hidden=demo||!touch||(shSecure&&!navigator.share);
   if(shVisit){$("shBox").hidden=false;$("shWhat").textContent="Share the "+shName(shW);
     const ok=shW==="log"?can:!!navigator.share;
     $("shMsg").textContent=ok?"Getting it ...":"This browser has no share menu.";$("shGo").disabled=true;

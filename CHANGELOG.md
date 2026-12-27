@@ -5,6 +5,8 @@
   "Several at once"): RigDeck calls up to the set number of stations heard calling CQ in one slot, each at its own
   audio offset with an equal share of the power, and works each one through to its own log entry. Only CQs heard in
   the slot the contacts under way listen in are taken.
+- Web page: the Share buttons (current log, APRS mailbox) are shown only on a phone or tablet (Wayne); on a PC,
+  Download and Email do the same.
 
 ## 1.1.104-beta
 - Touch screen (7B): the picture slipped and stayed rolled up or across (seen on the mobile unit and on .53) when the
