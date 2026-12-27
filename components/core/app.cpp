@@ -3004,11 +3004,19 @@ std::string App::command(const std::string& c, const std::map<std::string, std::
         return ok();
     }
     if (c == "wifi") {                                               // home network: do=connect (saved settings) | disconnect
-        std::string d = arg(a, "do");
+        std::string d = arg(a, "do");                                // net=1..4: that settings slot first
         if (d != "connect" && d != "disconnect") return err("bad wifi action");
         if (d == "connect" && cfg.staNets().empty()) return err("Enter the home network name first");
         if (!wifiControl) return err("not available");
-        wifiControl(d == "connect");
+        int net = 0;
+        if (d == "connect" && !arg(a, "net").empty()) {
+            int slot = atoi(arg(a, "net").c_str());
+            const std::string* names[] = {&cfg.staSsid, &cfg.staSsid2, &cfg.staSsid3, &cfg.staSsid4};
+            if (slot < 1 || slot > 4) return err("bad network number");
+            if (names[slot - 1]->empty()) return err(slot == 1 ? "Enter the home network name first" : "Enter network " + std::to_string(slot) + "'s name first");
+            for (int k = 0; k < slot; k++) if (!names[k]->empty()) net++;   // its place among the networks set
+        }
+        wifiControl(d == "connect" ? net : -1);
         return ok();
     }
     if (c == "ping") return ok();                                    // operator activity only (feeds the TX watchdog)
@@ -3852,7 +3860,7 @@ std::string App::command(const std::string& c, const std::map<std::string, std::
             radio.stopCw();
             if (wasRpt) status("CW repeat stopped: macro set changed");
         }
-        if (staChanged && wifiControl) wifiControl(!cfg.staNets().empty());
+        if (staChanged && wifiControl) wifiControl(cfg.staNets().empty() ? -1 : 0);
         if (parkTag) parkCheck("CQ set");
         // A logger address on neither of RigDeck's networks is most likely a typo (e.g. 196. for 192.).
         std::string warn;
@@ -3951,7 +3959,7 @@ void App::uiState(UiState& u) {
     u.wpm = radio.keySpeed;
     if (!rptText_.empty()) { u.rptN = rptDone_; u.rptOf = rptN_; }
     u.txLvl = (int)lroundf(txLevelNow());
-    u.staState = sta_.state; u.staIp = sta_.ip; u.staReason = sta_.reason; u.staRssi = sta_.rssi; u.wchipVer = wchipVer_;
+    u.staState = sta_.state; u.staIp = sta_.ip; u.staReason = sta_.reason; u.staRssi = sta_.rssi; u.staSsid = sta_.ssid; u.staIdx = sta_.idx; u.staCount = sta_.count; u.wchipVer = wchipVer_;
     u.smeter = radio.smeter; u.po = radio.po; u.swr = radio.swr; u.alc = radio.alc;
     u.comp = radio.comp; u.vd = radio.vd; u.idd = radio.idd; u.meters = radio.metersShown();
     // The FTX-1 reports ALC 0..255 over its whole meter: FT8 at 22 % audio read 149-155 (mobile unit log), about
@@ -4288,7 +4296,7 @@ std::string App::stateJson(uint32_t sinceDecode, uint32_t sincePsk, bool withCfg
     std::string usbP = usbProblemText();
     o += ",\"msg\":" + jstr(memFail ? "Not enough RAM for the decoder - this firmware needs a board with PSRAM" : !usbP.empty() ? usbP : status_) + ",\"net\":" + jstr(netInfo_) + ",\"ver\":" + jstr(fwVersion) + ",\"site\":" + jstr(siteDir) + ",\"k0dog\":" + jbool(k0dogReady.load()) + ",\"conlog\":" + jbool(consoleLogOn()) + ",\"betan\":" + jbool(betaNoticeOn()) + ",\"rel\":{\"stable\":" + jstr(relStable_) + ",\"beta\":" + jstr(relBeta_) + "}" +
          ",\"sta\":{\"state\":" + jstr(sta_.state) + ",\"ssid\":" + jstr(sta_.ssid) + ",\"ip\":" + jstr(sta_.ip) +
-         ",\"rssi\":" + jnum(sta_.rssi) + ",\"reason\":" + jstr(sta_.reason) + "}" +
+         ",\"rssi\":" + jnum(sta_.rssi) + ",\"reason\":" + jstr(sta_.reason) + ",\"idx\":" + jnum(sta_.idx) + ",\"n\":" + jnum(sta_.count) + "}" +
          ",\"inet\":" + jnum(cfg.deadman ? inet_.load() : -2) +
          ",\"wchip\":{\"ver\":" + jstr(wchipVer_) + ",\"upd\":" + jstr(wchipUpd_) + "}" +
          ",\"ota\":{\"slot\":" + jstr(otaInfo) + ",\"upd\":" + jstr(otaUpd_) + "}" +

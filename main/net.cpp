@@ -30,6 +30,7 @@ static int s_retry = 0;
 static int s_netIdx = 0;
 static int s_netFails = 0;
 static int s_round = 0;
+static std::atomic<bool> s_rejoin{false};           // left on purpose to join again: the disconnect is no failure
 static std::atomic<int> s_applyIdx{-1};             // a network to set up before the next try (from the retry timer)
 // s_st is changed by the Wi-Fi event task, the retry timer (esp_timer task), the join / leave task and the
 // signal-strength task: its strings are only touched with s_stMtx held (two tasks assigning one std::string at
@@ -37,7 +38,7 @@ static std::atomic<int> s_applyIdx{-1};             // a network to set up befor
 static App::StaStatus s_st;
 static std::mutex s_stMtx;
 static esp_timer_handle_t s_retryTimer = nullptr;
-static std::atomic<int> s_ctlReq{0};                // 1 join, 2 leave
+static std::atomic<int> s_ctlReq{0};                // 0 none, -1 leave, n > 0 join starting at network n - 1
 static std::atomic<bool> s_ctlBusy{false};
 
 static void publish() {
@@ -127,7 +128,8 @@ static void staConfig(int i) {
     sta.sta.sort_method = WIFI_CONNECT_AP_BY_SIGNAL;
     sta.sta.pmf_cfg.capable = true;
     esp_wifi_set_config(WIFI_IF_STA, &sta);
-    { std::lock_guard<std::mutex> lk(s_stMtx); s_st.ssid = nets[i].first; }
+    { std::lock_guard<std::mutex> lk(s_stMtx); s_st.ssid = nets[i].first; s_st.idx = i + 1; s_st.count = (int)nets.size(); }
+    publish();
 }
 static void onRetryTimer(void*) {
     int i = s_applyIdx.exchange(-1);
@@ -211,7 +213,7 @@ static void setHostname() {
 
 // Join (or re-join) the home network with the saved name and password. Creates the station
 // interface the first time, so this works without a restart.
-static void staJoin() {
+static void staJoin(int first = 0) {
     auto nets = s_app->cfg.staNets();
     if (nets.empty()) { s_want = false; setState("off"); return; }
     if (!s_staNetif) s_staNetif = esp_netif_create_default_wifi_sta();
@@ -219,13 +221,21 @@ static void staJoin() {
     esp_wifi_set_mode(WIFI_MODE_APSTA);
     esp_timer_stop(s_retryTimer);
     s_applyIdx = -1;
-    s_netIdx = 0; s_netFails = 0; s_round = 0;          // the first network in the list first
-    staConfig(0);
+    if (first < 0 || first >= (int)nets.size()) first = 0;
+    s_netIdx = first; s_netFails = 0; s_round = 0;      // the first network in the list first, or the one picked
+    staConfig(first);
+    bool linked;
+    { std::lock_guard<std::mutex> lk(s_stMtx); linked = s_st.state == "connected" || s_st.state == "getting address"; }
     s_want = true;
     s_retry = 0;
-    if (nets.size() > 1) ESP_LOGI(TAG, "joining \"%s\" (network 1 of %d)", nets[0].first.c_str(), (int)nets.size());
+    if (nets.size() > 1) ESP_LOGI(TAG, "joining \"%s\" (network %d of %d)", nets[first].first.c_str(), first + 1, (int)nets.size());
     else ESP_LOGI(TAG, "joining \"%s\"", nets[0].first.c_str());
-    staConnectNow();
+    if (linked) {                                        // already joined: no event would come; leave, then join
+        pingStop();
+        s_rejoin = true;
+        setState("connecting");
+        if (esp_wifi_disconnect() != ESP_OK) { s_rejoin = false; staConnectNow(); }
+    } else staConnectNow();
     startSntp();
 }
 
@@ -255,7 +265,8 @@ static void onEvent(void*, esp_event_base_t base, int32_t id, void* data) {
         const wifi_event_sta_disconnected_t* e = (const wifi_event_sta_disconnected_t*)data;
         int r = e ? e->reason : 0;
         pingStop();
-        if (!s_want) { setState(s_app->cfg.staNets().empty() ? "off" : "disconnected"); return; }
+        if (s_want && s_rejoin.exchange(false)) { staConnectNow(); return; }   // left on purpose (staJoin)
+        if (!s_want) { s_rejoin = false; setState(s_app->cfg.staNets().empty() ? "off" : "disconnected"); return; }
         std::string why = reasonText(r);
         int n = (int)s_app->cfg.staNets().size();
         int delayS;
@@ -320,12 +331,12 @@ void net_start(App& app) {
     // Settings / the Connect button call this with the app's lock held, and joining publishes its
     // state through the app (which takes that lock): so the work is done by a short-lived task
     // (its stack is internal RAM, needed by the USB host and the display: not kept).
-    app.wifiControl = [](bool connect) {
-        s_ctlReq = connect ? 1 : 2;
+    app.wifiControl = [](int net) {
+        s_ctlReq = net < 0 ? -1 : net + 1;
         if (s_ctlBusy.exchange(true)) return;          // the running one picks up the latest request
         if (xTaskCreate([](void*) {
                 int r;
-                while ((r = s_ctlReq.exchange(0)) != 0) { if (r == 1) staJoin(); else staLeave(); }
+                while ((r = s_ctlReq.exchange(0)) != 0) { if (r > 0) staJoin(r - 1); else staLeave(); }
                 s_ctlBusy = false;
                 vTaskDelete(nullptr);
             }, "sta-ctl", 4096, nullptr, 5, nullptr) != pdPASS) s_ctlBusy = false;

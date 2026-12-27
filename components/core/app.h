@@ -116,7 +116,8 @@ public:
         uint64_t freq = 0;
         uint32_t decId = 0;
         std::string clkSrc, band, txText, nextText, dx, grid, status, net, call, myGrid, model;
-        std::string staState, staIp, staReason, wchipVer, radioFw;
+        std::string staState, staIp, staReason, staSsid, wchipVer, radioFw;
+        int staIdx = 0, staCount = 0;     // the network being tried / joined: number staIdx of staCount
         // log storage: where the log is, free space on each store, rough contacts left
         bool logSd = false, sdIn = false;
         uint64_t intTotal = 0, intUsed = 0, sdTotal = 0, sdUsed = 0;
@@ -302,7 +303,7 @@ public:
     int (*sdFormat)(std::string& msg) = nullptr;       // format the card (0 ok; msg = what it is now / why not)
     void setNetInfo(const std::string& s);
     // Home-network (station) link, reported by the platform and controlled from Settings.
-    struct StaStatus { std::string state = "off", ssid, ip, reason; int rssi = 0; };
+    struct StaStatus { std::string state = "off", ssid, ip, reason; int rssi = 0, idx = 0, count = 0; };   // idx: 1.. of count
     void setStaStatus(const StaStatus& s);
     // Wi-Fi chip (co-processor): firmware version ("" = unknown) and the result of the last update
     void setWifiChip(const std::string& ver, const std::string& upd);
@@ -311,7 +312,8 @@ public:
     std::string otaInfo;                               // set before begin(): which flash slot is running
     void note(const std::string& msg);                 // status line message from platform code
     StaStatus staStatus();
-    std::function<void(bool connect)> wifiControl;    // set by the platform: (re)join with saved settings / leave
+    std::function<void(int net)> wifiControl;         // set by the platform: -1 leave; 0 (re)join from the first
+                                                       // network; n > 0 join network n of staNets() first
     // CQ POTA / WWFF (Wayne, 2026-12-27): which park are we in? The platform looks up the parks closest to us
     // (prog: 0 POTA, 1 WWFF) and answers through parkFound, from its own task.
     std::function<void(int prog)> parkLookup;

@@ -703,14 +703,14 @@ table.imp th{color:var(--dim);font-weight:500}
       <label for="s_apSsid">Hotspot name</label><input id="s_apSsid" maxlength="32" title="More than one RigDeck? Give each its own hotspot name, or a phone may join the other unit.">
       <p class="hint" style="grid-column:1/-1;margin:0">More than one RigDeck? Give each its own hotspot name (e.g. RigDeck-Shack, RigDeck-Mobile); with the same name a phone joins whichever it finds first.</p>
       <label for="s_apPass">Hotspot password</label><input id="s_apPass" type="password" placeholder="unchanged" autocomplete="new-password">
-      <label for="s_staSsid">Home network name</label><input id="s_staSsid" maxlength="32" placeholder="optional, 2.4 GHz">
+      <label for="s_staSsid">Home network name</label><span style="display:flex;gap:6px"><input id="s_staSsid" maxlength="32" placeholder="optional, 2.4 GHz" style="flex:1"><button type="button" class="on staJoin" data-net="1" title="Save, then join this network">Connect</button></span>
       <label for="s_staPass">Home network password</label><input id="s_staPass" type="password" placeholder="unchanged" autocomplete="new-password">
       <p class="hint" style="grid-column:1/-1;margin:0">More networks (e.g. a phone's hotspot for the car): when the home network is not found, RigDeck tries network 2, then 3, then 4, and starts again from the home network. Leave a name empty to not use it.</p>
-      <label for="s_staSsid2">Network 2 name</label><input id="s_staSsid2" maxlength="32" placeholder="optional, 2.4 GHz">
+      <label for="s_staSsid2">Network 2 name</label><span style="display:flex;gap:6px"><input id="s_staSsid2" maxlength="32" placeholder="optional, 2.4 GHz" style="flex:1"><button type="button" class="on staJoin" data-net="2" title="Save, then join this network">Connect</button></span>
       <label for="s_staPass2">Network 2 password</label><input id="s_staPass2" type="password" placeholder="unchanged" autocomplete="new-password">
-      <label for="s_staSsid3">Network 3 name</label><input id="s_staSsid3" maxlength="32" placeholder="optional">
+      <label for="s_staSsid3">Network 3 name</label><span style="display:flex;gap:6px"><input id="s_staSsid3" maxlength="32" placeholder="optional" style="flex:1"><button type="button" class="on staJoin" data-net="3" title="Save, then join this network">Connect</button></span>
       <label for="s_staPass3">Network 3 password</label><input id="s_staPass3" type="password" placeholder="unchanged" autocomplete="new-password">
-      <label for="s_staSsid4">Network 4 name</label><input id="s_staSsid4" maxlength="32" placeholder="optional">
+      <label for="s_staSsid4">Network 4 name</label><span style="display:flex;gap:6px"><input id="s_staSsid4" maxlength="32" placeholder="optional" style="flex:1"><button type="button" class="on staJoin" data-net="4" title="Save, then join this network">Connect</button></span>
       <label for="s_staPass4">Network 4 password</label><input id="s_staPass4" type="password" placeholder="unchanged" autocomplete="new-password">
       <label for="s_deadman">Dead man's switch</label><select id="s_deadman"><option value="0">Off</option><option value="1">On: no internet = finish the QSO, then stop Auto CQ / hunt</option></select>
       <label for="s_deadmanHost">Internet check address (host or IP, :port)</label><input id="s_deadmanHost" placeholder="1.1.1.1:53">
@@ -1082,7 +1082,7 @@ function render(){
   $("clkinfo").textContent=S.clk.ok?`Source: ${S.clk.src}, set ${S.clk.age} s ago`:"Clock not set";
   $("netinfo").textContent=S.net+(S.ver?"  ·  RigDeck "+S.ver:"");
   if(S.sta){const t=S.sta, q=t.rssi>=-60?"strong":t.rssi>=-70?"good":t.rssi>=-80?"fair":"weak", el=$("staInfo");
-    el.textContent=t.state==="off"?"Home network: not set up":t.state==="connected"?`Home network: connected to "${t.ssid}", address ${t.ip}${t.rssi?`, signal ${t.rssi} dBm (${q})`:""}`:`Home network: ${t.state}${t.ssid?` "${t.ssid}"`:""}${t.reason?" - "+t.reason:""}`;
+    el.textContent=t.state==="off"?"Home network: not set up":t.state==="connected"?`Home network: connected to "${t.ssid}", address ${t.ip}${t.rssi?`, signal ${t.rssi} dBm (${q})`:""}`:`Home network: ${t.state}${t.ssid?` "${t.ssid}"`:""}${t.n>1?` (network ${t.idx} of ${t.n})`:""}${t.reason?" - "+t.reason:""}`;
     el.style.color=t.state==="connected"?"var(--rx)":t.state==="retrying"?"var(--tx)":"";}
   if(S.ota){$("otaInfo").textContent="Installed: RigDeck "+S.ver+" (flash slot "+S.ota.slot+")";if(S.ota.upd&&!otaBusy)$("otaMsg").textContent=S.ota.upd;}
   $("ct_k0dogA").hidden=!S.k0dog;           // the K0DOG game is downloaded to the microSD card
@@ -2284,6 +2284,7 @@ $("qlCall").oninput=()=>{const c=$("qlCall").value.trim().toUpperCase();$("qlDup
 $("reboot").onclick=()=>{if(confirm("Restart the device now?"))cmd("reboot");};
 $("staCon").onclick=async()=>{await $("save").onclick();cmd("wifi",{do:"connect"});};
 $("staDis").onclick=()=>cmd("wifi",{do:"disconnect"});
+document.querySelectorAll(".staJoin").forEach(b=>b.onclick=async()=>{await $("save").onclick();cmd("wifi",{do:"connect",net:b.dataset.net});});
 // ---- log management: list, edit, delete ----
 var LG={from:0,n:25,total:0,items:[],edit:null,cn:-1,all:-1};
 const LG_MAIN=["CALL","QSO_DATE","TIME_ON","FREQ","BAND","MODE","SUBMODE","RST_SENT","RST_RCVD","GRIDSQUARE","NAME","COMMENT"];

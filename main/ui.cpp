@@ -1534,6 +1534,10 @@ void onWifiConnect(lv_event_t* e) {
     onSettingsSave(e);                                // a changed name/password is saved (and joined) first
     cmd("wifi", {{"do", "connect"}});
 }
+template <int N> void onWifiJoin(lv_event_t* e) {     // the Connect button beside network N's name
+    onSettingsSave(e);
+    cmd("wifi", {{"do", "connect"}, {"net", std::to_string(N)}});
+}
 void onWifiDisconnect(lv_event_t*) { cmd("wifi", {{"do", "disconnect"}}); }
 std::string staText(const App::UiState& s) {
     if (s.staState == "off" || s.staState.empty()) return "Home network: not set up (enter its name above, then Connect)";
@@ -1541,9 +1545,13 @@ std::string staText(const App::UiState& s) {
         const char* q = s.staRssi >= -60 ? "strong" : s.staRssi >= -70 ? "good" : s.staRssi >= -80 ? "fair" : "weak";
         char b[64];
         snprintf(b, sizeof b, ", signal %d dBm (%s)", s.staRssi, q);
-        return "Home network: connected, address " + s.staIp + (s.staRssi ? b : "");
+        std::string on = s.staSsid.empty() ? std::string() : " to \"" + s.staSsid + "\"";
+        if (s.staCount > 1) on += " (network " + std::to_string(s.staIdx) + " of " + std::to_string(s.staCount) + ")";
+        return "Home network: connected" + on + ", address " + s.staIp + (s.staRssi ? b : "");
     }
     std::string t = "Home network: " + s.staState;
+    if (!s.staSsid.empty()) t += " \"" + s.staSsid + "\"";
+    if (s.staCount > 1) t += " (network " + std::to_string(s.staIdx) + " of " + std::to_string(s.staCount) + ")";
     if (!s.staReason.empty()) t += " - " + s.staReason;
     return t;
 }
@@ -1729,8 +1737,14 @@ void buildSettingsScreen() {
             lv_obj_t* ta = lv_textarea_create(pg);
             lv_obj_set_pos(ta, wx, wy);
             bool parkBtn = !strcmp(f.key, "mySigInfo");      // the POTA parks near here (ui_parks.inc)
-            lv_obj_set_size(ta, parkBtn && !TALL ? ww - 170 : ww, 52);
+            static const char* const kNetKeys[] = {"staSsid", "staSsid2", "staSsid3", "staSsid4"};
+            static const lv_event_cb_t kNetJoin[] = {onWifiJoin<1>, onWifiJoin<2>, onWifiJoin<3>, onWifiJoin<4>};
+            int netBtn = 0;                                  // a Connect button beside each network's name
+            for (int k = 0; k < 4; k++) if (!strcmp(f.key, kNetKeys[k])) netBtn = k + 1;
+            lv_obj_set_size(ta, (parkBtn || netBtn) && !TALL ? ww - 170 : ww, 52);
             if (parkBtn) button(pg, TALL ? pw - 170 : wx + ww - 160, TALL ? y - 8 : wy, 160, TALL ? 34 : 52, "Parks near", onParksOpen);
+            if (netBtn) button(pg, TALL ? pw - 170 : wx + ww - 160, TALL ? y - 8 : wy, 160, TALL ? 34 : 52, LV_SYMBOL_WIFI " Connect",
+                               kNetJoin[netBtn - 1], nullptr, 0x1f6b45);
             lv_textarea_set_one_line(ta, true);
             lv_textarea_set_max_length(ta, (uint32_t)f.maxLen);
             if (f.kind == SK_NUM) lv_textarea_set_accepted_chars(ta, "-0123456789");
