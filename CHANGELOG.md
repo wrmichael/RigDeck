@@ -8,6 +8,9 @@
   the settings and joins that network first. If it cannot be joined, RigDeck goes on through the list as before.
 - An iPhone's hotspot is on 5 GHz unless Maximize Compatibility is on (Settings, Personal Hotspot), and RigDeck only
   joins 2.4 GHz networks: the guide now says so.
+- The ipc tasks' stacks are 2 kB (were 1 kB): on the mobile unit only 308 bytes of ipc0's were left at its lowest,
+  and the restarts during or right after an update (.103, and .53 on 2026-12-27) were all in ipc0. Not proven to be the
+  cause; it costs 1 kB of internal memory per core.
 
 ## 1.1.109-beta
 - Find my park (Wayne): a button in Parks near here (touch screen: Settings, Station, Parks near; web page: Settings,
