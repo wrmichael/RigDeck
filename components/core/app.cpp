@@ -3369,6 +3369,16 @@ std::string App::command(const std::string& c, const std::map<std::string, std::
         }
         return "{\"ok\":true,\"name\":\"\",\"src\":\"\",\"pending\":true}";
     }
+    if (c == "qrztest") {                                            // Settings: log in to QRZ.com and look up our own call
+        if (cfg.qrzUser.empty() || cfg.qrzPass.empty()) return err("Enter the QRZ.com user and password, then Save");
+        if (!qrzLookup) return err("not available on this board");
+        if (sta_.state != "connected") return err("Not on a network with internet: join one first (Settings, Network)");
+        std::string me = upperTrim(cfg.call.empty() ? cfg.qrzUser : cfg.call);
+        qrzNames_.erase(pstr(me));
+        qrzAsked_.clear();
+        qrzLookup("!" + me);                                         // "!": a test, the answer goes to the status line
+        return ok();
+    }
     if (c == "logqso") {                                             // manual entry: the logger, PSK31, or a fix-up
         QsoRecord q;
         q.call = upperTrim(arg(a, "call"));

@@ -1589,6 +1589,7 @@ void onWifiConnect(lv_event_t* e) {
     onSettingsSave(e);                                // a changed name/password is saved (and joined) first
     cmd("wifi", {{"do", "connect"}});
 }
+void onQrzTest(lv_event_t* e) { onSettingsSave(e); cmd("qrztest"); }   // the answer comes on the status line
 template <int N> void onWifiJoin(lv_event_t* e) {     // the Connect button beside network N's name
     onSettingsSave(e);
     cmd("wifi", {{"do", "connect"}, {"net", std::to_string(N)}});
@@ -1796,7 +1797,9 @@ void buildSettingsScreen() {
             static const lv_event_cb_t kNetJoin[] = {onWifiJoin<1>, onWifiJoin<2>, onWifiJoin<3>, onWifiJoin<4>};
             int netBtn = 0;                                  // a Connect button beside each network's name
             for (int k = 0; k < 4; k++) if (!strcmp(f.key, kNetKeys[k])) netBtn = k + 1;
-            lv_obj_set_size(ta, (parkBtn || netBtn) && !TALL ? ww - 170 : ww, 52);
+            bool qrzBtn = !strcmp(f.key, "qrzUser");
+            lv_obj_set_size(ta, (parkBtn || netBtn || qrzBtn) && !TALL ? ww - 170 : ww, 52);
+            if (qrzBtn) button(pg, TALL ? pw - 170 : wx + ww - 160, TALL ? y - 8 : wy, 160, TALL ? 34 : 52, "Test login", onQrzTest);
             if (parkBtn) button(pg, TALL ? pw - 170 : wx + ww - 160, TALL ? y - 8 : wy, 160, TALL ? 34 : 52, "Parks near", onParksOpen);
             if (netBtn) button(pg, TALL ? pw - 170 : wx + ww - 160, TALL ? y - 8 : wy, 160, TALL ? 34 : 52, LV_SYMBOL_WIFI " Connect",
                                kNetJoin[netBtn - 1], nullptr, 0x1f6b45);

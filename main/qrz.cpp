@@ -59,33 +59,38 @@ static bool login(const std::string& user, const std::string& pass) {
     return true;
 }
 
-static void lookup(const std::string& call) {
+static void lookup(const std::string& call, bool test) {
     std::string up = s_app->qrzLoginNow();
     size_t nl = up.find('\n');
     std::string user = up.substr(0, nl), pass = nl == std::string::npos ? "" : up.substr(nl + 1);
-    if (user.empty() || pass.empty() || up == s_badLogin) { s_app->qrzAnswer(call, "", false); return; }
+    if (test) { s_key.clear(); s_badLogin.clear(); }              // the test logs in afresh
+    auto tell = [&](const std::string& t) { if (test) s_app->note("QRZ.com: " + t); };
+    if (user.empty() || pass.empty() || up == s_badLogin) { tell("no login set"); s_app->qrzAnswer(call, "", false); return; }
     // The HTTPS connection needs internal memory for Wi-Fi; when it is short, the radio and the screen come first.
     if (heap_caps_get_free_size(MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL) < 20 * 1024) {
         ESP_LOGW(TAG, "%s: skipped, short of internal memory", call.c_str());
+        tell("not tried: the board is short of memory just now");
         s_app->qrzAnswer(call, "", false);
         return;
     }
     int64_t t0 = esp_timer_get_time();
     for (int tries = 0; tries < 2; tries++) {
-        if (s_key.empty() && !login(user, pass)) { s_app->qrzAnswer(call, "", false); return; }
+        if (s_key.empty() && !login(user, pass)) { if (test && s_badLogin.empty()) tell("could not reach QRZ.com (no internet?)"); s_app->qrzAnswer(call, "", false); return; }
         std::string x;
         std::string e = ask("s=" + enc(s_key) + "&callsign=" + enc(call), x);
         if (!e.empty()) {
             ESP_LOGW(TAG, "%s: %s", call.c_str(), e.c_str());
+            tell("logged in, but the lookup failed: " + e);
             s_app->qrzAnswer(call, "", false);
             return;
         }
         qrzxml::Answer a = qrzxml::read(x);
         if (a.needLogin) { s_key.clear(); continue; }                // the session ran out: log in again, once
         int ms = (int)((esp_timer_get_time() - t0) / 1000);
-        if (a.notFound) { ESP_LOGI(TAG, "%s: not in QRZ.com (%d ms)", call.c_str(), ms); s_app->qrzAnswer(call, "", true); return; }
-        if (!a.name.empty()) { ESP_LOGI(TAG, "%s: %s (%d ms)", call.c_str(), a.name.c_str(), ms); s_app->qrzAnswer(call, a.name, true); return; }
+        if (a.notFound) { ESP_LOGI(TAG, "%s: not in QRZ.com (%d ms)", call.c_str(), ms); tell("login OK; " + call + " is not in QRZ.com"); s_app->qrzAnswer(call, "", true); return; }
+        if (!a.name.empty()) { ESP_LOGI(TAG, "%s: %s (%d ms)", call.c_str(), a.name.c_str(), ms); tell("login OK: " + call + " is " + a.name + " (" + std::to_string(ms) + " ms)"); s_app->qrzAnswer(call, a.name, true); return; }
         ESP_LOGW(TAG, "%s: no name in the answer%s%s (%d ms)", call.c_str(), a.error.empty() ? "" : ": ", a.error.c_str(), ms);
+        tell("login OK, but no name came back" + (a.error.empty() ? std::string() : ": " + a.error));
         s_app->qrzAnswer(call, "", a.error.empty());
         return;
     }
@@ -99,7 +104,8 @@ static void task(void*) {
             std::string call;
             { std::lock_guard<std::mutex> lk(s_mtx); call.swap(s_want); }
             if (call.empty()) break;
-            lookup(call);
+            bool test = call[0] == '!';
+            lookup(test ? call.substr(1) : call, test);
         }
     }
 }
