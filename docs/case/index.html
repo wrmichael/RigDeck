@@ -70,7 +70,7 @@ footer{margin-top:30px;color:var(--dim);font-size:15px}
     <label><input type="radio" name="part" value="7b-shell"><span><b>ESP32-P4-WIFI6-Touch-LCD-7B: deep back shell with power slider</b>
       <small>Callsign on the back; the power switch slider is on the same plate, beside the shell. Remix of Bruce's deep back shell (CC BY 4.0).</small></span></label>
     <label><input type="radio" name="part" value="7b-back"><span><b>ESP32-P4-WIFI6-Touch-LCD-7B: back-loading case</b>
-      <small>Everything in one .zip, one STL file per part: the front frame (the screen goes in from the back), the snap-on back cover with your callsign along both long edges (it hangs either way up), the battery door and the power slider; also the cover, door and slider on one plate, and two small test pieces (a front corner for the glass fit, the USB end). Fixed 2026-12-27: the first files were a mirror image of the case.</small></span></label>
+      <small>Everything in one .zip, one STL file per part: the front frame (the screen goes in from the back), the snap-on back cover with your callsign along both long edges (it hangs either way up), the battery door and the power slider; also the cover, door and slider on one plate, and two small test pieces (a front corner for the glass fit, the USB end); and the .scad with its font. Fixed 2026-12-27: the first files were a mirror image of the case.</small></span></label>
   </div>
   <div class="row">
     <button class="btn" id="stl" disabled>Download STL</button>
@@ -235,9 +235,13 @@ $("stl").addEventListener("click", async () => {
         status("Making the STL files… (" + (i + 1) + " of " + p.plates.length + ")");
         files.push({ name: q.noCall ? q.name + ".stl" : fileName(q, c, ".stl"), data: await render(p.scad, q.part, c) });
       }
+      // the .scad (this callsign written in) and its font go in the .zip too
+      const [scad, font] = await Promise.all([fetchBytes(SRC + p.scad), fetchBytes("../fonts/Audiowide-Regular.ttf")]);
+      files.push({ name: fileName(p, c, ".scad"), data: new TextEncoder().encode(edited(new TextDecoder().decode(scad), p, c)) },
+                 { name: "Audiowide-Regular.ttf", data: font });
       const z = zip(files), name = fileName(p, c, ".zip");
       save(z, name, "application/zip");
-      status("Saved " + name + " (" + files.length + " STL files, " + Math.round(z.size / 1024) + " kB, " + secs() + ").", "ok");
+      status("Saved " + name + " (" + (files.length - 2) + " STL files, the .scad and its font, " + Math.round(z.size / 1024) + " kB, " + secs() + ").", "ok");
     } else {
       status("Making the STL…");
       const stl = await render(p.scad, p.part, c);
