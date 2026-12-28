@@ -70,7 +70,7 @@ footer{margin-top:30px;color:var(--dim);font-size:15px}
     <label><input type="radio" name="part" value="7b-shell"><span><b>ESP32-P4-WIFI6-Touch-LCD-7B: deep back shell with power slider</b>
       <small>Callsign on the back; the power switch slider is on the same plate, beside the shell. Remix of Bruce's deep back shell (CC BY 4.0).</small></span></label>
     <label><input type="radio" name="part" value="7b-back"><span><b>ESP32-P4-WIFI6-Touch-LCD-7B: back-loading case</b>
-      <small>Everything in one .zip, one STL file per part: the case body (the main enclosure; the screen goes in from the back), the snap-on back cover with your callsign along both long edges (it hangs either way up), the battery door and the power slider; also the cover, door and slider on one plate, and two small test pieces (a front corner for the glass fit, the USB end); and the .scad with its font. Fixed 2026-12-27: the first files were a mirror image of the case.</small></span></label>
+      <small>Everything in one .zip, one STL file per part: the case body (the main enclosure; the screen goes in from the back), the snap-on back cover with your callsign along both long edges (it hangs either way up), the battery door and the power slider; also the cover, door and slider on one plate, and two small test pieces (a front corner for the glass fit, the USB end); and the .scad (with your callsign and with none) and its font. Fixed 2026-12-27: the first files were a mirror image of the case.</small></span></label>
   </div>
   <div class="row">
     <button class="btn" id="stl" disabled>Download STL</button>
@@ -169,15 +169,21 @@ function edited(text, p, c) {
              .replace(/^(part\s*=\s*)"[^"]*"/m, (m, a) => a + JSON.stringify(p.part));
 }
 
+// the .scad with this callsign, always one with no callsign too (Wayne, 2026-12-28), and the font
+async function scadFiles(p, c) {
+  const [scad, font] = await Promise.all([fetchBytes(SRC + p.scad), fetchBytes("../fonts/Audiowide-Regular.ttf")]);
+  const text = new TextDecoder().decode(scad), out = [];
+  for (const cc of c ? [c, ""] : [""]) out.push({ name: fileName(p, cc, ".scad"), data: new TextEncoder().encode(edited(text, p, cc)) });
+  out.push({ name: "Audiowide-Regular.ttf", data: font });
+  return out;
+}
 $("scad").addEventListener("click", async () => {
   if (!check()) return;
   const p = sel(), c = call();
   try {
     // the .scad and its font in one .zip: OpenSCAD finds the font when it sits next to the .scad (without it,
     // OpenSCAD warns about the font on every preview and the real warnings are hard to see: Bruce, 2026-12-27)
-    const [scad, font] = await Promise.all([fetchBytes(SRC + p.scad), fetchBytes("../fonts/Audiowide-Regular.ttf")]);
-    const text = edited(new TextDecoder().decode(scad), p, c);
-    const z = zip([{ name: fileName(p, c, ".scad"), data: new TextEncoder().encode(text) }, { name: "Audiowide-Regular.ttf", data: font }]);
+    const z = zip(await scadFiles(p, c));
     save(z, fileName(p, c, "-scad.zip"), "application/zip");
     status("Saved " + fileName(p, c, "-scad.zip") + ": unzip it and open the .scad in OpenSCAD (the font is next to it).", "ok");
   } catch (e) { status("Could not get the .scad file: " + e.message, "bad"); }
@@ -236,12 +242,11 @@ $("stl").addEventListener("click", async () => {
         files.push({ name: q.noCall ? q.name + ".stl" : fileName(q, c, ".stl"), data: await render(p.scad, q.part, c) });
       }
       // the .scad (this callsign written in) and its font go in the .zip too
-      const [scad, font] = await Promise.all([fetchBytes(SRC + p.scad), fetchBytes("../fonts/Audiowide-Regular.ttf")]);
-      files.push({ name: fileName(p, c, ".scad"), data: new TextEncoder().encode(edited(new TextDecoder().decode(scad), p, c)) },
-                 { name: "Audiowide-Regular.ttf", data: font });
+      const nStl = files.length;
+      files.push(...await scadFiles(p, c));
       const z = zip(files), name = fileName(p, c, ".zip");
       save(z, name, "application/zip");
-      status("Saved " + name + " (" + (files.length - 2) + " STL files, the .scad and its font, " + Math.round(z.size / 1024) + " kB, " + secs() + ").", "ok");
+      status("Saved " + name + " (" + nStl + " STL files, the .scad and its font, " + Math.round(z.size / 1024) + " kB, " + secs() + ").", "ok");
     } else {
       status("Making the STL…");
       const stl = await render(p.scad, p.part, c);
