@@ -1,4 +1,4 @@
-// RigDeck case for the Waveshare ESP32-P4-WIFI6-Touch-LCD-7B, loaded from the back: a front frame whose lip holds
+// RigDeck case for the Waveshare ESP32-P4-WIFI6-Touch-LCD-7B, loaded from the back: a case body (front lip and walls) whose lip holds
 // the screen's glass, the screen put in from behind, and a back cover that snaps on (no screws), with a battery door.
 // The power switch is worked by a slider in the USB wall, RESET by a push button in the opposite wall.
 //
@@ -22,7 +22,7 @@ aw_w = [11.25, 10.88, 10.12, 11.0, 10.25, 9.88, 11.12, 11.38, 3.62, 9.88, 11.0, 
         10.12, 10.12, 7.12, 7.75];
 function aw_one(c) = let(k = search(c, aw_chars)) (len(k) > 0 && is_num(k[0])) ? aw_w[k[0]] : 13.6;
 function aw_width(s, i = 0) = i >= len(s) ? 0 : aw_one(s[i]) + aw_width(s, i + 1);
-part = "frame";        // "frame", "cover", "door", "slider", "cover_set" (cover + door + slider, one plate),
+part = "body";         // "body" (the case body: front lip and walls; "frame" works too), "cover", "door", "slider", "cover_set" (cover + door + slider, one plate),
                        // "test_usb_end" (frame's USB end: ports, slider track), "test_corner" (a front corner: glass fit),
                        // "in_place" (assembled, to look at)
 
@@ -102,7 +102,7 @@ module ribs(r, w, z1, z0) {                // low walls round a pocket, from the
 // a tab's place: wall w, position p along it -> [x, y] of the tab's centre on the wall's inner face, direction out
 function tab_at(t) = t[1] == 0 ? [t[0], oy0 + wall] : t[1] == 1 ? [t[0], oy1 - wall] : t[1] == 2 ? [ox0 + wall, t[0]] : [ox1 - wall, t[0]];
 
-// ---------------- front frame ----------------
+// ---------------- case body (the front frame) ----------------
 module frame() {
     difference() {
         union() {
@@ -242,7 +242,7 @@ module door_m() translate([0, batt[1] + batt[3], 0]) mirror([0, 1, 0]) door();
 module cover_print() translate([0, oy0 + oy1, depth]) rotate([180, 0, 0]) fixm() cover();
 module door_print() translate([0, 0, depth]) rotate([180, 0, 0]) door_m();
 
-if (part == "frame") fixm() frame();
+if (part == "body" || part == "frame") fixm() frame();
 else if (part == "cover") cover_print();
 else if (part == "door") translate([0, batt[1] + batt[3], 0]) door_print();
 else if (part == "slider") translate([0, 0, plate[1] / 2]) rotate([90, 0, 0]) slider();

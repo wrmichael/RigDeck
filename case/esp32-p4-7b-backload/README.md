@@ -1,19 +1,19 @@
 # RigDeck 7B case, loaded from the back (snap-on cover, battery door)
 
 **Fixed 2026-12-27:** the first files (2026-12-26) were a mirror image of the case: the ports, the microSD slot,
-the buttons, the power slider and the battery door were on the wrong side (Bruce's test print). Print the frame and
+the buttons, the power slider and the battery door were on the wrong side (Bruce's test print). Print the case body and
 the cover from the files dated 2026-12-27 or later. Later the same day (Bruce's second test print): a solid
 4 mm border round the battery door, no vent holes cut by it; the pillars that press the screen module no longer reach
-into the frame's walls (their wide foot kept the cover from going on).
+into the case body's walls (their wide foot kept the cover from going on).
 
 For the Waveshare ESP32-P4-WIFI6-Touch-LCD-7B. First test prints 2026-12-27. Values marked GUESS in the .scad file
 are not measured; print the two test pieces first.
 
-- **Front frame** (`rigdeck-7b-backload-frame.stl`): a 1.6 mm lip holds the screen's glass at the front. The screen
-  goes in from the back. The frame has the USB-A / USB-C slot, the microSD slot, vents, and a track for the power
+- **Case body** (`rigdeck-7b-backload-body.stl`, called the front frame until 2026-12-28): the main enclosure, its four walls and a 1.6 mm lip that holds the screen's glass at the front. The screen
+  goes in from the back. The body has the USB-A / USB-C slot, the microSD slot, vents, and a track for the power
   slider. BOOT and RESET are two push buttons in the end wall, set 4.39 mm and 9.07 mm from the board's top edge
   (Waveshare's drawing): each is a tongue cut free on three sides, with a nub inside that presses the board's button.
-- **Back cover** (`rigdeck-7b-backload-cover-*.stl`): snaps onto the frame with six tabs, no screws. Four posts press
+- **Back cover** (`rigdeck-7b-backload-cover-*.stl`): snaps onto the case body with six tabs, no screws. Four posts press
   the screen module forward at its mounting points. A screw can still go through each post if you want it tighter.
   The cover has the speaker pocket and grille, vents, a keyhole for a wall hook (slotted both ways, so the case hangs
   either edge up: the screen can be turned in Settings, Orientation), and your callsign along both long edges, one
@@ -24,15 +24,15 @@ are not measured; print the two test pieces first.
 - **Power slider** (`rigdeck-7b-backload-slider.stl`): the same slider as the deep shell's. Fit it before the screen
   goes in: knob (the end with three ridges) out through the slot in the USB wall, prongs toward the board, then press
   the plate straight in until both rails' sloped lips snap over its edges. Set it to the board switch's position
-  before the board goes in, so the switch lever sits between the prongs. (Frames printed before 2026-12-27 have
+  before the board goes in, so the switch lever sits between the prongs. (Case bodies printed before 2026-12-27 have
   square lips the plate cannot pass: shave one lip with a knife.)
 
 `rigdeck-7b-backload-cover-set-*.stl` puts the cover, the door and the slider on one plate.
 
-Test pieces: `test_usb_end` (the frame's USB end: port slots and the slider track) and `test_corner` (a front corner:
+Test pieces: `test_usb_end` (the case body's USB end: port slots and the slider track) and `test_corner` (a front corner:
 how the glass sits under the lip).
 
-Print: the frame on its front face, the cover and the door on their outer faces. No supports are needed, except
+Print: the case body on its front face, the cover and the door on their outer faces. No supports are needed, except
 possibly the port slots' tops.
 
 Made from the measurements of the deep back shell in [../esp32-p4-7b-deep-shell-power](../esp32-p4-7b-deep-shell-power), a remix of
