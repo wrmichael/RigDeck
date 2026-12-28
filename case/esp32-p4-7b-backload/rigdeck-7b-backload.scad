@@ -58,13 +58,17 @@ sd_z = [zs(31.5), zs(21.5)];
 // BOOT and RESET push buttons, -X wall: 4.39 and 9.07 mm from the board's top edge (Waveshare drawing; the board's
 // edge is 4 mm past the mounting holes, y -25.2). Height as the deep shell's reset hole (12.5 mm behind the glass front).
 board_top = -25.2;
-buttons = [[board_top + 4.39, zs(27.5)], [board_top + 9.07, zs(27.5)]];   // [y, z]
-btn_w = 3.6;           // each button's tongue width (the two are 4.68 mm apart: one 0.55 mm slot between them)
+// Bruce measured his print (2026-12-28) from the case's outside top edge: RESET 14.1 mm (should be 21.7), BOOT 18.9
+// (should be 30.7): moved by those differences (+7.6, +11.8). They are 9 mm apart, not 4.68 as from the drawing.
+buttons = [[board_top + 4.39 + 7.6, zs(27.5)], [board_top + 9.07 + 11.8, zs(27.5)]];   // [y, z]: RESET, BOOT
+btn_w = 3.6;           // each button's tongue width
 btn_slot = 0.55;
 btn_reach = 1.5;       // GUESS: wall's inner face to the button's top
 // power switch slider, +X wall (as the deep shell; its height and the lever are GUESSES there too)
-pwr_y = -14; pwr_z = zs(29);
+// Bruce (2026-12-28): the switch's centre should be 24.6 mm from the outside top edge, was 21.5: +3.1
+pwr_y = -14 + 3.1; pwr_z = zs(29);
 sw_travel = 3; sw_reach = 4; sw_lever = [1.6, 2.0]; stem = [4, 3]; plate = [16, 11, 1.6];
+fork_h = 2.75;         // the fork's prongs (on the inside, round the switch lever): Bruce, 2026-12-28: 2.75 long, were 4.1
 // battery door
 door_step = 2.0;       // the door overlaps the opening by this all round, in a 1 mm step
 door_rim = 4;          // solid border round the door's step, no vent holes in it (Bruce's print: the opening cut
@@ -226,7 +230,7 @@ module slider() {
     translate([-plate[0] / 2, -plate[1] / 2, 0]) cube([plate[0], plate[1], plate[2]]);
     translate([-stem[0] / 2, -stem[1] / 2, -(wall + 1.5)]) cube([stem[0], stem[1], wall + 1.5]);
     for (i = [-1, 0, 1]) translate([i * 1.3 - 0.3, -stem[1] / 2 - 0.01, -(wall + 1.9)]) cube([0.6, stem[1] + 0.02, 0.5]);
-    for (sgn = [-1, 1]) translate([sgn > 0 ? g / 2 : -g / 2 - 1.6, -(sw_lever[1] + 2) / 2, plate[2]]) cube([1.6, sw_lever[1] + 2, sw_reach - 0.4 + 0.5]);
+    for (sgn = [-1, 1]) translate([sgn > 0 ? g / 2 : -g / 2 - 1.6, -(sw_lever[1] + 2) / 2, plate[2]]) cube([1.6, sw_lever[1] + 2, fork_h]);
 }
 
 // the mirror that makes this the shell turned over (see Coordinates at the top); the door, a part of its own, is
