@@ -70,7 +70,7 @@ footer{margin-top:30px;color:var(--dim);font-size:15px}
     <label><input type="radio" name="part" value="7b-shell"><span><b>ESP32-P4-WIFI6-Touch-LCD-7B: deep back shell with power slider</b>
       <small>Callsign on the back; the power switch slider is on the same plate, beside the shell. Remix of Bruce's deep back shell (CC BY 4.0).</small></span></label>
     <label><input type="radio" name="part" value="7b-back"><span><b>ESP32-P4-WIFI6-Touch-LCD-7B: back-loading case</b>
-      <small>Everything in one .zip, one STL file per part: the case body (the main enclosure; the screen goes in from the back), the snap-on back cover with your callsign along both long edges (it hangs either way up), the battery door and the power slider; also the cover, door and slider on one plate, and two small test pieces (a front corner for the glass fit, the USB end); and the .scad (with your callsign and with none) and its font. Fixed 2026-12-27: the first files were a mirror image of the case.</small></span></label>
+      <small>Everything in one .zip, one STL file per part: the case body (the main enclosure; the screen goes in from the back), the snap-on back cover with your callsign along both long edges (it hangs either way up), the battery door and the power slider; also the cover, door and slider on one plate, and two small test pieces (a front corner for the glass fit, the USB end); and the .scad: one that opens on the case body, the cover set with your callsign and with none (the part = line at the top picks the part), and its font. Fixed 2026-12-27: the first files were a mirror image of the case.</small></span></label>
   </div>
   <div class="row">
     <button class="btn" id="stl" disabled>Download STL</button>
@@ -122,6 +122,8 @@ const PARTS = {
   "kit-lid":   { scad: "esp32-p4-wifi6-dev-kit/rigdeck-p4kit-case.scad", part: "lid", name: "rigdeck-p4kit-lid" },
   "kit-both":  { scad: "esp32-p4-wifi6-dev-kit/rigdeck-p4kit-case.scad", part: "both", name: "rigdeck-p4kit-both" },
   "7b-back":   { scad: "esp32-p4-7b-backload/rigdeck-7b-backload.scad", part: "cover_set", name: "rigdeck-7b-backload",
+                 // .scad files that open on another part (Bruce found no .scad for the case body, 2026-12-28)
+                 scadParts: [{ part: "body", name: "rigdeck-7b-backload-body" }],
                  // several plates: one .zip
                  plates: [{ part: "body", name: "rigdeck-7b-backload-body", noCall: true },
                           { part: "cover", name: "rigdeck-7b-backload-cover" },
@@ -174,6 +176,7 @@ async function scadFiles(p, c) {
   const [scad, font] = await Promise.all([fetchBytes(SRC + p.scad), fetchBytes("../fonts/Audiowide-Regular.ttf")]);
   const text = new TextDecoder().decode(scad), out = [];
   for (const cc of c ? [c, ""] : [""]) out.push({ name: fileName(p, cc, ".scad"), data: new TextEncoder().encode(edited(text, p, cc)) });
+  for (const q of p.scadParts || []) out.push({ name: q.name + ".scad", data: new TextEncoder().encode(edited(text, q, "")) });
   out.push({ name: "Audiowide-Regular.ttf", data: font });
   return out;
 }
