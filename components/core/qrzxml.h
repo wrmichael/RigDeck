@@ -33,6 +33,19 @@ inline std::string tag(std::string_view x, std::string_view t) {
     return s == std::string::npos ? "" : o.substr(s, e - s + 1);
 }
 
+// QRZ.com's first-name field often ends in the middle initial ("David B", "Wayne R."): leave that out, so
+// "TU {NAME}" reads "TU David". Two-word first names ("Mary Ann") stay whole.
+inline std::string firstName(std::string n) {
+    while (true) {
+        size_t sp = n.find_last_of(' ');
+        if (sp == std::string::npos || sp == 0) return n;
+        std::string last = n.substr(sp + 1);
+        if (!last.empty() && last.back() == '.') last.pop_back();
+        if (last.size() != 1 || !isalpha((unsigned char)last[0])) return n;
+        n.erase(n.find_last_not_of(' ', sp) + 1);
+    }
+}
+
 // What an answer says. key: the session key (login answers); name: the first name (lookups); error: QRZ's message.
 struct Answer {
     std::string key, name, error;
@@ -44,7 +57,7 @@ inline Answer read(std::string_view x) {
     a.key = tag(x, "Key");
     a.error = tag(x, "Error");
     size_t c = x.find("<Callsign>");
-    if (c != std::string_view::npos) a.name = tag(x.substr(c), "fname");   // first name
+    if (c != std::string_view::npos) a.name = firstName(tag(x.substr(c), "fname"));   // first name
     std::string e;
     for (char ch : a.error) e += (char)tolower((unsigned char)ch);
     a.notFound = e.find("not found") != std::string::npos;

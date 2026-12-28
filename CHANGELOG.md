@@ -18,6 +18,7 @@
   QRZ.com login (with or without an XML data subscription).
 - Settings: "Test login" for QRZ.com (web page and touch screen): saves, logs in and looks up your own call, and says what came back.
 - Web Settings pages: the settings in framed groups (e.g. Logging: Sending the log, Email, QRZ.com, Map) (Wayne).
+- QRZ.com names without the middle initial ("David B" is logged as "David"; "Mary Ann" stays whole) (Wayne).
 - CW macros: {NAME} is the logger's Name box (Wayne: "TU {NAME} UR {RST}"); left out when the box is empty. The touch
   screen's logger shows the name found and where from (your log or QRZ.com).
 - All stations page (/multi): HALT ALL (Halt, TX off and Stop CW on every station, then a check of which still

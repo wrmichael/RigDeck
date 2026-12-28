@@ -25,6 +25,9 @@ int main() {
     a = qrzxml::read("<QRZDatabase><Callsign><call>AA7BQ</call><fname> Fred &amp; Jo </fname><name>Lloyd</name></Callsign>"
                      "<Session><Key>abc</Key></Session></QRZDatabase>");
     CHECK(a.name == "Fred & Jo" && !a.notFound);
+    CHECK(qrzxml::firstName("David B") == "David" && qrzxml::firstName("Wayne R.") == "Wayne");
+    CHECK(qrzxml::firstName("Mary Ann") == "Mary Ann" && qrzxml::firstName("J") == "J" && qrzxml::firstName("Bob") == "Bob");
+    CHECK(qrzxml::firstName("Jose A B") == "Jose" && qrzxml::firstName("Al 3") == "Al 3");
     // not found, and a session that ran out
     a = qrzxml::read("<QRZDatabase><Session><Error>Not found: ZZ9ZZZ</Error></Session></QRZDatabase>");
     CHECK(a.notFound && !a.needLogin && a.name.empty());
