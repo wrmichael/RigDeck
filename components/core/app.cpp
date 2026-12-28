@@ -50,7 +50,8 @@ static std::string rpt(int v) {
 
 // "Label|text" -> text with the placeholders filled in. {CALL} is left in place when there is no
 // callsign yet so the caller can refuse to send it.
-std::string App::expandMacro(const std::string& macro, const std::string& call, const std::string& rst) const {
+// {NAME} is the logger's Name box; with no name it is left out, with the space before it ("TU {NAME} UR" -> "TU UR").
+std::string App::expandMacro(const std::string& macro, const std::string& call, const std::string& rst, const std::string& name) const {
     size_t bar = macro.find('|');
     std::string t = bar == std::string::npos ? macro : macro.substr(bar + 1);
     auto sub = [&t](const char* key, const std::string& v) {
@@ -63,6 +64,16 @@ std::string App::expandMacro(const std::string& macro, const std::string& call, 
     sub("{GRID}", cfg.grid.substr(0, 4));
     sub("{REF}", cfg.mySigInfo);
     if (!call.empty()) sub("{CALL}", call);
+    std::string nm = name;
+    while (!nm.empty() && nm.back() == ' ') nm.pop_back();
+    while (!nm.empty() && nm.front() == ' ') nm.erase(0, 1);
+    if (nm.empty())
+        for (size_t p; (p = t.find("{NAME}")) != std::string::npos;) {
+            size_t from = p;
+            while (from > 0 && t[from - 1] == ' ') from--;
+            t.erase(from, p + 6 - from);
+        }
+    else sub("{NAME}", nm);
     return t;
 }
 
@@ -96,7 +107,7 @@ void App::begin(const std::string& dataDir, const std::string& logDir) {
     if (logOnSd_) mkdir(logDir_.c_str(), 0777);
     moveOldTextLogs();
     freshSettings = !cfg.load(dir_ + "/settings.txt");
-    if (secretsFn) secretsFn({cfg.apPass, cfg.staPass, cfg.staPass2, cfg.staPass3, cfg.staPass4, cfg.mailPass});   // blanked out of the console log
+    if (secretsFn) secretsFn({cfg.apPass, cfg.staPass, cfg.staPass2, cfg.staPass3, cfg.staPass4, cfg.mailPass, cfg.qrzPass});   // blanked out of the console log
     cwDecFreq_ = cfg.cwDecFreq;
     alcLoad();
     trackedLoad();
@@ -260,9 +271,12 @@ void App::logReload() {
     dxDirty_ = true;                                   // DX hours: worked entities from the files again
     worked_.clear();
     workedDay_.clear();
+    names_.clear();
     archiveCount_ = logCount_ = 0;
     HashIndex inArchive;                               // which contacts the archive has (to spot any it lacks)
     auto ownAdd = [this](std::string_view r) {
+        std::string nm = adifField(r, "NAME");
+        if (!nm.empty()) names_[pstr(upperTrim(adifField(r, "CALL")))] = pstr(nm);
         worked_.bulkAdd(workedKey(adifField(r, "CALL"), adifField(r, "BAND"), workedMode(adifField(r, "MODE"), adifField(r, "SUBMODE"))),
                         (uint32_t)atol(adifField(r, "QSO_DATE").c_str()));
     };
@@ -570,6 +584,7 @@ int App::eraseAllLogs() {
     recent_.clear();
     worked_.clear();
     workedDay_.clear();
+    names_.clear();
     logCount_ = archiveCount_ = 0;
     unsent_ = 0;
     archiveBehind_ = false;
@@ -630,6 +645,14 @@ void App::setNetInfo(const std::string& s) {
     std::lock_guard<std::mutex> lk(mtx_);
     netInfo_ = s;
 }
+void App::qrzAnswer(const std::string& call, const std::string& name, bool answered) {
+    std::lock_guard<std::mutex> lk(mtx_);
+    qrzAsked_.erase(call);
+    if (!answered) return;                              // no answer (no internet, too slow): may be asked again later
+    if (qrzNames_.size() >= 500) qrzNames_.erase(qrzNames_.begin());
+    qrzNames_[pstr(call)] = pstr(name);
+}
+
 void App::setStaStatus(const StaStatus& s) {
     std::lock_guard<std::mutex> lk(mtx_);
     sta_ = s;
@@ -2706,6 +2729,7 @@ void App::logQso(const QsoRecord& in) {              // mtx_ held
         }
     }
     workedDay_.insert(dayKey(rec));
+    if (!q.name.empty()) names_[pstr(upperTrim(q.call))] = pstr(q.name);
     recent_.push_back(q);
     while (recent_.size() > 30) recent_.pop_front();
     status(saved ? "Logged " + q.call : "QSO with " + q.call + " could not be saved to the device (storage full?)");
@@ -3309,6 +3333,42 @@ std::string App::command(const std::string& c, const std::map<std::string, std::
         pskPending_ += t;                                            // sent as the next over
         return ok();
     }
+    if (c == "callname") {                                           // the name for a call being typed in the logger
+        // From the logs first (a name logged before), then QRZ's answers so far; else QRZ is asked in the background
+        // and "pending" tells the page to ask again shortly. Nothing here waits on the network.
+        std::string call = upperTrim(arg(a, "call"));
+        if (!validCall(call)) return "{\"ok\":true,\"name\":\"\",\"src\":\"\"}";
+        auto look = [&](const NameMap& m, const std::string& k) -> const PStr* {
+            auto it = m.find(std::string_view(k));
+            return it == m.end() ? nullptr : &it->second;
+        };
+        // the call as typed, then without a prefix or suffix (W1ABC/P, VE3/W1ABC -> W1ABC)
+        std::string base = call;
+        {
+            size_t best = 0, from = 0;
+            std::string pick;
+            while (from <= call.size()) {
+                size_t sl = call.find('/', from);
+                std::string part = call.substr(from, sl == std::string::npos ? std::string::npos : sl - from);
+                if (part.size() > best) { best = part.size(); pick = part; }
+                if (sl == std::string::npos) break;
+                from = sl + 1;
+            }
+            if (!pick.empty()) base = pick;
+        }
+        for (const std::string& k : {call, base}) if (const PStr* n = look(names_, k))
+            return "{\"ok\":true,\"name\":" + jstr(std::string(n->data(), n->size())) + ",\"src\":\"log\"}";
+        if (cfg.qrzUser.empty() || cfg.qrzPass.empty() || !qrzLookup) return "{\"ok\":true,\"name\":\"\",\"src\":\"\"}";
+        if (const PStr* n = look(qrzNames_, base))
+            return "{\"ok\":true,\"name\":" + jstr(std::string(n->data(), n->size())) + ",\"src\":\"" + (n->empty() ? "" : "qrz") + "\"}";
+        if (sta_.state != "connected") return "{\"ok\":true,\"name\":\"\",\"src\":\"\"}";   // no internet: skip
+        if (!qrzAsked_.count(base)) {                                // one at a time: the newest call typed replaces the last
+            qrzAsked_.clear();
+            qrzAsked_.insert(base);
+            qrzLookup(base);
+        }
+        return "{\"ok\":true,\"name\":\"\",\"src\":\"\",\"pending\":true}";
+    }
     if (c == "logqso") {                                             // manual entry: the logger, PSK31, or a fix-up
         QsoRecord q;
         q.call = upperTrim(arg(a, "call"));
@@ -3371,7 +3431,7 @@ std::string App::command(const std::string& c, const std::map<std::string, std::
         if (c == "macro") {
             int n = atoi(arg(a, "n").c_str());
             if (n < 1 || n > 6) return err("bad macro");
-            text = expandMacro(cfg.macro[n - 1], upperTrim(arg(a, "call")), arg(a, "rs", "599"));
+            text = expandMacro(cfg.macro[n - 1], upperTrim(arg(a, "call")), arg(a, "rs", "599"), arg(a, "name"));
             if (text.find("{CALL}") != std::string::npos) return err("Enter a callsign first");
         } else text = arg(a, "text");
         if (upperTrim(text).empty()) return err("nothing to send");
@@ -3823,7 +3883,7 @@ std::string App::command(const std::string& c, const std::map<std::string, std::
         if (!bad.empty()) return err("Invalid value for: " + bad);
         // The hotspot's own name/password need a restart; the home network is re-joined right away.
         bool wifiChanged = wifi && (n.apSsid != cfg.apSsid || n.apPass != cfg.apPass);
-        bool staChanged = wifi && n.staNets() != cfg.staNets();
+        bool staChanged = wifi && (n.staNets() != cfg.staNets() || n.staNetsOff() != cfg.staNetsOff());
         bool alcReset = n.txLevel != cfg.txLevel || n.autoAlc != cfg.autoAlc;   // start again from the new level
         if (n.txLevel != cfg.txLevel && !levelModel_.empty()) n.rememberLevel(levelModel_, n.txLevel);   // per radio
         bool newStation = fileCall(n.call) != station_;
@@ -3839,7 +3899,7 @@ std::string App::command(const std::string& c, const std::map<std::string, std::
         bool parkTag = n.cqTag != cfg.cqTag;                         // CQ POTA / WWFF picked: which park? (Wayne)
         cfg = n;
         if (parkTag && parkProg(cfg.cqTag) != parkAsk_) parkAsk_ = -1;
-        if (secretsFn) secretsFn({cfg.apPass, cfg.staPass, cfg.staPass2, cfg.staPass3, cfg.staPass4, cfg.mailPass});
+        if (secretsFn) secretsFn({cfg.apPass, cfg.staPass, cfg.staPass2, cfg.staPass3, cfg.staPass4, cfg.mailPass, cfg.qrzPass});
         if (mode_ != DM_CW) { cwDecFreq_ = cfg.cwDecFreq; cwDecFreqDirty_ = true; }
         if (newStation) {                                            // each station callsign has its own log files
             logOpen();

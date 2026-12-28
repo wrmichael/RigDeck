@@ -123,10 +123,10 @@ void web_wait_rx(App& app) {
 }
 
 // GET url; each piece of the body goes to sink (false = stop). Returns "" or why it failed.
-std::string web_get(const std::string& url, const std::function<bool(const char*, int, int64_t)>& sink) {
+std::string web_get(const std::string& url, const std::function<bool(const char*, int, int64_t)>& sink, int timeoutMs) {
     esp_http_client_config_t c = {};
     c.url = url.c_str();
-    c.timeout_ms = 15000;
+    c.timeout_ms = timeoutMs;
     c.buffer_size = 4096;
 #if CONFIG_MBEDTLS_CERTIFICATE_BUNDLE
     c.crt_bundle_attach = esp_crt_bundle_attach;

@@ -7,7 +7,9 @@ void mapfile_register(httpd_handle_t srv);
 #include <functional>
 #include <string>
 // HTTPS GET (certificate bundle); each piece of the body goes to sink (false = stop). Returns "" or why it failed.
-std::string web_get(const std::string& url, const std::function<bool(const char*, int, int64_t)>& sink);
+std::string web_get(const std::string& url, const std::function<bool(const char*, int, int64_t)>& sink, int timeoutMs = 15000);
+// QRZ.com name lookups for the logger (qrz.cpp): App::qrzLookup / qrzAnswer.
+void qrz_start(App& app);
 // For background fetches (update check, K0DOG): waits until a transmission has just ended, or until nothing has been
 // sent for 20 s (at most 3 minutes), so the HTTPS connection's memory is not taken while the radio is transmitting.
 void web_wait_rx(App& app);

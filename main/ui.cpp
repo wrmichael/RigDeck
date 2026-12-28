@@ -994,10 +994,15 @@ void loggerFocus(int i) {
     lv_keyboard_set_textarea(gKb, gField[i]);
     for (int k = 0; k < 6; k++) lv_obj_set_style_border_color(gField[k], C(k == i ? AMB : LINE), 0);
 }
+struct NameAsk { std::string call, autoName, src; int tries = 0; lv_timer_t* t = nullptr; };
+NameAsk gNm;                                          // the logger's name lookup (below)
 void loggerDupe() {
     std::string c = fieldText(0);
     bool dupe = c.size() >= 3 && g_app->uiWorked(c);
-    setText(gDupe, dupe ? "WORKED BEFORE on this band" : "");
+    std::string t = dupe ? "WORKED BEFORE on this band" : "";
+    if (!gNm.autoName.empty() && fieldText(3) == gNm.autoName)   // the name found for this call, and where from
+        t += (t.empty() ? "" : "   ") + gNm.autoName + (gNm.src == "qrz" ? " (QRZ.com)" : " (your log)");
+    setText(gDupe, t);
 }
 void loggerLog() {
     bool radioFreq = !gFreqManual && g_app->radio.connected();
@@ -1012,7 +1017,51 @@ void loggerLog() {
     loggerDupe();
 }
 void onLoggerField(lv_event_t* e) { loggerFocus((int)(intptr_t)lv_event_get_user_data(e)); }
-void onLoggerCall(lv_event_t*) { loggerDupe(); }
+// The name for the call typed (App "callname": the logs, else QRZ.com in the background). Only an empty Name box, or one
+// filled here for the last call, is filled; asked again while QRZ's answer is still on its way. Never waits.
+std::string jsonStr(const std::string& j, const char* key) {    // a string value from a small JSON answer
+    std::string k = std::string("\"") + key + "\":\"";
+    size_t p = j.find(k);
+    if (p == std::string::npos) return "";
+    std::string o;
+    for (size_t i = p + k.size(); i < j.size() && j[i] != '"'; i++) {
+        if (j[i] == '\\' && i + 1 < j.size()) { i++; if (j[i] == 'u' && i + 4 < j.size()) { o += '?'; i += 4; continue; } }
+        o += j[i];
+    }
+    return o;
+}
+void loggerNameAsk(lv_timer_t*) {
+    lv_timer_pause(gNm.t);                            // once; resumed below while QRZ is still answering
+    if (!g_app || gNm.call != fieldText(0) || gNm.call.size() < 3) return;
+    std::string r = g_app->command("callname", {{"call", gNm.call}});
+    std::string n = jsonStr(r, "name");
+    std::string cur = fieldText(3);
+    if (!n.empty()) {
+        if (cur.empty() || cur == gNm.autoName) {
+            gNm.autoName = n;
+            gNm.src = jsonStr(r, "src");
+            lv_textarea_set_text(gField[3], n.c_str());
+            loggerDupe();
+        }
+    } else if (r.find("\"pending\":true") != std::string::npos && ++gNm.tries < 5) {
+        lv_timer_set_period(gNm.t, 1500);
+        lv_timer_reset(gNm.t);
+        lv_timer_resume(gNm.t);
+    }
+}
+void onLoggerCall(lv_event_t*) {
+    std::string c = fieldText(0);
+    if (c == gNm.call) { loggerDupe(); return; }
+    gNm.call = c;
+    gNm.tries = 0;
+    if (!gNm.autoName.empty() && fieldText(3) == gNm.autoName) lv_textarea_set_text(gField[3], "");   // the last call's name goes
+    gNm.autoName.clear();
+    if (!gNm.t) { gNm.t = lv_timer_create(loggerNameAsk, 700, nullptr); lv_timer_set_repeat_count(gNm.t, -1); }
+    lv_timer_set_period(gNm.t, 700);
+    lv_timer_reset(gNm.t);
+    if (c.size() >= 3) lv_timer_resume(gNm.t); else lv_timer_pause(gNm.t);
+    loggerDupe();
+}
 void onLoggerFreq(lv_event_t*) { if (!gSettingFreq) gFreqManual = true; }
 void onLoggerKey(lv_event_t* e) {
     lv_obj_t* kb = (lv_obj_t*)lv_event_get_target(e);
@@ -1042,7 +1091,7 @@ void onMacro(lv_event_t* e) {
     if (!lng && gMacroLong) { gMacroLong = false; return; }
     if (lng) gMacroLong = true;
     std::string rs = fieldText(1);
-    std::map<std::string, std::string> a = {{"n", num(n)}, {"call", fieldText(0)}, {"rs", rs.empty() ? "599" : rs}};
+    std::map<std::string, std::string> a = {{"n", num(n)}, {"call", fieldText(0)}, {"rs", rs.empty() ? "599" : rs}, {"name", fieldText(3)}};
     if (lng) a["repeat"] = "1";
     cmd("macro", a);
 }
@@ -1405,17 +1454,23 @@ const SField kSet[] = {
     {"logProto", "Send log to", 5, SK_DROP, 0, "Nowhere (file only)\nTCP, ADIF text\nUDP, ADIF text\nUDP, WSJT-X format", "0|1|2|3", nullptr},
     {"logHost", "Logger address", 5, SK_TEXT, 40, nullptr, nullptr, "192.168.4.2"},
     {"logPort", "Logger port", 5, SK_NUM, 5, nullptr, nullptr, "2237"},
+    {"qrzUser", "QRZ.com user", 5, SK_TEXT, 40, nullptr, nullptr, "optional: names in the logger"},
+    {"qrzPass", "QRZ.com password", 5, SK_PASS, 64, nullptr, nullptr, "unchanged"},
     {"logMapN", "Contacts on the map", 5, SK_NUM, 4, nullptr, nullptr, "10 - 2000, the newest (Logbook, Map)"},
     {"apSsid", "Hotspot name", 6, SK_TEXT, 32, nullptr, nullptr, "own name per unit, e.g. RigDeck-Mobile"},
     {"apPass", "Hotspot password", 6, SK_PASS, 63, nullptr, nullptr, "unchanged"},
     {"staSsid", "Home network name", 6, SK_TEXT, 32, nullptr, nullptr, "optional, 2.4 GHz"},
     {"staPass", "Home network password", 6, SK_PASS, 63, nullptr, nullptr, "unchanged"},
+    {"staOff1", "Home network: auto connect", 6, SK_DROP, 0, "Use\nSkip (its Connect button only)", "0|1", nullptr},
     {"staSsid2", "Network 2 name", 6, SK_TEXT, 32, nullptr, nullptr, "tried when the one above is not found"},
     {"staPass2", "Network 2 password", 6, SK_PASS, 63, nullptr, nullptr, "unchanged"},
+    {"staOff2", "Network 2: auto connect", 6, SK_DROP, 0, "Use\nSkip (its Connect button only)", "0|1", nullptr},
     {"staSsid3", "Network 3 name", 6, SK_TEXT, 32, nullptr, nullptr, "optional"},
     {"staPass3", "Network 3 password", 6, SK_PASS, 63, nullptr, nullptr, "unchanged"},
+    {"staOff3", "Network 3: auto connect", 6, SK_DROP, 0, "Use\nSkip (its Connect button only)", "0|1", nullptr},
     {"staSsid4", "Network 4 name", 6, SK_TEXT, 32, nullptr, nullptr, "optional"},
     {"staPass4", "Network 4 password", 6, SK_PASS, 63, nullptr, nullptr, "unchanged"},
+    {"staOff4", "Network 4: auto connect", 6, SK_DROP, 0, "Use\nSkip (its Connect button only)", "0|1", nullptr},
     {"deadman", "Dead man's switch", 6, SK_DROP, 0, "Off\nOn: no internet = stop auto", "0|1", nullptr},
     {"deadmanHost", "Internet check address", 6, SK_TEXT, 60, nullptr, nullptr, "1.1.1.1:53"},
     {"gpsClock", "Clock from the radio's GPS", 7, SK_DROP, 0, "Off\nOn (Icom: GPS Out to USB; FTX-1: GPS TIME SET AUTO)", "0|1", nullptr},
@@ -1772,7 +1827,7 @@ void buildSettingsScreen() {
     note(pages[2], row[2] * step + 6, "The radio is found automatically on USB; pick one only if the search settles on the wrong one.\nBaud rate changes take effect after a restart.");
     note(pages[7], row[7] * step + 6, "The clock is kept through restarts. A GPS module (e.g. u-blox NEO-6M/M8N) with PPS sets it to\nwithin a few ms anywhere, no internet needed. GPS changes take effect after a restart.");
     note(pages[4], row[4] * step + 6, "For APRS mode, and for APRS on the FTX-1's SUB while FT runs (APRS on 2nd receiver).\nBeacons need the call-SSID and a position: GPS, the fixed position, or else the grid square.");
-    note(pages[3], row[3] * step + 6, "Label = button name. In the text: {CALL} callsign box, {RST} Sent box (599 is sent as 5NN),\n{MYCALL}, {GRID}, {REF}. The { } keys are on the 1# keyboard.");
+    note(pages[3], row[3] * step + 6, "Label = button name. In the text: {CALL} callsign box, {RST} Sent box (599 is sent as 5NN), {NAME} Name box,\n{MYCALL}, {GRID}, {REF}. The { } keys are on the 1# keyboard.");
     const int wy0 = row[6] * step;                      // Wi-Fi: the connection, then its buttons
     sWifi = label(pages[6], 0, wy0 + 8, f20, TXT, "");
     lv_obj_set_width(sWifi, pw);

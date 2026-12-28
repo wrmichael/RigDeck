@@ -222,8 +222,22 @@ static esp_err_t hAudio(httpd_req_t* req) {
     return httpd_resp_send_chunk(req, nullptr, 0);
 }
 
+// The all-stations page (/multi, served by another RigDeck or opened from a file) may read the log: a page on the home
+// network or a file ("null"), not any web site.
+static void allowLanPage(httpd_req_t* req) {
+    static char o[64];                               // kept until the reply is sent (the server runs one request at a time)
+    size_t n = httpd_req_get_hdr_value_len(req, "Origin");
+    if (!n || n >= sizeof o || httpd_req_get_hdr_value_str(req, "Origin", o, sizeof o) != ESP_OK) return;
+    bool ok = !strcmp(o, "null");
+    unsigned a = 0, b = 0, c = 0, d = 0;
+    if (!ok && sscanf(o, "http://%u.%u.%u.%u", &a, &b, &c, &d) == 4)
+        ok = a == 10 || (a == 192 && b == 168) || (a == 172 && b >= 16 && b <= 31);
+    if (ok) httpd_resp_set_hdr(req, "Access-Control-Allow-Origin", o);
+}
+
 static esp_err_t hLog(httpd_req_t* req) {
     WebBusy wb("log download");
+    allowLanPage(req);
     httpd_resp_set_type(req, "text/plain");
     httpd_resp_set_hdr(req, "Content-Disposition", "attachment");   // the page supplies a dated file name
     httpd_resp_set_hdr(req, "Cache-Control", "no-store");

@@ -26,6 +26,14 @@ struct Settings {
     // more networks, tried in turn when the one before is not found (e.g. a phone's hotspot on the road)
     std::string staSsid2, staPass2, staSsid3, staPass3, staSsid4, staPass4;
     // the networks set, in order: (name, password), empty names left out
+    int staOff[4] = {0, 0, 0, 0};       // 1 = kept but skipped by auto connect (its Connect button still joins it)
+    // per network of staNets(): skipped by auto connect
+    std::vector<bool> staNetsOff() const {
+        std::vector<bool> v;
+        const std::string* n[] = {&staSsid, &staSsid2, &staSsid3, &staSsid4};
+        for (int i = 0; i < 4; i++) if (!n[i]->empty()) v.push_back(staOff[i] != 0);
+        return v;
+    }
     std::vector<std::pair<std::string, std::string>> staNets() const {
         std::vector<std::pair<std::string, std::string>> v;
         const std::string* p[][2] = {{&staSsid, &staPass}, {&staSsid2, &staPass2}, {&staSsid3, &staPass3}, {&staSsid4, &staPass4}};
@@ -75,6 +83,7 @@ struct Settings {
     // Emailing the log (web page, Log tab): SMTP over SSL/TLS (port 465), login = sender address
     std::string mailHost = "smtp.gmail.com";
     int mailPort = 465;
+    std::string qrzUser, qrzPass;          // QRZ.com login: the logger looks up names (empty = off)
     std::string mailUser, mailPass, mailTo;  // mailTo: one or more addresses, comma-separated
     int cwWpm = 40;                      // FT-CW speed; both stations must use the same value
     int cwDecFreq = 700;                 // CW decoder pitch, Hz (the radio's CW pitch; FT-CW follows the waterfall tap)

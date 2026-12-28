@@ -309,6 +309,7 @@ extern "C" void app_main(void) {
     k0dog_start(s_app);
     ctydat_start(s_app);
     parks_start(s_app);
+    qrz_start(s_app);
 #endif
     usbradio_start(s_app);
     gps_module_start(s_app);

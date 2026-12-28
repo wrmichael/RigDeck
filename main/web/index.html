@@ -105,6 +105,12 @@ table.log td,table.log th{padding:3px 8px;text-align:left;border-bottom:1px soli
 table.log th{color:var(--dim);font-weight:500}
 .form{display:grid;grid-template-columns:minmax(120px,200px) minmax(0,1fr);gap:8px 12px;align-items:center;max-width:620px}
 .form label{color:var(--dim)}
+.netbox{grid-column:1/-1;border:1px solid var(--line);border-radius:10px;padding:8px 10px 10px;background:var(--pan2)}
+.netbox.off{opacity:.65}.netbox.cur{border-color:var(--ok)}
+.nbh{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px}.nbh b{color:var(--txt)}
+.nbst{font-size:13px;color:var(--ok)}.nbst.try{color:var(--amb)}
+.netbox label.nbskip{margin-left:auto;font-size:13px;display:flex;gap:6px;align-items:center;cursor:pointer}
+.nbrow{display:flex;gap:6px;flex-wrap:wrap}.nbrow input{flex:1 1 150px;min-width:0}.nbrow button{flex:0 0 auto}
 .rcrow{margin-top:8px;gap:6px;flex-wrap:wrap;align-items:center}
 .rcrow label{color:var(--dim);margin-left:6px}
 .subnav{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
@@ -302,7 +308,7 @@ table.imp th{color:var(--dim);font-weight:500}
     <div id="qlDupe" style="color:var(--tx);min-height:18px"></div>
     <div class="row"><select id="qlMset" title="CW macro set (Settings, CW: add or edit sets)"></select><div class="row" id="qlMacros" style="margin:0;flex:1"></div></div>
     <div class="row"><input id="qlText" style="flex:1" maxlength="90" placeholder="Type CW to send through the radio's keyer, press Enter" autocomplete="off"><button id="qlSend">Send CW</button><label title="Each word goes to the radio's keyer when you type the space after it; Backspace works until then"><input type="checkbox" id="qlLive"> Send as I type</label></div>
-    <p class="hint">Frequency and mode follow the radio until you type a frequency or press SSB / CW; your choice is kept until the contact is logged. Frequency in MHz (14.250), kHz (14250) or Hz. Empty reports log as 59 (voice) or 599 (CW). Macros need the radio in CW mode; edit them in Settings. {CALL} is the callsign box, {RST} the Sent box (599 is sent as 5NN), {MYCALL}, {GRID} and {REF} (park reference) come from Settings.</p>
+    <p class="hint">Frequency and mode follow the radio until you type a frequency or press SSB / CW; your choice is kept until the contact is logged. Frequency in MHz (14.250), kHz (14250) or Hz. Empty reports log as 59 (voice) or 599 (CW). Macros need the radio in CW mode; edit them in Settings. {CALL} is the callsign box, {RST} the Sent box (599 is sent as 5NN), {NAME} the Name box, {MYCALL}, {GRID} and {REF} (park reference) come from Settings.</p>
   </div>
 </section>
 
@@ -598,7 +604,7 @@ table.imp th{color:var(--dim);font-weight:500}
       <label for="s_macro6">CW macro 6</label><input id="s_macro6" maxlength="90">
       <label for="s_cwWpm">FT-CW speed, wpm (same at both stations)</label><input id="s_cwWpm" inputmode="numeric">
     </div>
-    <p class="hint">The keyer speed and macros are for the SSB/CW logger (radio in CW). Macros are <code>Label|text</code>; {CALL}, {RST}, {MYCALL}, {GRID} and {REF} are filled in. FT-CW speed must be the same at both stations.</p>
+    <p class="hint">The keyer speed and macros are for the SSB/CW logger (radio in CW). Macros are <code>Label|text</code>; {CALL}, {RST}, {NAME}, {MYCALL}, {GRID} and {REF} are filled in. FT-CW speed must be the same at both stations.</p>
     <p class="hint"><b>Macro sets</b>: up to 8 sets of 6 macros (General and POTA to start with). The six fields above are the chosen set: choose a set, edit, Save. <b>New set</b> copies the six fields under the name typed; <b>Rename</b> renames the chosen set; <b>Delete</b> removes it (another set is chosen). The set in use is picked beside the macro buttons on the SSB/CW page and on the touch screen.</p>
   </div>
   <div class="setsub hide" data-st="aprs">
@@ -659,6 +665,8 @@ table.imp th{color:var(--dim);font-weight:500}
       <label for="s_mailUser">Email: login (sender address)</label><input id="s_mailUser" autocomplete="off" placeholder="you@gmail.com">
       <label for="s_mailPass">Email: password</label><input id="s_mailPass" type="password" placeholder="unchanged" autocomplete="new-password">
       <label for="s_mailTo">Email: send to</label><input id="s_mailTo" placeholder="address, another address">
+      <label for="s_qrzUser">QRZ.com user (names in the logger)</label><input id="s_qrzUser" maxlength="40" autocomplete="off" placeholder="optional: your QRZ.com login">
+      <label for="s_qrzPass">QRZ.com password</label><input id="s_qrzPass" type="password" placeholder="unchanged" autocomplete="new-password">
       <label for="s_logMapN">Contacts on the map</label><input id="s_logMapN" type="number" min="10" max="2000" style="width:90px">
     </div>
     <p class="hint">Each logged contact can also go to a logging program on your network, as ADIF text over TCP or UDP, or in the WSJT-X format. The log files on the device and the downloads on the Log tab are kept either way.</p>
@@ -703,15 +711,15 @@ table.imp th{color:var(--dim);font-weight:500}
       <label for="s_apSsid">Hotspot name</label><input id="s_apSsid" maxlength="32" title="More than one RigDeck? Give each its own hotspot name, or a phone may join the other unit.">
       <p class="hint" style="grid-column:1/-1;margin:0">More than one RigDeck? Give each its own hotspot name (e.g. RigDeck-Shack, RigDeck-Mobile); with the same name a phone joins whichever it finds first.</p>
       <label for="s_apPass">Hotspot password</label><input id="s_apPass" type="password" placeholder="unchanged" autocomplete="new-password">
-      <label for="s_staSsid">Home network name</label><span style="display:flex;gap:6px"><input id="s_staSsid" maxlength="32" placeholder="optional, 2.4 GHz" style="flex:1"><button type="button" class="on staJoin" data-net="1" title="Save, then join this network">Connect</button></span>
-      <label for="s_staPass">Home network password</label><input id="s_staPass" type="password" placeholder="unchanged" autocomplete="new-password">
-      <p class="hint" style="grid-column:1/-1;margin:0">More networks (e.g. a phone's hotspot for the car): when the home network is not found, RigDeck tries network 2, then 3, then 4, and starts again from the home network. Leave a name empty to not use it.</p>
-      <label for="s_staSsid2">Network 2 name</label><span style="display:flex;gap:6px"><input id="s_staSsid2" maxlength="32" placeholder="optional, 2.4 GHz" style="flex:1"><button type="button" class="on staJoin" data-net="2" title="Save, then join this network">Connect</button></span>
-      <label for="s_staPass2">Network 2 password</label><input id="s_staPass2" type="password" placeholder="unchanged" autocomplete="new-password">
-      <label for="s_staSsid3">Network 3 name</label><span style="display:flex;gap:6px"><input id="s_staSsid3" maxlength="32" placeholder="optional" style="flex:1"><button type="button" class="on staJoin" data-net="3" title="Save, then join this network">Connect</button></span>
-      <label for="s_staPass3">Network 3 password</label><input id="s_staPass3" type="password" placeholder="unchanged" autocomplete="new-password">
-      <label for="s_staSsid4">Network 4 name</label><span style="display:flex;gap:6px"><input id="s_staSsid4" maxlength="32" placeholder="optional" style="flex:1"><button type="button" class="on staJoin" data-net="4" title="Save, then join this network">Connect</button></span>
-      <label for="s_staPass4">Network 4 password</label><input id="s_staPass4" type="password" placeholder="unchanged" autocomplete="new-password">
+      <div class="netbox" id="nb1"><div class="nbh"><b>Home network</b><span class="nbst" id="nbst1"></span><label class="nbskip" title="Kept, but auto connect passes it over; its Connect button still joins it"><input type="checkbox" id="s_staOff1"> Skip in auto connect</label></div>
+        <div class="nbrow"><input id="s_staSsid" maxlength="32" placeholder="Name (2.4 GHz)" aria-label="Home network name" autocomplete="off"><input id="s_staPass" type="password" placeholder="Password (unchanged)" aria-label="Home network password" autocomplete="new-password"><button type="button" class="staJoin" data-net="1" title="Save, then join this network">Connect</button></div></div>
+      <p class="hint" style="grid-column:1/-1;margin:0">More networks (e.g. a phone's hotspot for the car): when one is not found, RigDeck tries the next, and starts again from the top. Leave a name empty to not use it, or tick <b>Skip in auto connect</b> to keep it ready for its Connect button only.</p>
+      <div class="netbox" id="nb2"><div class="nbh"><b>Network 2</b><span class="nbst" id="nbst2"></span><label class="nbskip" title="Kept, but auto connect passes it over; its Connect button still joins it"><input type="checkbox" id="s_staOff2"> Skip in auto connect</label></div>
+        <div class="nbrow"><input id="s_staSsid2" maxlength="32" placeholder="Name (e.g. a phone hotspot (2.4 GHz))" aria-label="Network 2 name" autocomplete="off"><input id="s_staPass2" type="password" placeholder="Password (unchanged)" aria-label="Network 2 password" autocomplete="new-password"><button type="button" class="staJoin" data-net="2" title="Save, then join this network">Connect</button></div></div>
+      <div class="netbox" id="nb3"><div class="nbh"><b>Network 3</b><span class="nbst" id="nbst3"></span><label class="nbskip" title="Kept, but auto connect passes it over; its Connect button still joins it"><input type="checkbox" id="s_staOff3"> Skip in auto connect</label></div>
+        <div class="nbrow"><input id="s_staSsid3" maxlength="32" placeholder="Name (optional)" aria-label="Network 3 name" autocomplete="off"><input id="s_staPass3" type="password" placeholder="Password (unchanged)" aria-label="Network 3 password" autocomplete="new-password"><button type="button" class="staJoin" data-net="3" title="Save, then join this network">Connect</button></div></div>
+      <div class="netbox" id="nb4"><div class="nbh"><b>Network 4</b><span class="nbst" id="nbst4"></span><label class="nbskip" title="Kept, but auto connect passes it over; its Connect button still joins it"><input type="checkbox" id="s_staOff4"> Skip in auto connect</label></div>
+        <div class="nbrow"><input id="s_staSsid4" maxlength="32" placeholder="Name (optional)" aria-label="Network 4 name" autocomplete="off"><input id="s_staPass4" type="password" placeholder="Password (unchanged)" aria-label="Network 4 password" autocomplete="new-password"><button type="button" class="staJoin" data-net="4" title="Save, then join this network">Connect</button></div></div>
       <label for="s_deadman">Dead man's switch</label><select id="s_deadman"><option value="0">Off</option><option value="1">On: no internet = finish the QSO, then stop Auto CQ / hunt</option></select>
       <label for="s_deadmanHost">Internet check address (host or IP, :port)</label><input id="s_deadmanHost" placeholder="1.1.1.1:53">
     </div>
@@ -1083,7 +1091,12 @@ function render(){
   $("netinfo").textContent=S.net+(S.ver?"  ·  RigDeck "+S.ver:"");
   if(S.sta){const t=S.sta, q=t.rssi>=-60?"strong":t.rssi>=-70?"good":t.rssi>=-80?"fair":"weak", el=$("staInfo");
     el.textContent=t.state==="off"?"Home network: not set up":t.state==="connected"?`Home network: connected to "${t.ssid}", address ${t.ip}${t.rssi?`, signal ${t.rssi} dBm (${q})`:""}`:`Home network: ${t.state}${t.ssid?` "${t.ssid}"`:""}${t.n>1?` (network ${t.idx} of ${t.n})`:""}${t.reason?" - "+t.reason:""}`;
-    el.style.color=t.state==="connected"?"var(--rx)":t.state==="retrying"?"var(--tx)":"";}
+    el.style.color=t.state==="connected"?"var(--rx)":t.state==="retrying"?"var(--tx)":"";
+    // each network's box: the one joined or being tried (t.idx counts the networks set, in order); skipped ones dimmed
+    if(S.cfg){let k=0;for(const n of [1,2,3,4]){const nm=S.cfg["staSsid"+(n>1?n:"")]||"",bx=$("nb"+n),e=$("nbst"+n);if(!bx)continue;
+      if(nm)k++;const here=nm&&t.idx===k&&t.state!=="off"&&t.state!=="disconnected",on=here&&t.state==="connected";
+      bx.classList.toggle("cur",on);bx.classList.toggle("off",$("s_staOff"+n).checked);
+      e.className="nbst"+(here&&!on?" try":"");e.textContent=on?"● connected"+(t.rssi?`, ${t.rssi} dBm`:""):here?"● "+t.state:"";}}}
   if(S.ota){$("otaInfo").textContent="Installed: RigDeck "+S.ver+" (flash slot "+S.ota.slot+")";if(S.ota.upd&&!otaBusy)$("otaMsg").textContent=S.ota.upd;}
   $("ct_k0dogA").hidden=!S.k0dog;           // the K0DOG game is downloaded to the microSD card
   if(S.betan!==undefined&&document.activeElement!==$("dvBetaN")) $("dvBetaN").checked=!!S.betan;
@@ -1096,7 +1109,7 @@ function render(){
     cfgLoaded=true;
     {const on=+S.cfg.talkOn===1;$("talkRow").hidden=!on;if(!on&&TK.on)talkStop("Talk is off (Settings)");}
     cfgMset=+S.cfg.msetOn||0;
-    for(const k in S.cfg){const e=$("s_"+k);if(e) e.value=k==="civAddr"?"0x"+(+S.cfg[k]).toString(16).toUpperCase():(k==="aprsFreq"||k==="pktFreq")?(+S.cfg[k]/1e6).toFixed(3):S.cfg[k];}
+    for(const k in S.cfg){const e=$("s_"+k);if(e&&e.type==="checkbox"){e.checked=S.cfg[k]==="1";continue;}if(e) e.value=k==="civAddr"?"0x"+(+S.cfg[k]).toString(16).toUpperCase():(k==="aprsFreq"||k==="pktFreq")?(+S.cfg[k]/1e6).toFixed(3):S.cfg[k];}
     for(const [id,key] of [["dvBright","bright"],["dvContrast","contrast"]]) if(S.cfg[key]!==undefined){$(id).value=S.cfg[key];$(id+"V").textContent=S.cfg[key]+" %";}
     if(S.conlog!==undefined) $("dvConsole").checked=!!S.conlog; else if(S.cfg.consoleLog!==undefined) $("dvConsole").checked=+S.cfg.consoleLog>0;
     rigName=S.cfg.rigName||"";
@@ -1752,7 +1765,7 @@ $("setImp").onchange=async()=>{
   impData={};const rows=[];
   for(const line of text.split(/\r?\n/)){
     const m=line.match(/^([A-Za-z][A-Za-z0-9]*)=(.*)$/);if(!m)continue;
-    const [,k,v]=m;if(k==="apPass"||/^staPass\d?$/.test(k)||k==="mailPass")continue;
+    const [,k,v]=m;if(k==="apPass"||/^staPass\d?$/.test(k)||k==="mailPass"||k==="qrzPass")continue;
     if(!(k in now)||String(now[k])===v)continue;
     impData[k]=v;rows.push(`<tr><td><input type="checkbox" data-k="${esc(k)}" ${IMP_LOCAL.has(k)?"":"checked"} aria-label="Apply ${esc(k)}"></td><td>${esc(k)}</td><td>${esc(now[k])}</td><td>${esc(v)}</td></tr>`);
   }
@@ -2259,7 +2272,7 @@ $("askBar").onclick=e=>{const b=e.target.closest("[data-ask]");if(b){b.disabled=
   const u=e.target.closest("[data-pkuse]");                                     // which park? (CQ POTA / WWFF)
   if(u){u.disabled=true;const refs=u.dataset.pkuse==="1"?[...$("askBar").querySelectorAll("[data-pk]:checked")].map(x=>x.dataset.pk).join(","):"";
     cmd("parkset",{refs});if(refs){$("s_mySigInfo").value=refs;$("s_mySig").value=S.parkAsk?S.parkAsk.prog:"POTA";}}};
-{let lpT=0,lpDone=false;const mac=(n,rep)=>{const a={n,call:$("qlCall").value,rs:$("qlRs").value||"599"};if(rep)a.repeat="1";cmd("macro",a);};
+{let lpT=0,lpDone=false;const mac=(n,rep)=>{const a={n,call:$("qlCall").value,rs:$("qlRs").value||"599",name:$("qlName").value};if(rep)a.repeat="1";cmd("macro",a);};
  const lpEnd=()=>{clearTimeout(lpT);lpT=0;};
  $("qlMacros").addEventListener("pointerdown",e=>{const b=e.target.closest("[data-macro]");lpDone=false;lpEnd();if(b)lpT=setTimeout(()=>{lpT=0;lpDone=true;mac(b.dataset.macro,true);},600);});
  ["pointerup","pointerleave","pointercancel"].forEach(t=>$("qlMacros").addEventListener(t,lpEnd));
@@ -2281,6 +2294,25 @@ function qlLog(){cmd("logqso",{call:$("qlCall").value,mode:qlMode||"AUTO",freq:q
 $("qlLog").onclick=qlLog;
 ["qlCall","qlRs","qlRr","qlName","qlNote"].forEach(id=>$(id).onkeydown=e=>{if(e.key==="Enter")qlLog();});
 $("qlCall").oninput=()=>{const c=$("qlCall").value.trim().toUpperCase();$("qlDupe").textContent=c.length>2&&S&&S.log.last.some(l=>l.call===c&&l.band===S.radio.band)?"Worked before on this band (current log)":"";};
+// The name for the call typed: from the logs, else QRZ.com (when its login is set; the board asks in the background and
+// this asks again until the answer is in). Only fills an empty Name box, or one this filled itself; never waits.
+var qlNm={call:"",auto:"",t:0};
+function qlNameAsk(c,tries){
+  if(c!==$("qlCall").value.trim().toUpperCase())return;           // the call has changed since
+  cmd("callname",{call:c}).then(j=>{
+    if(!j||!j.ok||c!==$("qlCall").value.trim().toUpperCase())return;
+    const n=$("qlName");
+    if(j.name&&(!n.value||n.value===qlNm.auto)){n.value=j.name;qlNm.auto=j.name;n.title=j.src==="qrz"?"Name from QRZ.com":"Name from your log";}
+    else if(j.pending&&tries<4)qlNm.t=setTimeout(()=>qlNameAsk(c,tries+1),1500);
+  });
+}
+$("qlCall").addEventListener("input",()=>{
+  const c=$("qlCall").value.trim().toUpperCase(),n=$("qlName");
+  clearTimeout(qlNm.t);
+  if(n.value&&n.value===qlNm.auto){n.value="";n.title="";}          // the name filled for the last call goes
+  qlNm.auto="";
+  if(c.length>=3)qlNm.t=setTimeout(()=>qlNameAsk(c,0),700);
+});
 $("reboot").onclick=()=>{if(confirm("Restart the device now?"))cmd("reboot");};
 $("staCon").onclick=async()=>{await $("save").onclick();cmd("wifi",{do:"connect"});};
 $("staDis").onclick=()=>cmd("wifi",{do:"disconnect"});
@@ -2504,7 +2536,7 @@ function pwrRender(){if(!S.cfg)return;const v=S.cfg.pwrBy||"";if(v===render.pwr)
 $("pwrForget").onclick=async()=>{if(!confirm("Forget every remembered power, squelch and RF gain level?"))return;const j=await cmd("set",{pwrBy:""});if(j&&j.ok){S.cfg.pwrBy="";pwrRender();}};
 $("save").onclick=async()=>{
   const a={};
-  document.querySelectorAll("#tab-set input[id^=\"s_\"],#tab-set select[id^=\"s_\"]").forEach(e=>{const k=e.id.slice(2);if(e.type==="password"&&!e.value)return;a[k]=(k==="aprsFreq"||k==="pktFreq")&&e.value?String(Math.round(parseFloat(e.value)*1e6)):e.value;});
+  document.querySelectorAll("#tab-set input[id^=\"s_\"],#tab-set select[id^=\"s_\"]").forEach(e=>{const k=e.id.slice(2);if(e.type==="checkbox"){a[k]=e.checked?"1":"0";return;}if(e.type==="password"&&!e.value)return;a[k]=(k==="aprsFreq"||k==="pktFreq")&&e.value?String(Math.round(parseFloat(e.value)*1e6)):e.value;});
   if(cfgMset) a.msetFor=String(cfgMset);              // the board refuses the macros if its set has changed since
   const j=await cmd("set",a);
   if(!j.ok&&/macro set was changed/.test(j.err||""))cfgMset=-1;   // reload the boxes from the board's set (render, next poll)

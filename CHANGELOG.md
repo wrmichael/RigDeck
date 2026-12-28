@@ -4,10 +4,23 @@
 - Wi-Fi (Wayne): the status line on the touch screen and the web page now names the network being tried or joined,
   and with more than one network set, which of them it is ("network 2 of 2"). Before, the touch screen said only
   "Home network", so it was not clear that RigDeck had moved on to network 2.
-- A Connect button beside each network's name (touch screen: Settings, Wi-Fi; web page: Settings, Network) saves
-  the settings and joins that network first. If it cannot be joined, RigDeck goes on through the list as before.
+- Each network in a box of its own on the web page (name, password, Connect, and whether it is the one joined), with
+  "Skip in auto connect" (Wayne): the network is kept, auto connect passes over it, its Connect button still joins it
+  (touch screen: Settings, Wi-Fi, "auto connect: Use / Skip" under each network). Connect saves the settings and joins
+  that network first; if it cannot be joined, auto connect goes on through the list. (The first 1.1.110 builds joined
+  the wrong network from Connect: Home joined network 2 and network 2 joined Home.)
 - An iPhone's hotspot is on 5 GHz unless Maximize Compatibility is on (Settings, Personal Hotspot), and RigDeck only
   joins 2.4 GHz networks: the guide now says so.
+- Names in the logger (Wayne): typing a call in the SSB / CW logger (touch screen and web page) fills an empty Name box
+  with the name logged with that call before (current log and archive); if none, and a QRZ.com login is set
+  (Settings, Logging: QRZ.com user and password), RigDeck asks QRZ.com in the background with a 5 s limit, only while
+  joined to a network. Logging never waits for it; a name typed by hand is never replaced. Not yet tried with a real
+  QRZ.com login (with or without an XML data subscription).
+- CW macros: {NAME} is the logger's Name box (Wayne: "TU {NAME} UR {RST}"); left out when the box is empty. The touch
+  screen's logger shows the name found and where from (your log or QRZ.com).
+- All stations page (/multi): HALT ALL (Halt, TX off and Stop CW on every station, then a check of which still
+  transmit), and Current logs / All logs: one .zip with each station's log (Wayne). A RigDeck's log can now be read by
+  a page on the home network (or a file), not by other web sites.
 - The ipc tasks' stacks are 2 kB (were 1 kB): on the mobile unit only 308 bytes of ipc0's were left at its lowest,
   and the restarts during or right after an update (.103, and .53 on 2026-12-27) were all in ipc0. Not proven to be the
   cause; it costs 1 kB of internal memory per core.

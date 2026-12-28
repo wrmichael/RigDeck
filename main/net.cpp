@@ -38,7 +38,7 @@ static std::atomic<int> s_applyIdx{-1};             // a network to set up befor
 static App::StaStatus s_st;
 static std::mutex s_stMtx;
 static esp_timer_handle_t s_retryTimer = nullptr;
-static std::atomic<int> s_ctlReq{0};                // 0 none, -1 leave, n > 0 join starting at network n - 1
+static std::atomic<int> s_ctlReq{0};                // 0 none, -1 leave, 1 auto connect, n > 1 join network n - 1 (1-based)
 static std::atomic<bool> s_ctlBusy{false};
 
 static void publish() {
@@ -213,15 +213,35 @@ static void setHostname() {
 
 // Join (or re-join) the home network with the saved name and password. Creates the station
 // interface the first time, so this works without a restart.
-static void staJoin(int first = 0) {
+// The next network auto connect may use after network i (wrapping round); -1 when every one is set to skip.
+static int nextAuto(int i, int n) {
+    auto off = s_app->cfg.staNetsOff();
+    for (int k = 1; k <= n; k++) {
+        int j = (i + k) % n;
+        if (j < (int)off.size() && !off[j]) return j;
+    }
+    return -1;
+}
+// pick: 0 = auto connect (the first network not set to skip), k > 0 = network k of the list (its Connect button, even
+// when it is set to skip); if that one cannot be joined, auto connect goes on from it.
+static void staJoin(int pick = 0) {
     auto nets = s_app->cfg.staNets();
+    int first = pick > 0 && pick <= (int)nets.size() ? pick - 1 : nets.empty() ? 0 : nextAuto((int)nets.size() - 1, (int)nets.size());
+    if (!nets.empty() && first < 0) {                    // every network set to skip auto connect
+        s_want = false;
+        pingStop();
+        esp_timer_stop(s_retryTimer);
+        if (s_staNetif) esp_wifi_disconnect();
+        setState("disconnected", "every network is set to skip auto connect");
+        ESP_LOGI(TAG, "home network: every network is set to skip auto connect");
+        return;
+    }
     if (nets.empty()) { s_want = false; setState("off"); return; }
     if (!s_staNetif) s_staNetif = esp_netif_create_default_wifi_sta();
     setHostname();
     esp_wifi_set_mode(WIFI_MODE_APSTA);
     esp_timer_stop(s_retryTimer);
     s_applyIdx = -1;
-    if (first < 0 || first >= (int)nets.size()) first = 0;
     s_netIdx = first; s_netFails = 0; s_round = 0;      // the first network in the list first, or the one picked
     staConfig(first);
     bool linked;
@@ -270,13 +290,15 @@ static void onEvent(void*, esp_event_base_t base, int32_t id, void* data) {
         std::string why = reasonText(r);
         int n = (int)s_app->cfg.staNets().size();
         int delayS;
-        if (n > 1 && (r == 201 || ++s_netFails >= 3)) {
-            // Not found, or failing again and again: on to the next network in the list. A whole round without a
-            // connection waits a little longer each time (2, 4, 8 ... 60 s), as one network does.
+        int nx = n > 1 ? nextAuto(s_netIdx, n) : -1;
+        if (nx >= 0 && nx != s_netIdx && (r == 201 || ++s_netFails >= 3)) {
+            // Not found, or failing again and again: on to the next network in the list that auto connect may use.
+            // A whole round without a connection waits a little longer each time (2, 4, 8 ... 60 s), as one does.
             s_netFails = 0;
-            s_netIdx = (s_netIdx + 1) % n;
-            if (s_netIdx == 0) s_round++;
-            delayS = s_netIdx != 0 ? 1 : s_round < 5 ? (2 << s_round) : 60;
+            bool wrapped = nx <= s_netIdx;                   // back round to the start of the list
+            if (wrapped) s_round++;
+            s_netIdx = nx;
+            delayS = !wrapped ? 1 : s_round < 5 ? (2 << s_round) : 60;
             s_applyIdx = s_netIdx;
             ESP_LOGW(TAG, "home network: %s; next network in %d s", why.c_str(), delayS);
         } else {

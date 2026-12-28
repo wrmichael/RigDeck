@@ -84,6 +84,8 @@ bool Settings::set(const std::string& k, const std::string& v) {
     if (k == "staPass3") { if (v.size() > 63) return false; staPass3 = v; return true; }
     if (k == "staSsid4") { if (v.size() > 32) return false; staSsid4 = v; return true; }
     if (k == "staPass4") { if (v.size() > 63) return false; staPass4 = v; return true; }
+    if (k == "qrzUser") { if (v.size() > 40 || v.find(' ') != std::string::npos) return false; qrzUser = v; return true; }
+    if (k == "qrzPass") { if (v.size() > 64) return false; qrzPass = v; return true; }
     if (k == "mailHost" || k == "mailUser" || k == "mailPass" || k == "mailTo") {
         // No line breaks or control characters: these go into SMTP commands
         if (v.size() > (k == "mailTo" ? 200u : 80u)) return false;
@@ -113,6 +115,7 @@ bool Settings::set(const std::string& k, const std::string& v) {
     if (k == "logMapN") return toInt(v, 10, 2000, logMapN);
     if (k == "parkNear") return toInt(v, 100, 50000, parkNear);
     if (k == "parkUpd") return toInt(v, 0, 365, parkUpd);
+    if (k.size() == 7 && k.compare(0, 6, "staOff") == 0 && k[6] >= '1' && k[6] <= '4') return toInt(v, 0, 1, staOff[k[6] - '1']);
     if (k == "ctWpm") return toInt(v, 5, 50, ctWpm);
     if (k == "ctEff") return toInt(v, 3, 50, ctEff);
     if (k == "ctTone") return toInt(v, 300, 1000, ctTone);
@@ -348,9 +351,10 @@ std::string Settings::serialize(bool secrets) const {
     auto S = [&](const char* k, const std::string& v) { s += k; s += '='; s += v; s += '\n'; };
     auto I = [&](const char* k, int v) { snprintf(b, sizeof b, "%d", v); S(k, b); };
     S("rigName", rigName); S("call", call); S("grid", grid); S("op", op); S("mySig", mySig); S("mySigInfo", mySigInfo); S("cqTag", cqTag); S("apSsid", apSsid); S("staSsid", staSsid); S("staSsid2", staSsid2); S("staSsid3", staSsid3); S("staSsid4", staSsid4); S("logHost", logHost);
-    S("mailHost", mailHost); S("mailUser", mailUser); S("mailTo", mailTo); I("mailPort", mailPort);
-    if (secrets) { S("apPass", apPass); S("staPass", staPass); S("staPass2", staPass2); S("staPass3", staPass3); S("staPass4", staPass4); S("mailPass", mailPass); }
+    S("qrzUser", qrzUser); S("mailHost", mailHost); S("mailUser", mailUser); S("mailTo", mailTo); I("mailPort", mailPort);
+    if (secrets) { S("apPass", apPass); S("staPass", staPass); S("staPass2", staPass2); S("staPass3", staPass3); S("staPass4", staPass4); S("mailPass", mailPass); S("qrzPass", qrzPass); }
     I("gridGps", gridGps); I("radioType", radioType); I("pttMethod", pttMethod); I("catRts", catRts); I("spkRadio", spkRadio); I("spkVol", spkVol); I("logMapN", logMapN); I("parkNear", parkNear); I("parkUpd", parkUpd);
+    I("staOff1", staOff[0]); I("staOff2", staOff[1]); I("staOff3", staOff[2]); I("staOff4", staOff[3]);
     I("ctWpm", ctWpm); I("ctEff", ctEff); I("ctTone", ctTone); I("ctVol", ctVol); I("ctOrder", ctOrder); I("ctN", ctN); I("ctAuto", ctAuto); I("ctKey", ctKey);
     I("ctGroups", ctGroups); I("ctGlen", ctGlen); I("ctList", ctList); I("ctOnce", ctOnce); I("ctQstyle", ctQstyle); S("ctStats", ctStats); I("dialMode", dialMode); I("dialData", dialData); s += "dialHz=" + std::to_string(dialHz) + "\n"; I("catBaud", catBaud); S("catFound", catFound); I("keyWpm", keyWpm); I("macroRptSec", macroRptSec); I("bootAskCq", bootAskCq); I("bootAskLog", bootAskLog); I("macroRptN", macroRptN);
     I("wlRole", wlRole); S("wlMaster", wlMaster); I("wlWithinN", wlWithinN); S("wlWithinU", wlWithinU); S("wlCalls", wlCalls);
@@ -404,6 +408,7 @@ std::string Settings::json() const {
     o += std::string(",\"staPass3Set\":") + (staPass3.empty() ? "false" : "true");
     o += std::string(",\"staPass4Set\":") + (staPass4.empty() ? "false" : "true");
     o += std::string(",\"mailPassSet\":") + (mailPass.empty() ? "false" : "true");
+    o += std::string(",\"qrzPassSet\":") + (qrzPass.empty() ? "false" : "true");
     return o + "}";
 }
 

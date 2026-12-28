@@ -83,7 +83,7 @@ public:
     uint32_t audioRead(uint32_t from, std::vector<uint8_t>& out, size_t maxBytes);
     std::string command(const std::string& c, const std::map<std::string, std::string>& args);
     int64_t macroMs(const std::string& text) const;            // how long the radio's keyer takes to send a CW text
-    std::string expandMacro(const std::string& macro, const std::string& call, const std::string& rst) const;
+    std::string expandMacro(const std::string& macro, const std::string& call, const std::string& rst, const std::string& name = "") const;
     // Log files are per station callsign ("AC9HP_log.adi"): changing the callsign switches logs.
     std::string logPath() const { return stationFile("log.adi"); }          // current log: cleared by "clearlog"
     std::string archivePath() const { return stationFile("archive.adi"); }  // every QSO ever logged
@@ -171,6 +171,7 @@ public:
     bool dxWanted() { std::lock_guard<std::mutex> lk(mtx_); return cfg.dxOn != 0; }
     std::string cqTagNow() { std::lock_guard<std::mutex> lk(mtx_); return cfg.cqTag; }   // from other tasks
     std::string mySigInfoNow() { std::lock_guard<std::mutex> lk(mtx_); return cfg.mySigInfo; }
+    std::string qrzLoginNow() { std::lock_guard<std::mutex> lk(mtx_); return cfg.qrzUser + '\n' + cfg.qrzPass; }   // user, password
     std::string logDirPath() const { return logDir_; }
     bool myPos(double& lat, double& lon, std::string& src) const { return aprsMyPos(lat, lon, src); }   // parks near here
     std::string ctyPath() const { return logOnSd_ ? logDir_ + "/cty.dat" : ""; }   // "" without a microSD card
@@ -317,6 +318,11 @@ public:
     // CQ POTA / WWFF (Wayne, 2026-12-27): which park are we in? The platform looks up the parks closest to us
     // (prog: 0 POTA, 1 WWFF) and answers through parkFound, from its own task.
     std::function<void(int prog)> parkLookup;
+    // Name lookup on QRZ.com (Settings, Logging: QRZ user / password): the platform queues the call and answers through
+    // qrzAnswer from its own task. Never waited for: the "callname" command answers at once from the logs or what has
+    // come back so far.
+    std::function<void(const std::string& call)> qrzLookup;
+    void qrzAnswer(const std::string& call, const std::string& name, bool answered);   // answered: QRZ replied (name "" = call unknown)
     // hits closest first; why: "" or why there is no list (no file, no position)
     // exact: the position is a GPS fix. Without one (a fixed position, the grid's centre) RigDeck never picks a
     // park by itself: it asks, saying where its position came from (where).
@@ -573,6 +579,11 @@ private:
     void logOpen();                                    // pick the station's files (moving older ones in) and load them
     int eraseAllLogs();                                // every log file of every station; returns files removed
     std::deque<QsoRecord, PsAlloc<QsoRecord>> recent_;
+    // Names: call -> the name logged with it (archive and current log, the newest wins), and QRZ's answers so far
+    // ("" = QRZ does not know the call). Both in PSRAM.
+    using NameMap = std::map<PStr, PStr, std::less<>, PsAlloc<std::pair<const PStr, PStr>>>;
+    NameMap names_, qrzNames_;
+    std::set<std::string> qrzAsked_;                   // asked and not answered yet (cleared with each answer)
     WorkedIndex worked_;                               // own log: "CALL|band|MODE" -> latest date
     WorkedList wl_;                                    // shared list of the station call (when it uses one)
     bool wlOn_ = false;                                // the station call uses the shared list
