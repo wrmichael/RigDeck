@@ -1246,16 +1246,19 @@ void buildLoggerScreen() {
 
     // messages and the last contacts
     // upright: the radio line and the speaker, then "worked before" and the CW status on a row of their own
-    const int iy = my + (TALL ? 116 : 62), ry = iy + (TALL ? 54 : 26);   // ry: the recent contacts / CW decoder
+    // upright: "worked before" + the name, then the status on a row each, so they never draw over each other
+    const int iy = my + (TALL ? 116 : 62), ry = iy + (TALL ? 82 : 26);   // ry: the recent contacts / CW decoder
     gInfo = label(scrLogger, 14, iy, f16, DIM);
     lv_obj_set_width(gInfo, TALL ? W - 170 : 330);
     dotsMode(gInfo);
     gDupe = label(scrLogger, TALL ? 14 : 350, TALL ? iy + 26 : iy - 2, f20, TXC);
+    lv_obj_set_width(gDupe, TALL ? W - 28 : W - 374 - 350 - 8);   // landscape: ends before the status
+    dotsMode(gDupe);
     gStatus = label(scrLogger, 0, iy - 2, f16, DIM);
-    lv_obj_set_size(gStatus, 230, 22);
+    lv_obj_set_size(gStatus, TALL ? W - 28 : 230, 22);
     dotsMode(gStatus);
-    lv_obj_set_style_text_align(gStatus, LV_TEXT_ALIGN_RIGHT, 0);
-    lv_obj_set_pos(gStatus, TALL ? W - 244 : W - 374, TALL ? iy + 28 : iy);
+    lv_obj_set_style_text_align(gStatus, TALL ? LV_TEXT_ALIGN_LEFT : LV_TEXT_ALIGN_RIGHT, 0);
+    lv_obj_set_pos(gStatus, TALL ? 14 : W - 374, TALL ? iy + 54 : iy);
     spkButton(scrLogger, W - 134, iy - 6, 124, 30);
     gRecent = label(scrLogger, 14, ry, f20, TXT);
     lv_obj_set_style_text_line_space(gRecent, 4, 0);
