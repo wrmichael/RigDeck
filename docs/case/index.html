@@ -74,7 +74,7 @@ footer{margin-top:30px;color:var(--dim);font-size:15px}
   </div>
   <div class="row">
     <button class="btn" id="stl" disabled>Download STL</button>
-    <button class="btn alt" id="scad">Download .scad</button>
+    <button class="btn alt" id="scad">Download .scad (with its font)</button>
   </div>
   <div id="status">Loading OpenSCAD for the browser…</div>
 </div>
@@ -85,7 +85,7 @@ footer{margin-top:30px;color:var(--dim);font-size:15px}
     <li><a id="lnBase" href="#">ESP32-P4-NANO base (STL)</a></li>
     <li><a id="lnKitBase" href="#">ESP32-P4-WIFI6-DEV-KIT base (STL)</a></li>
     <li><a id="lnSlider" href="#">7B power slider on its own (STL)</a></li>
-    <li><a id="lnFont" href="../fonts/Audiowide-Regular.ttf" download>Audiowide font</a>: put it next to the <code>.scad</code> file to open it in OpenSCAD.</li>
+    <li><a id="lnFont" href="../fonts/Audiowide-Regular.ttf" download>Audiowide font</a>: the .scad download already has it; for a .scad from GitHub, put it next to the file, or OpenSCAD warns about the font.</li>
   </ul>
   <p>Notes, test pieces and what still needs a test print: the READMEs in
   <a href="https://github.com/wrmichael/RigDeck/tree/main/case/esp32-p4-nano">case/esp32-p4-nano</a>,
@@ -164,9 +164,13 @@ $("scad").addEventListener("click", async () => {
   if (!check()) return;
   const p = sel(), c = call();
   try {
-    const text = new TextDecoder().decode(await fetchBytes(SRC + p.scad));
-    save(edited(text, p, c), fileName(p, c, ".scad"), "text/plain");
-    status("Saved " + fileName(p, c, ".scad") + ". Put the Audiowide font next to it to open it in OpenSCAD.", "ok");
+    // the .scad and its font in one .zip: OpenSCAD finds the font when it sits next to the .scad (without it,
+    // OpenSCAD warns about the font on every preview and the real warnings are hard to see: Bruce, 2026-12-27)
+    const [scad, font] = await Promise.all([fetchBytes(SRC + p.scad), fetchBytes("../fonts/Audiowide-Regular.ttf")]);
+    const text = edited(new TextDecoder().decode(scad), p, c);
+    const z = zip([{ name: fileName(p, c, ".scad"), data: new TextEncoder().encode(text) }, { name: "Audiowide-Regular.ttf", data: font }]);
+    save(z, fileName(p, c, "-scad.zip"), "application/zip");
+    status("Saved " + fileName(p, c, "-scad.zip") + ": unzip it and open the .scad in OpenSCAD (the font is next to it).", "ok");
   } catch (e) { status("Could not get the .scad file: " + e.message, "bad"); }
 });
 
