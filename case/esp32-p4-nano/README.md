@@ -34,8 +34,10 @@ test pieces first: they also show whether the snap is too tight or too loose (`s
   toward the speaker. Not yet printed: the pins' size (`pin_d`, 2.3 mm) and the clips are estimates.
   `board_hold = "screws"` in the `.scad` file gives the posts for four M2.5 self-tapping screws instead. USB-C wall: USB-C above the board, two slots for
   a pin to press BOOT and RESET, the microSD slot below the board. Other long side: RJ45 and USB-A.
-- Speaker: lies face down in a pocket beside the board, over a hex grille in the floor; four feet lift the case so
-  the sound gets out. Two clips in the middle of the pocket's long sides flex out and click over its top edge
+- Speaker: lies face down in a pocket beside the board, over a hex grille in the floor. Stick four rubber feet (up to 10 mm across) on the
+  round marks under the corners: they lift the case so the sound gets out. (Until 2026-12-28 the feet were printed on the
+  floor; then only the feet touched the bed and the floor printed rough, even with supports. Now the floor lies on the
+  bed and needs no supports. `feet_h` in the `.scad` file brings the printed feet back.) Two clips in the middle of the pocket's long sides flex out and click over its top edge
   (added 2026-12-27; not yet printed: try `rigdeck-nano-case-test_speaker.stl` first). A notch in the pocket wall
   for the lead to the board's speaker header.
 - Lid: snaps on with four tabs that click into a groove inside the long walls; vent slots over the board; AC9HP

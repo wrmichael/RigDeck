@@ -56,7 +56,11 @@ spk_clip_w = 8;         // two clips, in the middle of the long sides, that flex
 // ---------------- case ----------------
 wall    = 2;
 floor_t = 2;
-feet_h  = 1.5;          // four feet under the floor so the grille can breathe
+feet_h  = 0;            // printed feet under the floor (1.5 before 2026-12-28): with them only the feet touch the bed
+                        // and the floor prints over air (rough, even with supports: Wayne's print). 0 = the floor
+                        // lies on the bed; stick four rubber feet on the marks (they also lift the grille off the table)
+pad_d   = 10;           // the marks for stick-on rubber feet: shallow round recesses in the floor's outer face
+pad_t   = 0.4;
 gap     = 0.5;          // board edge to the inner walls
 board_x = 1;            // board's left edge from the inner west wall
 mid     = 3;            // space between the board and the speaker pocket (the speaker lead runs here)
@@ -81,6 +85,7 @@ function cx(bx) = wall + board_x + bx;        // board x -> case x
 function cy(by) = wall + gap + (board - by);  // board y (0 = top edge) -> case y (south wall = 0)
 spx0 = wall + board_x + board + mid;           // speaker pocket, inside
 spy0 = (oy - spk[1]) / 2 - spk_gap;
+feet_at = [[7, 7], [ox - 7, 7], [7, oy - 7], [ox - 7, oy - 7]];   // feet / rubber-foot marks
 holes = [[hole_off, hole_off], [board - hole_off, hole_off], [hole_off, board - hole_off], [board - hole_off, board - hole_off]];
 tabs = [[ox * 0.3, 0], [ox * 0.7, 0], [ox * 0.3, 1], [ox * 0.7, 1]];   // x centre, side (0 south, 1 north)
 
@@ -136,9 +141,11 @@ module base() {
                     }
                 }
             }
-            // feet
-            for (p = [[6, 6], [ox - 6, 6], [6, oy - 6], [ox - 6, oy - 6]]) translate([p[0], p[1], -feet_h]) cylinder(h = feet_h + 0.01, d = 8);
+            // feet (only when feet_h > 0)
+            if (feet_h > 0) for (p = feet_at) translate([p[0], p[1], -feet_h]) cylinder(h = feet_h + 0.01, d = 8);
         }
+        // marks for stick-on rubber feet
+        if (feet_h == 0) for (p = feet_at) translate([p[0], p[1], -0.01]) cylinder(h = pad_t + 0.01, d = pad_d);
         if (board_hold == "screws") for (h = holes) translate([cx(h[0]), cy(h[1]), 0.6]) cylinder(h = post_h + floor_t, d = pilot_d);
         top = bz + board_t;
         // north wall (board's top edge): USB-C above the board, BOOT / RESET slots, microSD below the board
