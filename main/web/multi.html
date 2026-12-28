@@ -233,21 +233,29 @@ function zip(files){
   e.setUint32(0,0x06054b50,true);e.setUint16(8,files.length,true);e.setUint16(10,files.length,true);e.setUint32(12,dl,true);e.setUint32(16,off,true);
   return new Blob([...parts,...dir,new Uint8Array(e.buffer)],{type:"application/zip"});
 }
+var lastZip=null;
 async function logs(all){
   if(!st.length)return;
   const d=new Date(),ymd=d.getUTCFullYear()+String(d.getUTCMonth()+1).padStart(2,"0")+String(d.getUTCDate()).padStart(2,"0");
   const kind=all?"all":"current",files=[],bad=[];
   msg("Getting the "+kind+" logs …");
-  await Promise.all(st.map(async s=>{
+  // a station not answering is skipped (asked first, 4 s), so one that is away does not hold up the rest
+  await Promise.all(st.map(async(s,i)=>{
+    if(!H[i]||H[i].lvl==="down"){await probeOne(i);if(!H[i]||H[i].lvl==="down"){bad.push(nm(s)+" (not answering)");return;}}
     const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),60000);
     try{const r=await fetch(url(s)+(all?"archive.adi":"log.adi"),{cache:"no-store",signal:ac.signal});
       if(!r.ok)throw 0;
       files.push({name:nm(s).replace(/[^A-Za-z0-9_-]+/g,"_")+"_"+kind+"_"+ymd+".adi",data:new Uint8Array(await r.arrayBuffer())});}
     catch(e){bad.push(nm(s));}finally{clearTimeout(tm);}
   }));
-  if(files.length){const a=document.createElement("a");a.href=URL.createObjectURL(zip(files));a.download="rigdeck-logs-"+kind+"-"+ymd+".zip";
-    document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),10000);}
-  msg(files.length+" of "+st.length+" "+kind+" logs saved"+(bad.length?"; not read: "+bad.join(", ")+" (needs RigDeck 1.1.110 or later, and Secure login off)":""),bad.length>0);
+  const fn="rigdeck-logs-"+kind+"-"+ymd+".zip";
+  if(files.length){const a=document.createElement("a");a.href=URL.createObjectURL(zip(files));a.download=fn;
+    document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),600000);
+    lastZip={href:a.href,fn};}
+  const nr=bad.filter(b=>!b.endsWith("(not answering)")).length;
+  msg(files.length+" of "+st.length+" "+kind+" logs in "+fn+(bad.length?"; not read: "+bad.join(", ")+(nr?" (needs RigDeck 1.1.110 or later, and Secure login off)":""):""),bad.length>0);
+  // a phone may not save a download that comes long after the tap: a link to tap, just in case
+  if(files.length){const l=document.createElement("a");l.href=lastZip.href;l.download=fn;l.textContent=" Save the .zip";l.style.marginLeft="6px";$("msg").appendChild(l);}
 }
 $("bLogCur").onclick=()=>logs(false);
 $("bLogAll").onclick=()=>logs(true);
