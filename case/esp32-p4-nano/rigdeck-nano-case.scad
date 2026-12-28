@@ -28,11 +28,12 @@ hole_off  = 2.45;       // hole centres from the edges (drawing)
 pilot_d   = 2.1;        // board_hold = "screws": M2.5 self-tapping screws into the posts
 board_hold = "clips";   // "clips": the board snaps in (pins in its holes, two clips on one side, two lips on the other);
                         // "screws": four M2.5 screws into the posts, as before
-pin_d     = 2.3;        // GUESS: pins through the board's mounting holes (the holes take M2.5 screws: about 2.7 mm)
+pin_d     = 1.9;        // pins through the board's mounting holes (2.3 was too thick on the first print: Wayne broke them off)
 clip_by   = [14, 36];   // along the board's east and west edges (board y), where the clips and lips hold it
 clip_w    = 6;          // clip / lip width along the edge
-clip_t    = 1.0;        // clip thickness (it flexes away from the board as the board goes in)
-clip_lip  = 0.6;        // how far the clip's hook and the wall's lip reach over the board's edge
+clip_t    = 0.7;        // clip thickness (it flexes away from the board as the board goes in; 1.0 was too stiff, first print)
+clip_gap  = 0.4;        // clip to the board's edge (0.15 on the first print: too tight)
+clip_lip  = 0.4;        // how far the clip's hook and the wall's lip reach over the board's edge
 post_h    = 5;          // board bottom above the floor (microSD socket and parts underneath)
 post_d    = 6;
 
@@ -49,7 +50,7 @@ port_m = 1.0;                       // clearance round each port opening
 spk = [27, 21, 15];     // GUESS from Wayne's photo of the printed case (2026-12-27, against the 50 mm board): across (x),
                         // along (y), depth; the first guess (28 x 40) left it loose. Measure yours and set it here.
 spk_t = 5.5;            // GUESS: the speaker's thickness; the clips' hooks catch its top edge at this height
-spk_gap = 0.4;          // clearance round the speaker in its pocket
+spk_gap = 0.9;          // clearance round the speaker in its pocket (0.4: it almost fitted, first print)
 spk_clip_w = 8;         // two clips, in the middle of the long sides, that flex out and click over the speaker
 
 // ---------------- case ----------------
@@ -101,11 +102,11 @@ module base() {
                     translate([0, 0, board_t + 0.3]) cylinder(h = 0.8, d1 = pin_d, d2 = pin_d - 1.0);
                 }
                 // east edge (toward the speaker): two clips standing up from the floor, a hook over the board's edge
-                for (b = clip_by) translate([cx(board) + 0.15, cy(b) - clip_w / 2, floor_t - 0.5]) {
+                for (b = clip_by) translate([cx(board) + clip_gap, cy(b) - clip_w / 2, floor_t - 0.5]) {
                     cube([clip_t, clip_w, bz - floor_t + 0.5 + board_t + 0.15 + 1.2]);
                     // hook: flat underneath (holds the board), sloped on top (the board pushes the clip aside)
                     translate([0, 0, bz - floor_t + 0.5 + board_t + 0.15]) hull() {
-                        translate([-clip_lip, 0, 0]) cube([clip_lip + 0.01, clip_w, 0.4]);
+                        translate([-(clip_gap + clip_lip), 0, 0]) cube([clip_gap + clip_lip + 0.01, clip_w, 0.4]);
                         translate([0, 0, 1.19]) cube([0.01, clip_w, 0.01]);
                     }
                 }

@@ -146,7 +146,7 @@ async function probeOne(i){
     try{return await fetch(url(s)+path,Object.assign({cache:"no-store",signal:ac.signal},opt));}finally{clearTimeout(tm);}};
   let h;
   try{const j=await (await get("api/health")).json();
-    h={lvl:j.ok?"up":"warn",why:j.ok?"all OK":j.why,ver:j.ver,band:j.band,tx:j.txon,upd:j.upd||""};}
+    h={lvl:j.ok?"up":"warn",why:j.ok?"all OK":j.why,ver:j.ver,band:j.band,tx:j.txon,upd:j.upd||"",name:j.name||""};}
   catch(e){
     try{await get("api/state",{mode:"no-cors"});h={lvl:"old",why:"answering (update it to see its status here)",ver:"",band:"",tx:false};}
     catch(e2){h={lvl:"down",why:"not answering",ver:"",band:"",tx:false};}
@@ -245,9 +245,14 @@ async function logs(all){
     const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),60000);
     try{const r=await fetch(url(s)+(all?"archive.adi":"log.adi"),{cache:"no-store",signal:ac.signal});
       if(!r.ok)throw 0;
-      files.push({name:nm(s).replace(/[^A-Za-z0-9_-]+/g,"_")+"_"+kind+"_"+ymd+".adi",data:new Uint8Array(await r.arrayBuffer())});}
+      files.push({base:((H[i]&&H[i].name)||nm(s)).replace(/[^A-Za-z0-9_-]+/g,"_"),addr:s.addr,data:new Uint8Array(await r.arrayBuffer())});}
     catch(e){bad.push(nm(s));}finally{clearTimeout(tm);}
   }));
+  // one file per station, named as the RigDeck names itself (a name typed in this list can be old); names that differ only in upper / lower case (k2, K2) would overwrite each other
+  // when unpacked on Windows or a Mac: those get the station's address added
+  const used=new Set();
+  for(const f of files){let n=f.base;if(used.has(n.toLowerCase()))n+="_"+f.addr.replace(/[^A-Za-z0-9]+/g,"-");
+    used.add(n.toLowerCase());f.name=n+"_"+kind+"_"+ymd+".adi";}
   const fn="rigdeck-logs-"+kind+"-"+ymd+".zip";
   if(files.length){const a=document.createElement("a");a.href=URL.createObjectURL(zip(files));a.download=fn;
     document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),600000);
