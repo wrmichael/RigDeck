@@ -30,7 +30,7 @@ are not measured; print the two test pieces first.
 `rigdeck-7b-backload-cover-set-*.stl` puts the cover, the door and the slider on one plate.
 
 Fit check: set `part = "fit_check"` in the `.scad` and preview it (F5): the case body, the cover, the door and the
-slider in its track, in colour, cut through the slider (`fit_cut = false` shows the whole case). `part = "in_place"`
+slider in its track, in color, cut through the slider (`fit_cut = false` shows the whole case). `part = "in_place"`
 shows it assembled with the cover and door see-through. The back cover's post by the power switch has a notch, 0.5 mm
 clear of the slider's track (2026-12-28: it came down 2.6 mm onto the track's upper rail and the slider plate).
 

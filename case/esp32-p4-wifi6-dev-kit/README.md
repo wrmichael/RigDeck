@@ -41,8 +41,8 @@ The board has no room for clips at its sides (0.5 to 0.8 mm from the walls), so 
 
 ## Printing and assembly
 
-- PETG or PLA, 0.2 mm layers. For coloured letters, change filament after the lid's first 0.6 mm (3 layers at
-  0.2 mm): the engraved letters then show the second colour.
+- PETG or PLA, 0.2 mm layers. For colored letters, change filament after the lid's first 0.6 mm (3 layers at
+  0.2 mm): the engraved letters then show the second color.
 - Set the USB jumper on the board (direct port or the three hub ports) before closing the case.
 - Put the board on the pins, then press the lid on until all four tabs click.
 - The pins' size (`pin_d`, 2.3 mm) is an estimate. The snap is the NANO case's, which works on a printed case.

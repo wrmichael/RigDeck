@@ -260,7 +260,7 @@ else if (part == "cover_set") {
 else if (part == "test_usb_end") intersection() { fixm() frame(); translate([ox1 - 16, oy0 - 1, -1]) cube([17, oy1 - oy0 + 2, FD + 2]); }
 else if (part == "test_corner") intersection() { fixm() frame(); translate([ox0 - 1, oy0 - 1, -1]) cube([30, 30, 12]); }
 else if (part == "in_place") fixm() { frame(); %cover(); %door(); }
-// fit check (F5 in OpenSCAD): the body, cover, door and the slider in its track, in colour; fit_cut cuts it through
+// fit check (F5 in OpenSCAD): the body, cover, door and the slider in its track, in color; fit_cut cuts it through
 // the slider, so the gaps round the track, the posts and the switch can be seen from the side
 else if (part == "fit_check") fixm() intersection() {
     union() {
