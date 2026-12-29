@@ -216,14 +216,21 @@ roadmap) and Claude Code on Wayne's PC (builds, flashing, crash lookups). Both p
   print); fixed with fixm in the .scad. Slider track lips sloped (0.8 mm); callsign on both long edges, keyhole
   slotted both ways (Wayne: orientation can be changed). Not yet printed in the fixed form.
 
-- **1.1.111-beta (PC session, 2026-12-29, not released, not on a board yet):** "<...>" (a hashed call not known) gives
+- **1.1.111-beta (PC session, 2026-12-29, not released; on .68 and .89):** "<...>" (a hashed call not known) gives
   no callsign in parseMsg (qso.cpp), so it is not answered. .68 had stopped with "Cannot encode "... AC9HP R+07" -
   transmit disabled" after "AC9HP <...> -12" (11:54 UTC, while calling W1AW/8WV on the same frequency). The hash lookup
   works in a host check (CQ W1AW/8WV heard, then the report resolves); why it did not on the air is not known.
 - **Open: .89 (x5105, 7B board, 1.1.110-beta) froze 2026-12-29 between 11:09:14 and about 11:10 UTC**, after 21 h:
   grey screen (Wayne), card log and network stopped, the stall detector did not restart it. Wayne unplugged it (13:20 UTC),
   so no crash record. Memory steady before it, no error lines. Its start after the unplug says "software restart (3)",
-  not "power on": that line is not proof of a planned restart. Not on the PC watcher's list.
+  not "power on": that line is not proof of a planned restart. On the PC watcher's list since then.
+- **Open: crash on the restart after an OTA (PC 0x4fc1a572, task ipc0), looked up in the matching ELF 2026-12-29.** .68,
+  1.1.110 -> 1.1.111: crashed twice, installed on the third try (each time the board went back to 1.1.110 by itself).
+  The NEW firmware crashes, not the old one: RA 0x40151cb4 = prvInitialiseNewTask, just after its call to memset (ROM);
+  the stack has main_task, xTaskCreatePinnedToCore, esp_startup_start_app: probably the "main" task being created, before
+  app_main and any RigDeck code. A store access fault there points to a bad stack address from the heap; why is not
+  known. Seen only on the NANO boards (.103, .68). ELFs of 1.1.110 / 1.1.111 are in tools/monitor/elf (PC).
+- FYI (Wayne, 2026-12-29): a Raspberry Pi version (RigDeck-Surgace) may show up on the network; it might behave differently.
 
 ## Roadmap (not scheduled; build only when the need comes)
 - **RepeaterBook download for FM repeater mode (Wayne, 2026-12-23: "roadmap it. we can build later if the need
