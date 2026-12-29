@@ -12,6 +12,7 @@ bool isGrid4(const std::string& s) {
 }
 
 static std::string bare(const std::string& c) {                  // "<K1ABC>" -> "K1ABC"
+    if (c == "<...>") return "";                                  // a hashed call we have not heard in full: nobody to answer
     if (c.size() > 2 && c.front() == '<' && c.back() == '>') return c.substr(1, c.size() - 2);
     return c;
 }

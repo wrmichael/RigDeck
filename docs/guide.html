@@ -278,6 +278,8 @@ footer{margin-top:56px;color:var(--dim);font-size:14px}
   <li><b>Also shared</b> between the master and its copies: the <b>do-not-work list</b> and the <b>FM repeater list</b> (with its home repeaters). A change on any unit reaches the others within about a minute while they are on the home network; when two units changed the same list, the later change wins. The first time two units with different lists meet, the lists are joined.</li>
 </ul>
 <p>The list is not your log: it is a separate file (<code>worked_&lt;CALL&gt;.txt</code> in the RigDeck folder on the card), and your log files are not changed by it. The do-not-work list below still applies to stations you never want to work.</p>
+<h3>Stations shown as &lt;...&gt; <span class="pill">BETA 1.1.111</span></h3>
+<p>FT8 and FT4 send some long callsigns (such as W1AW/8) as a short code. RigDeck can show the callsign only after it has heard it in full; until then the message shows <code>&lt;...&gt;</code>. Such a message is not answered, because there is no callsign to send; Auto CQ and Auto hunt go on with the other stations.</p>
 <h3>Do-not-work list</h3>
 <p>Calls listed here are never called or answered, in any mode. Units that share a worked-before list share this list too. If one answers your CQ it is ignored and RigDeck keeps calling. Their decodes are greyed out on the web page, and tapping one shows a message instead of calling.</p>
 <ul>

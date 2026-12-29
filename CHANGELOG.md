@@ -1,5 +1,11 @@
 # Changes
 
+## 1.1.111-beta
+- FT8 / FT4: a message from a station whose callsign is not known yet (shown as <...>) is no longer answered. RigDeck
+  took "..." as the callsign, could not send the answer ("Cannot encode "... AC9HP R+07" - transmit disabled") and
+  stayed off the air until TX was turned on again (Wayne). Such a message is now passed over and Auto CQ / Auto hunt go
+  on; tapping one says "Nothing to call in that message".
+
 ## 1.1.110-beta
 - Wi-Fi (Wayne): the status line on the touch screen and the web page now names the network being tried or joined,
   and with more than one network set, which of them it is ("network 2 of 2"). Before, the touch screen said only

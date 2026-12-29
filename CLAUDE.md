@@ -216,6 +216,15 @@ roadmap) and Claude Code on Wayne's PC (builds, flashing, crash lookups). Both p
   print); fixed with fixm in the .scad. Slider track lips sloped (0.8 mm); callsign on both long edges, keyhole
   slotted both ways (Wayne: orientation can be changed). Not yet printed in the fixed form.
 
+- **1.1.111-beta (PC session, 2026-12-29, not released, not on a board yet):** "<...>" (a hashed call not known) gives
+  no callsign in parseMsg (qso.cpp), so it is not answered. .68 had stopped with "Cannot encode "... AC9HP R+07" -
+  transmit disabled" after "AC9HP <...> -12" (11:54 UTC, while calling W1AW/8WV on the same frequency). The hash lookup
+  works in a host check (CQ W1AW/8WV heard, then the report resolves); why it did not on the air is not known.
+- **Open: .89 (x5105, 7B board, 1.1.110-beta) froze 2026-12-29 between 11:09:14 and about 11:10 UTC**, after 21 h:
+  grey screen (Wayne), card log and network stopped, the stall detector did not restart it. Wayne unplugged it (13:20 UTC),
+  so no crash record. Memory steady before it, no error lines. Its start after the unplug says "software restart (3)",
+  not "power on": that line is not proof of a planned restart. Not on the PC watcher's list.
+
 ## Roadmap (not scheduled; build only when the need comes)
 - **RepeaterBook download for FM repeater mode (Wayne, 2026-12-23: "roadmap it. we can build later if the need
   comes").** Today repeaters come in by CHIRP CSV import only. RepeaterBook's API (since 2026-03-03) needs an

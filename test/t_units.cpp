@@ -222,6 +222,9 @@ int main() {
     CHECK(parseMsg("<W9XYZ> PJ4/K1ABC RR73", p) && p.to == "W9XYZ" && p.from == "PJ4/K1ABC" && p.kind == K_RR73);
     CHECK(parseMsg("W9XYZ K1ABC R FN42", p) && p.kind == K_OTHER);
     CHECK(!parseMsg("TNX", p));
+    // A hashed call that is not known yet has no callsign to answer (2026-12-29: "Cannot encode "... AC9HP R+07"")
+    CHECK(parseMsg("AC9HP <...> -12", p) && p.from.empty() && p.to == "AC9HP");
+    CHECK(parseMsg("<...> K1ABC RR73", p) && p.to.empty() && p.from == "K1ABC");
 
     // --- sequencer: answering a CQ, with a lost message and a repeat ---
     Sequencer q1;

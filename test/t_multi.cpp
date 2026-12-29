@@ -142,6 +142,19 @@ int main() {
     CHECK(d.pwrFor("2m APRS") == 25);
     CHECK(c.serialize(false).find("aset1=General~QSL?") != std::string::npos);
 
+    // A caller whose call is not known ("<...>") is not answered, in Auto CQ or Auto hunt, alone or beside others.
+    for (int mode = 1; mode <= 2; mode++)
+        for (int n : {1, 3}) {
+            Sequencer h;
+            h.myCall = "AC9HP"; h.myGrid = "EM69"; h.opMode = mode; h.multiN = n; h.txEnabled = true;
+            h.now = [] { return t; };
+            if (mode == 1) h.startCq();
+            h.onDecodes(dec({"AC9HP <...> -12"}), 1);
+            CHECK(h.dxCall.empty() && h.extra.empty() && h.txEnabled);
+            h.onDecodes(dec({"AC9HP <...> -12", "AC9HP K1AAA FN42"}), 1);
+            CHECK(h.dxCall == "K1AAA" && h.extra.empty());
+        }
+
     printf("t_multi: %d checks, %d failed\n", checks, fails);
     return fails ? 1 : 0;
 }
