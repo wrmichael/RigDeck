@@ -21,6 +21,10 @@ are not measured; print the two test pieces first.
 - **Battery door** (`rigdeck-7b-backload-door.stl`): over the battery pocket (LP103665, 65 x 36 x 10 mm). A tongue at
   one end goes under the cover, and a latch at the other end clicks under the opening's edge. Lift it at the finger
   notch to change the battery without taking the cover off.
+- **Battery box** (part of the back cover, 2026-12-29): the pocket's walls are 14 mm tall (6 mm before), with three bars
+  across the side toward the display, so the battery cannot drop onto the back of the board. A 14 mm wide slot in one
+  end wall, open toward the board, lets the battery's wires and plug through. From the bars to the door is 13 mm, for a
+  10 mm battery: put soft foam, up to 3 mm, between the battery and the door. Not yet printed.
 - **Power slider** (`rigdeck-7b-backload-slider.stl`): the same slider as the deep shell's. Fit it before the screen
   goes in: knob (the end with three ridges) out through the slot in the USB wall, prongs toward the board, then press
   the plate straight in until both rails' sloped lips snap over its edges. Set it to the board switch's position
@@ -35,9 +39,10 @@ shows it assembled with the cover and door see-through. The back cover's post by
 clear of the slider's track (2026-12-28: it came down 2.6 mm onto the track's upper rail and the slider plate).
 
 Test pieces: `test_usb_end` (the case body's USB end: port slots and the slider track) and `test_corner` (a front corner:
-how the glass sits under the lip).
+how the glass sits under the lip), and `test_batt` (the battery box alone, to try the battery and the door in).
 
-Print: the case body on its front face, the cover and the door on their outer faces. No supports are needed, except
+Print: the case body on its front face, the cover and the door on their outer faces. The bars of the battery box are
+40 mm bridges. No supports are needed, except
 possibly the port slots' tops.
 
 Made from the measurements of the deep back shell in [../esp32-p4-7b-deep-shell-power](../esp32-p4-7b-deep-shell-power), a remix of

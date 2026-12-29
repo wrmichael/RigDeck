@@ -22,7 +22,7 @@ aw_w = [11.25, 10.88, 10.12, 11.0, 10.25, 9.88, 11.12, 11.38, 3.62, 9.88, 11.0, 
         10.12, 10.12, 7.12, 7.75];
 function aw_one(c) = let(k = search(c, aw_chars)) (len(k) > 0 && is_num(k[0])) ? aw_w[k[0]] : 13.6;
 function aw_width(s, i = 0) = i >= len(s) ? 0 : aw_one(s[i]) + aw_width(s, i + 1);
-part = "body";         // "body" (the case body: front lip and walls; "frame" works too), "cover", "door", "slider", "cover_set" (cover + door + slider, one plate), "fit_check",
+part = "body";         // "body" (the case body: front lip and walls; "frame" works too), "cover", "door", "slider", "cover_set" (cover + door + slider, one plate), "fit_check", "test_batt" (the battery box alone),
                        // "test_usb_end" (frame's USB end: ports, slider track), "test_corner" (a front corner: glass fit),
                        // "in_place" (assembled, to look at)
 fit_cut = true;        // part "fit_check": cut through the slider (false = the whole case)
@@ -33,6 +33,14 @@ glass = [-85.8, -26.2, 79.2, 73.8];                          // the screen's gla
 posts = [[-80.8, -21.2], [-80.8, 67.8], [75.2, -20.2], [75.2, 68.8]];   // the module's mounting points
 module_back = 16.2;    // glass front to the mounting points (the shell: rim 40, post tops 23.8)
 batt = [25, -4, 65, 63];       // battery pocket inside (LP103665, 65 x 36 x 10)
+// the battery box (Wayne, 2026-12-29): the pocket's walls 8 mm taller than before (6), and bars across their front ends,
+// so the battery cannot drop onto the back of the display. Open between the bars.
+batt_h = 6 + 8;                // the walls, from the cover's inner face toward the display
+batt_bar_t = 2;                // the bars' thickness, inside batt_h
+batt_bar_w = 8;
+batt_bars = [6, 29.5, 53];     // the bars' centers (y)
+batt_slot = [38, 52];          // wire slot (x) through the -y wall, its whole height, open at the front: the battery's wires
+                               // and plug pass through it to the board's battery connector; the door's latch is in it too
 spk  = [-76, -14, 24, 31];     // speaker pocket inside (45100, 100 x 45 x ~21)
 // heights in the shell were measured from its back (rim = glass front = 40); here: z = front_t + (40 - z_shell)
 function zs(z_shell) = front_t + 40 - z_shell;
@@ -156,6 +164,7 @@ module frame() {
 // ---------------- back cover (modelled in place: plate from FD to depth) ----------------
 module door_opening(z0, z1, grow) { rprism(batt[0] - grow, batt[1] - grow, batt[2] + grow, batt[3] + grow, 2, z0, z1); }
 module cover() {
+    for (y = batt_bars) translate([batt[0] - 1, y - batt_bar_w / 2, FD - batt_h]) cube([batt[2] - batt[0] + 2, batt_bar_w, batt_bar_t]);
     difference() {
         union() {
             rprism(ox0, oy0, ox1, oy1, corner_r, FD, depth);
@@ -182,7 +191,7 @@ module cover() {
                 rprism(ox0 + wall + fit, oy0 + wall + fit, ox1 - wall - fit, oy1 - wall - fit, corner_r - wall - fit, 0, depth);
             }
             ribs(spk, 2, FD - 8, FD);      // speaker pocket (the speaker's face on the cover, the grille behind it)
-            ribs(batt, 2, FD - 6, FD);     // battery pocket, under the door
+            ribs(batt, 2, FD - batt_h, FD);     // battery box, under the door (its bars: below, after the door's opening is cut)
         }
         for (p = posts) translate([p[0], p[1], 0]) { cylinder(h = depth + 1, d = 3.0); translate([0, 0, depth - 18]) cylinder(h = 19, d = 6.5); }
         // a notch in the post by the power switch, 0.5 mm clear of the slider's track: its foot came down 2.6 mm onto the
@@ -200,7 +209,7 @@ module cover() {
         translate([-3.3 - 2.75, 50, FD - 1]) cube([5.5, 16.6, cover_t + 2]);
         translate([-3.3 - 2.75, 50 - 16, FD - 1]) cube([5.5, 16, cover_t + 2]);
         // battery door: the opening, a 1 mm step round it for the door, a slot at the +y end for the door's tongue
-        door_opening(FD - 7, depth + 1, 0);
+        door_opening(FD - batt_h - 1, depth + 1, 0);
         door_opening(depth - 1, depth + 1, door_step);
         translate([(batt[0] + batt[2]) / 2 - 8, batt[3] - 0.01, FD - 1.2]) cube([16, 1.6, 1.21]);
         // the callsign twice, one along each long edge and turned to it, so one reads upright whichever edge is up
@@ -210,7 +219,7 @@ module cover() {
                 text(callsign, size = min(call_h, call_w * 10 / max(1, aw_width(callsign))), font = "Audiowide", halign = "center", valign = "center");
         // wire notches in the pocket ribs, toward the board's speaker and battery connectors (-y side)
         translate([-54, spk[1] - 2.1, FD - 6.1]) cube([4, 2.2, 6.2]);
-        translate([40, batt[1] - 2.1, FD - 4.1]) cube([4, 2.2, 4.2]);
+        translate([batt_slot[0], batt[1] - 2.1, FD - batt_h - 1]) cube([batt_slot[1] - batt_slot[0], 2.2, batt_h + 1]);
     }
 }
 
@@ -259,6 +268,7 @@ else if (part == "cover_set") {
 }
 else if (part == "test_usb_end") intersection() { fixm() frame(); translate([ox1 - 16, oy0 - 1, -1]) cube([17, oy1 - oy0 + 2, FD + 2]); }
 else if (part == "test_corner") intersection() { fixm() frame(); translate([ox0 - 1, oy0 - 1, -1]) cube([30, 30, 12]); }
+else if (part == "test_batt") intersection() { cover_print(); translate([batt[0] - 6, batt[1] - 6, -1]) cube([batt[2] - batt[0] + 12, batt[3] - batt[1] + 12, 30]); }
 else if (part == "in_place") fixm() { frame(); %cover(); %door(); }
 // fit check (F5 in OpenSCAD): the body, cover, door and the slider in its track, in color; fit_cut cuts it through
 // the slider, so the gaps round the track, the posts and the switch can be seen from the side
