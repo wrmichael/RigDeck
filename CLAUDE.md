@@ -216,7 +216,7 @@ roadmap) and Claude Code on Wayne's PC (builds, flashing, crash lookups). Both p
   print); fixed with fixm in the .scad. Slider track lips sloped (0.8 mm); callsign on both long edges, keyhole
   slotted both ways (Wayne: orientation can be changed). Not yet printed in the fixed form.
 
-- **1.1.111-beta (PC session, 2026-12-29, not released; on .68 and .89):** "<...>" (a hashed call not known) gives
+- **1.1.111-beta (PC session, 2026-12-29, released as Beta; on .53 .94 .103 .68 .89, not the mobile unit):** "<...>" (a hashed call not known) gives
   no callsign in parseMsg (qso.cpp), so it is not answered. .68 had stopped with "Cannot encode "... AC9HP R+07" -
   transmit disabled" after "AC9HP <...> -12" (11:54 UTC, while calling W1AW/8WV on the same frequency). The hash lookup
   works in a host check (CQ W1AW/8WV heard, then the report resolves); why it did not on the air is not known.
