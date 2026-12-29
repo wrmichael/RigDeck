@@ -22,9 +22,10 @@ aw_w = [11.25, 10.88, 10.12, 11.0, 10.25, 9.88, 11.12, 11.38, 3.62, 9.88, 11.0, 
         10.12, 10.12, 7.12, 7.75];
 function aw_one(c) = let(k = search(c, aw_chars)) (len(k) > 0 && is_num(k[0])) ? aw_w[k[0]] : 13.6;
 function aw_width(s, i = 0) = i >= len(s) ? 0 : aw_one(s[i]) + aw_width(s, i + 1);
-part = "body";         // "body" (the case body: front lip and walls; "frame" works too), "cover", "door", "slider", "cover_set" (cover + door + slider, one plate),
+part = "body";         // "body" (the case body: front lip and walls; "frame" works too), "cover", "door", "slider", "cover_set" (cover + door + slider, one plate), "fit_check",
                        // "test_usb_end" (frame's USB end: ports, slider track), "test_corner" (a front corner: glass fit),
                        // "in_place" (assembled, to look at)
+fit_cut = true;        // part "fit_check": cut through the slider (false = the whole case)
 
 // ---------------- from the deep back shell (fits the board) ----------------
 ox0 = -90.8; ox1 = 84.2; oy0 = -35.2; oy1 = 76.8;           // outer footprint, 175 x 112
@@ -184,6 +185,10 @@ module cover() {
             ribs(batt, 2, FD - 6, FD);     // battery pocket, under the door
         }
         for (p = posts) translate([p[0], p[1], 0]) { cylinder(h = depth + 1, d = 3.0); translate([0, 0, depth - 18]) cylinder(h = 19, d = 6.5); }
+        // a notch in the post by the power switch, 0.5 mm clear of the slider's track: its foot came down 2.6 mm onto the
+        // track's upper rail and the slider plate (Bruce, 2026-12-28)
+        let(xi = ox1 - wall, g = plate[2] + 0.4, L = plate[0] + sw_travel + 6, hz = plate[1] / 2 + 0.3)
+            translate([xi - g - 1.4 - 0.5, pwr_y - L / 2 - 0.5, -1]) cube([g + 1.4 + 0.5 + wall, L + 1, pwr_z + hz + 2 + 0.5 + 1]);
         hexgrid(spk[0] + 3, spk[1] + 3, spk[2] - 3, spk[3] - 3, FD - 1, cover_t + 2);              // speaker grille
         hexgrid(ox0 + 8, 49, ox1 - 8, 61, FD - 1, cover_t + 2, -13.3, 42, 6.7, 69);               // vent band, clear of the keyhole
         // vents below the speaker, clear of the callsign (it is cut there; before 2026-12-27 they ran through it)
@@ -255,3 +260,15 @@ else if (part == "cover_set") {
 else if (part == "test_usb_end") intersection() { fixm() frame(); translate([ox1 - 16, oy0 - 1, -1]) cube([17, oy1 - oy0 + 2, FD + 2]); }
 else if (part == "test_corner") intersection() { fixm() frame(); translate([ox0 - 1, oy0 - 1, -1]) cube([30, 30, 12]); }
 else if (part == "in_place") fixm() { frame(); %cover(); %door(); }
+// fit check (F5 in OpenSCAD): the body, cover, door and the slider in its track, in colour; fit_cut cuts it through
+// the slider, so the gaps round the track, the posts and the switch can be seen from the side
+else if (part == "fit_check") fixm() intersection() {
+    union() {
+        color("gold") frame();
+        color("steelblue", 0.8) cover();
+        color("seagreen", 0.8) door();
+        color("red") multmatrix([[0, 0, -1, ox1 - wall], [1, 0, 0, pwr_y], [0, 1, 0, pwr_z], [0, 0, 0, 1]]) slider();
+    }
+    if (fit_cut) translate([ox0 - 5, oy0 - 5, -5]) cube([ox1 - ox0 + 10, pwr_y - oy0 + 5, depth + 10]);
+    else translate([ox0 - 5, oy0 - 5, -5]) cube([ox1 - ox0 + 10, oy1 - oy0 + 10, depth + 10]);
+}
