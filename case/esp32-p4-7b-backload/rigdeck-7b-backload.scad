@@ -64,7 +64,7 @@ board_top = -25.2;
 buttons = [[board_top + 4.39 + 7.6, zs(27.5)], [board_top + 9.07 + 11.8, zs(27.5)]];   // [y, z]: RESET, BOOT
 btn_w = 3.6;           // each button's tongue width
 btn_slot = 0.55;
-btn_reach = 1.5;       // GUESS: wall's inner face to the button's top
+btn_reach = 1.5 + 3.75;  // wall's inner face to the button's top (1.5 was a guess; Bruce's print, 2026-12-28: 3.75 mm longer)
 // power switch slider, +X wall (as the deep shell; its height and the lever are GUESSES there too)
 // Bruce (2026-12-28): the switch's centre should be 24.6 mm from the outside top edge, was 21.5: +3.1
 pwr_y = -14 + 3.1; pwr_z = zs(29);
