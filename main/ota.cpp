@@ -84,6 +84,7 @@ static std::string checkHeader(const uint8_t* b, std::string& ver) {
     return "";
 }
 
+static void csAbort();
 static esp_err_t upload(httpd_req_t* req) {
     if (s_busy.exchange(true)) return reply(req, false, "An update is already running");
     struct Done { ~Done() { s_busy = false; } } done;
@@ -123,6 +124,9 @@ static esp_err_t upload(httpd_req_t* req) {
 
     s_app->command("halt", {});                       // stop transmitting: the update takes a minute
     s_app->setOtaStatus("Preparing (erasing the update slot)...");
+    // an update sent in pieces that never finished still holds the slot (.53, 2026-12-30: every whole-file update
+    // refused, ESP_ERR_OTA_ALREADY_IN_PROGRESS, until a restart): this newer update replaces it
+    csAbort();
     esp_ota_handle_t h = 0;
     esp_err_t e = esp_ota_begin(part, OTA_WITH_SEQUENTIAL_WRITES, &h);
     if (e != ESP_OK) return reply(req, false, std::string("Could not start the update (") + esp_err_to_name(e) + "). Nothing was changed.");

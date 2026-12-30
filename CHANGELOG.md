@@ -6,6 +6,8 @@
   to a minute at each start, at the usual baud rates, and uses the module when it hears GPS sentences (no fix needed).
   With none there it stops listening. A board where this was off is on Auto after the update; choose Off to stop the search.
 - An empty grid square is filled in from GPS. One that is set is left alone, unless "Grid from GPS" is on.
+- Update: an update sent in pieces (from the web page) that never finished no longer blocks the next one. Until a
+  restart, every other update was refused ("Could not start the update (ESP_ERR_OTA_ALREADY_IN_PROGRESS)").
 
 ## 1.1.111-beta
 - FT8 / FT4: a message from a station whose callsign is not known yet (shown as <...>) is no longer answered. RigDeck
