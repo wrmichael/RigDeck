@@ -1224,7 +1224,8 @@ void App::tick() {
     else if (!gpsFreshSince_) gpsFreshSince_ = mono;
     // Moving (over 10 km/h between two checks, from the positions themselves, any source): checked every 15 s and
     // a new square taken at once, so a mobile station is not a square behind.
-    if (cfg.gridGps && posNow && mono - gpsFreshSince_ >= 120000 && mono - gridGpsMono_ >= (gridKmh_ > 10 ? 15000 : 60000) &&
+    // An empty grid is filled in from GPS even with "Grid from GPS" off; one that is set is then left alone.
+    if ((cfg.gridGps || cfg.grid.empty()) && posNow && mono - gpsFreshSince_ >= 120000 && mono - gridGpsMono_ >= (gridKmh_ > 10 ? 15000 : 60000) &&
         seq.dxCall.empty() && txState_ != ST_TX) {
         if (gridSampleMono_ && mono - gridSampleMono_ >= 10000)
             gridKmh_ = aprs::distanceKm(gridSampleLat_, gridSampleLon_, gpsLat_, gpsLon_) / ((mono - gridSampleMono_) / 3600000.0);
@@ -1536,7 +1537,11 @@ App::GpsView App::gpsView() {
         s.note = note;
         v.src.push_back(s);
     };
-    if (cfg.gpsModule) fromNmea("GPS module (pin header)", nmeaMod_, cfg.gpsPpsPin >= 0 ? "PPS on GPIO" : "no PPS wired");
+    if (cfg.gpsModule != 2) {
+        const int look = gpsModLook.load();
+        fromNmea("GPS module (pin header)", nmeaMod_, gpsModUsed() ? (cfg.gpsPpsPin >= 0 ? "PPS on GPIO" : "no PPS wired")
+                 : look == 1 ? "Auto: looking for one" : look == 2 ? "Auto: none found at the start" : "");
+    }
     fromNmea("USB GPS", nmeaUsb_, "u-blox USB receiver");
     if (radio.proto != RP_NONE || nmea_.info().dataMono)
         fromNmea("Radio's GPS port", nmea_, cfg.gpsClock ? "" : "Clock from radio's GPS is off: the port is opened only for position");
@@ -4127,7 +4132,7 @@ void App::gpsRx(const uint8_t* data, size_t n) {
     if (!nmea_.feed(data, n, mono)) return;
     if (nmea_.hasPos()) { gpsLat_ = nmea_.lat(); gpsLon_ = nmea_.lon(); gpsPosMono_ = mono; gpsSrc_ = "GPS"; gpsTakeMotion(nmea_.info()); }
     if (!cfg.gpsClock || txOn_) return;
-    if (cfg.gpsModule && mono - gpsLastMono.load() < 5000 && !strncmp(clk::source(), "gps-", 4)) return;   // the module's PPS is better
+    if (gpsModUsed() && mono - gpsLastMono.load() < 5000 && !strncmp(clk::source(), "gps-", 4)) return;   // the module's PPS is better
     if (mono - usbGpsMono_ < 5000) return;                     // a USB GPS is plugged in and has the time
     gpsTime(nmea_.utcMs() + cfg.gpsDelayMs + (mono - nmea_.sentenceStartMono()), mono, "gps");
 }
@@ -4140,7 +4145,7 @@ void App::gpsModuleRx(const uint8_t* data, size_t n) {
     if (clk::valid()) nmeaMod_.setDateHint(clk::utcMs());
     if (!nmeaMod_.feed(data, n, mono)) return;
     if (nmeaMod_.hasPos()) { gpsLat_ = nmeaMod_.lat(); gpsLon_ = nmeaMod_.lon(); gpsPosMono_ = mono; gpsSrc_ = "GPS module"; gpsTakeMotion(nmeaMod_.info()); }
-    if (!cfg.gpsModule || txOn_) return;
+    if (!gpsModUsed() || txOn_) return;
     uint32_t pc = ppsCount.load();
     int64_t sentence = nmeaMod_.sentenceStartMono();
     int32_t sincePps = (int32_t)((uint32_t)sentence - ppsMono32.load());
@@ -4175,7 +4180,7 @@ void App::usbGpsRx(const uint8_t* data, size_t n) {
     usbGpsLastUtc_ = nmeaUsb_.utcMs();
     if (txOn_) return;
     const char* cs = clk::source();                            // a module on the header goes first
-    if (cfg.gpsModule && mono - gpsLastMono.load() < 5000 && (!strcmp(cs, "gps-pps") || !strcmp(cs, "gps-nmea"))) return;
+    if (gpsModUsed() && mono - gpsLastMono.load() < 5000 && (!strcmp(cs, "gps-pps") || !strcmp(cs, "gps-nmea"))) return;
     usbGpsMono_ = mono;
     gpsTime(nmeaUsb_.utcMs() + cfg.gpsDelayMs + (mono - nmeaUsb_.sentenceStartMono()), mono, "gps-usb");
 }

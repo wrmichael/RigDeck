@@ -1479,7 +1479,7 @@ const SField kSet[] = {
     {"gpsClock", "Clock from the radio's GPS", 7, SK_DROP, 0, "Off\nOn (Icom: GPS Out to USB; FTX-1: GPS TIME SET AUTO)", "0|1", nullptr},
     {"gpsBaud", "Radio's GPS Out baud", 7, SK_DROP, 0, "4800\n9600", "4800|9600", nullptr},
     {"gpsDelayMs", "GPS sentence delay, ms", 7, SK_NUM, 4, nullptr, nullptr, "used without PPS"},
-    {"gpsModule", "GPS module on the header", 7, SK_DROP, 0, "Off\nOn", "0|1", nullptr},
+    {"gpsModule", "GPS module on the header", 7, SK_DROP, 0, "Auto (used if found)\nOn\nOff", "0|1|2", nullptr},
     {"gpsModBaud", "Module baud", 7, SK_DROP, 0, "4800\n9600\n38400\n115200", "4800|9600|38400|115200", nullptr},
     {"gpsRxPin", "Module TX to board GPIO", 7, SK_NUM, 2, nullptr, nullptr, "3"},
     {"gpsPpsPin", "Module PPS to board GPIO", 7, SK_NUM, 2, nullptr, nullptr, "4, or -1 if not wired"},

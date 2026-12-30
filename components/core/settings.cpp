@@ -233,7 +233,7 @@ bool Settings::set(const std::string& k, const std::string& v) {
     if (k == "gpsClock") return toInt(v, 0, 1, gpsClock);
     if (k == "gpsBaud") return toInt(v, 4800, 115200, gpsBaud);
     if (k == "gpsDelayMs") return toInt(v, -500, 2000, gpsDelayMs);
-    if (k == "gpsModule") return toInt(v, 0, 1, gpsModule);
+    if (k == "gpsModule") return toInt(v, 0, 2, gpsModule);
     if (k == "gpsModBaud") return toInt(v, 4800, 115200, gpsModBaud);
     if (k == "gpsRxPin") return toInt(v, 0, 54, gpsRxPin);
     if (k == "gpsPpsPin") return toInt(v, -1, 54, gpsPpsPin);

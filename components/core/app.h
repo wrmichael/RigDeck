@@ -185,6 +185,9 @@ public:
     void gpsModuleRx(const uint8_t* data, size_t n);
     std::atomic<uint32_t> ppsMono32{0};
     std::atomic<uint32_t> ppsCount{0};
+    // The header's GPS module on Auto (cfg.gpsModule 0), set by main/gps_module.cpp: 0 not looked for, 1 looking, 2 none, 3 found
+    std::atomic<int> gpsModLook{0};
+    bool gpsModUsed() const { return cfg.gpsModule == 1 || (cfg.gpsModule == 0 && gpsModLook.load() == 3); }
     // A USB GPS receiver (u-blox "G-Mouse" VK172 / VK-162 and similar CDC-ACM receivers) on the USB port.
     void usbGpsRx(const uint8_t* data, size_t n);
 

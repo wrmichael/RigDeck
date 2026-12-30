@@ -1340,6 +1340,56 @@ int main() {
         CHECK(llabs(sunk - (utcOf(1, 2, 3) + 40)) <= 1);
         clk::setSink(nullptr);
     }
+    {   // ---------------- GPS module on Auto (the default): not used until one is found; the empty grid filled in from it
+        const char* dir = "test/out/gpsauto";
+        mkdir(dir, 0755);
+        remove("test/out/gpsauto/settings.txt");
+        App app;
+        app.begin(dir);
+        CHECK(app.cfg.gpsModule == 0 && !app.gpsModUsed());
+        auto nmea = [](const char* body) {
+            char s[128];
+            unsigned ck = 0;
+            for (const char* p = body; *p; p++) ck ^= (unsigned char)*p;
+            snprintf(s, sizeof s, "$%s*%02X\r\n", body, ck);
+            return std::string(s);
+        };
+        // what the search counts: sentences with a good checksum, fix or not; not noise, not a wrong checksum
+        NmeaTime nt;
+        std::string nofix = nmea("GPRMC,,V,,,,,,,,,,N") + nmea("GPGGA,,,,,,0,00,99.99,,,,,,"), bad = "$GPRMC,,V,,,,,,,,,,N*00\r\n\xff\x00$\x80*\r\n";
+        nt.feed((const uint8_t*)bad.data(), bad.size(), 1);
+        CHECK(nt.info().good == 0);
+        nt.feed((const uint8_t*)nofix.data(), nofix.size(), 1);
+        CHECK(nt.info().good == 2);
+        simMs = 20000000;
+        clk::setUtcMs(1795046400000LL, "test");
+        int sec = 0;
+        auto fixes = [&](int secs, const char* lat, const char* lon) {
+            for (int k = 0; k < secs; k++, sec++) {
+                char body[120];
+                int ts = 18 * 3600 + sec;
+                snprintf(body, sizeof body, "GPRMC,%02d%02d%02d.00,A,%s,N,%s,W,0.0,0.0,191126,,,A", ts / 3600 % 24, ts / 60 % 60, ts % 60, lat, lon);
+                std::string m = nmea(body);
+                app.gpsModuleRx((const uint8_t*)m.data(), m.size());
+                for (int i = 0; i < 100; i++) { simMs += 10; app.tick(); }
+            }
+        };
+        fixes(3, "3946.000", "08609.000");
+        CHECK(!strcmp(clk::source(), "test"));                             // none found yet: not the clock's source
+        app.gpsModLook = 3;                                                // found
+        CHECK(app.gpsModUsed() && app.cfg.grid.empty() && app.cfg.gridGps == 0);
+        fixes(300, "3946.000", "08609.000");
+        CHECK(!strcmp(clk::source(), "gps-nmea"));
+        CHECK(app.cfg.grid.substr(0, 4) == "EM69");                        // the empty grid is filled in
+        std::string was = app.cfg.grid;
+        fixes(300, "4146.000", "08809.000");
+        CHECK(app.cfg.grid == was);                                        // set now: left alone with "Grid from GPS" off
+        app.command("set", {{"gpsModule", "2"}});
+        CHECK(app.cfg.gpsModule == 2 && !app.gpsModUsed());                // Off, although one was found
+        App again;
+        again.begin(dir);
+        CHECK(again.cfg.gpsModule == 2);
+    }
     {   // ---------------- a radio that always says "transmitting" (Xiegu as IC-7100, 2026-12-26): not believed after 60 s
         Radio r;
         r.write = [](const uint8_t*, size_t) { return true; };

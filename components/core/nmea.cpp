@@ -52,6 +52,7 @@ void NmeaTime::takeInfo(const char* const* f, int nf, const char* type, const ch
     const char* sp = strchr(kSys, t);
     int sys = sp ? (int)(sp - kSys) : 7;
     info_.dataMono = curStart_;
+    info_.good++;
     if (sys < 6 && !strchr(info_.talkers, kSys[sys]) && strlen(info_.talkers) < sizeof info_.talkers - 1) {
         size_t n = strlen(info_.talkers);
         info_.talkers[n] = kSys[sys];

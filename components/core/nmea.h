@@ -5,6 +5,7 @@
 #include <cstddef>
 
 struct NmeaInfo {
+    uint32_t good = 0;             // sentences with a good checksum so far (any type, with or without a fix)
     int64_t dataMono = 0;          // last sentence with a good checksum (any type)
     int64_t fixMono = 0;           // last sentence that reported a fix
     int fixQ = -1;                 // GGA: 0 none, 1 GPS, 2 DGPS, ...; -1 not seen
