@@ -40,6 +40,11 @@
 
 static const char* TAG = "usb";
 static App* s_app;
+// The radio's sound chip stopped answering (Xiegu X6200, 2026-12-31: its C-Media chip refused every request for
+// hours, and RigDeck kept keying the radio with no audio): no transmitting while it is so, the USB port switched
+// off and on once, then the operator told.
+static std::atomic<bool> s_audioStuck{false};
+static std::atomic<bool> s_audioCycleReq{false};
 
 // ---------------------------------------------------------------------------- CI-V serial port
 // Two kinds of radio-side serial port are supported:
@@ -603,7 +608,23 @@ static void serialTask(void*) {
                 ESP_LOGW(TAG, "the device on USB still does not start: switch the radio off and on");
                 s_app->usbProblem("The radio on USB is not answering properly: switch the radio off and on");
             }
-            if (s_app->usbSerial || s_app->usbAudio) { cycles = 0; s_app->usbProblem(""); }
+            static int audioCycles = 0;
+            if (s_audioCycleReq.exchange(false) && !s_app->txActive()) {
+                if (audioCycles < 1) {
+                    audioCycles++;
+                    ESP_LOGW(TAG, "the radio's sound chip is not answering: switching the USB port off and on once");
+                    s_app->note("The radio's USB sound is not answering: switching the USB port off and on");
+                    usb_host_lib_set_root_port_power(false);
+                    vTaskDelay(pdMS_TO_TICKS(1000));
+                    usb_host_lib_set_root_port_power(true);
+                    continue;
+                }
+                ESP_LOGW(TAG, "the radio's sound chip still does not answer: transmitting stopped until it does");
+                s_app->usbProblem("The radio's USB sound is not answering: unplug the radio's USB cable and plug it "
+                                  "back in, or switch the radio off and on. Not transmitting until it is back.");
+            }
+            if (!s_audioStuck && s_app->usbAudio) audioCycles = 0;
+            if ((s_app->usbSerial || s_app->usbAudio) && !s_audioStuck) { cycles = 0; s_app->usbProblem(""); }
         }
         Radio& radio = s_app->radio;
         // When to look, and how much to send (2026-12-14: an FTX-1 switched on while RigDeck was already running
@@ -780,6 +801,7 @@ static bool startStream(uac_host_device_handle_t h, const uac_host_stream_config
     if (e == ESP_OK) {
         if (s_startFails) ESP_LOGI(TAG, "audio %s started after %d failed attempt(s)", what, s_startFails);
         s_startFails = 0;
+        s_audioStuck = false;
         return true;
     }
     s_startFails++;
@@ -790,9 +812,17 @@ static bool startStream(uac_host_device_handle_t h, const uac_host_stream_config
                  what, esp_err_to_name(e), s_startFails,
                  (unsigned)(heap_caps_get_free_size(MALLOC_CAP_INTERNAL) / 1024),
                  (unsigned)(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL) / 1024));
+    // With memory to spare it is the radio's chip, not RigDeck: after about 5 s no more transmitting until it
+    // is back; the port switched off and on (first time) or the operator told (each 30 attempts after that).
+    bool memOk = heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL) >= 16 * 1024;
+    if (memOk && (s_startFails == 6 || s_startFails % 30 == 0)) {
+        s_audioStuck = true;
+        s_app->usbAudio = false;
+        s_audioCycleReq = true;
+    }
     // About 20 s without the stream (it ran before, so the radio is there): what the operator would
     // do by hand - restart RigDeck - but not while transmitting and not right after a start.
-    if (s_startFails == 12 && esp_timer_get_time() > 120LL * 1000000 && !s_app->txActive()) {
+    if (s_startFails == 12 && !memOk && esp_timer_get_time() > 120LL * 1000000 && !s_app->txActive()) {
         s_app->note(std::string("Audio ") + what + " would not restart (USB memory); restarting RigDeck");
         vTaskDelay(pdMS_TO_TICKS(3000));
         s_app->rebootReq = true;

@@ -1,6 +1,12 @@
 # Changes
 
 ## 1.1.112-beta
+- **The radio's USB sound not answering: RigDeck stops transmitting, tries once to bring it back, then says so.**
+  The Xiegu X6200's sound chip twice stopped answering (every request refused, for hours, until the board was
+  switched off and on), and RigDeck kept keying the radio with no audio. Now, after about 5 s of the sound not
+  starting while memory is fine, transmitting stops, the USB port is switched off and on once, and if that does not
+  bring it back the screen and web page say to unplug the radio's USB cable (or switch the radio off and on).
+  Restarting RigDeck by itself is kept for when memory is short.
 - **Answering several at once (Auto hunt): one station is no longer called twice in the same transmission.** When
   the main contact ended, it could pick a CQ from a station one of the other places was already calling
   ("VE3EB AC9HP EM69 | VE3EB AC9HP EM69"); it now leaves those to the place calling them.
