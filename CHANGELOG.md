@@ -1,6 +1,19 @@
 # Changes
 
 ## 1.1.112-beta
+- **FT2** (Wayne: "add ft2 and jtty to rigdeck", the two modes RigDeck-Surface, the Pi version, has): FT4's signal at
+  twice the speed (24 ms symbols, tones 41.7 Hz apart) in 3.75 s slots, sent 0.25 s into the slot, as the Pi version
+  sends it. Everything FT4 does works in FT2: Manual, Auto CQ, Auto hunt, several at once, the worked-before and DX
+  hours rules. A mode button on both screens; dial frequencies are the Pi version's (40 m 7.062, 20 m 14.084 MHz ...).
+  Logged as MFSK / FT2. The decoder is FT4's, told the audio runs at half its rate. Tried RigDeck to RigDeck in the host
+  test (t_codec), not yet on the air with other FT2 software.
+- **JTTY** (web page): WSJT-X 3.2's keyboard mode. Typed text goes out in frames of 1.9 s (5 characters, or a call, a
+  report, a grid or a set phrase in one), up to 80 characters per transmission; RigDeck listens all the time, 100 Hz
+  either side of the TX frequency (the lowest of the four tones; tap the waterfall to move it). A JTTY panel like
+  PSK31's: received text, Send, CQ / Answer / Report / 73, Log QSO (logged as MFSK / JTTY, as the Pi version does).
+  The touch screen says to use the web page, as for PSK31. Built from the Pi version's JTTY (the same tones for the
+  same text, its test vectors pass); not yet tried against WSJT-X itself on the air. Host test t_jtty: messages
+  decoded down to about -12 dB (SNR in 2500 Hz), single frames to -14 dB; no false text in 30 minutes of noise.
 - A GPS module on the board's pins is found by itself (Wayne; a user had wired one and not turned it on): Settings, Clock,
   "GPS module on the header" is now Auto / On / Off, Auto unless set. On Auto RigDeck listens on the module's pin for up
   to a minute at each start, at the usual baud rates, and uses the module when it hears GPS sentences (no fix needed).

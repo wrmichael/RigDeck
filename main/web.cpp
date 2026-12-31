@@ -146,7 +146,8 @@ static esp_err_t hState(httpd_req_t* req) {
     if (a["act"] == "1") s_app->activity();
     return sendJson(req, s_app->stateJson((uint32_t)strtoul(a["since"].c_str(), nullptr, 10),
                                            (uint32_t)strtoul(a["psk"].c_str(), nullptr, 10), a["cfg"] == "1",
-                                           (uint32_t)strtoul(a["cwd"].c_str(), nullptr, 10)));
+                                           (uint32_t)strtoul(a["cwd"].c_str(), nullptr, 10),
+                                           (uint32_t)strtoul(a["jt"].c_str(), nullptr, 10)));
 }
 
 static esp_err_t hSpec(httpd_req_t* req) { WebBusy wb("spectrum"); if (dmaShort(req)) return ESP_OK; return sendJson(req, s_app->spectrumJson()); }

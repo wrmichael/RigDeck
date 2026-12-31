@@ -89,16 +89,21 @@ inline lv_color_t C(uint32_t rgb) {
 const uint32_t BG = 0x0d1317, PAN = 0x151e25, PAN2 = 0x1c2831, LINE = 0x2a3944, TXC = 0xff5b5b, RXC = 0x3fcf8e,
                AMB = 0xf6b93b, TXT = 0xdce5ea, DIM = 0x8498a5, CQC = 0x7fd0ff, MEC = 0xff9d9d, NXC = 0x5fff5f;
 
-struct BandDef { const char* name; uint32_t ft8, ft4, cw; };       // dial frequencies per mode (0 = none)
-const BandDef kBands[] = {{"160", 1840000, 0, 1835000}, {"80", 3573000, 3575000, 3565000}, {"60", 5357000, 0, 0}, {"40", 7074000, 7047500, 7065000},
-                          {"30", 10136000, 10140000, 10125000}, {"20", 14074000, 14080000, 14065000}, {"17", 18100000, 18104000, 18095000},
-                          {"15", 21074000, 21140000, 21065000}, {"12", 24915000, 24919000, 24910000}, {"10", 28074000, 28180000, 28065000},
-                          {"6", 50313000, 50318000, 50095000}, {"2", 144174000, 144170000, 144065000}};
-uint32_t bandFreq(int i, int mode) { return mode == DM_FT4 ? kBands[i].ft4 : (mode == DM_CW ? kBands[i].cw : kBands[i].ft8); }
+struct BandDef { const char* name; uint32_t ft8, ft4, cw, ft2, jtty; };   // dial frequencies per mode (0 = none; as app.cpp modeBandHz)
+const BandDef kBands[] = {{"160", 1840000, 0, 1835000, 1843000, 1838000}, {"80", 3573000, 3575000, 3565000, 3578000, 3575000},
+                          {"60", 5357000, 0, 0, 5360000, 0}, {"40", 7074000, 7047500, 7065000, 7062000, 7090000},
+                          {"30", 10136000, 10140000, 10125000, 10144000, 10140000}, {"20", 14074000, 14080000, 14065000, 14084000, 14090000},
+                          {"17", 18100000, 18104000, 18095000, 18108000, 18100000}, {"15", 21074000, 21140000, 21065000, 21144000, 21090000},
+                          {"12", 24915000, 24919000, 24910000, 24923000, 24920000}, {"10", 28074000, 28180000, 28065000, 28184000, 28090000},
+                          {"6", 50313000, 50318000, 50095000, 50316000, 50160000}, {"2", 144174000, 144170000, 144065000, 144077000, 144160000}};
+uint32_t bandFreq(int i, int mode) {
+    const BandDef& b = kBands[i];
+    return mode == DM_FT4 ? b.ft4 : mode == DM_FT2 ? b.ft2 : mode == DM_JTTY ? b.jtty : mode == DM_CW ? b.cw : b.ft8;
+}
 const int kNumBands = sizeof kBands / sizeof kBands[0];
 const char* kBandMap[kNumBands + 2];                  // + a line break (upright: two rows)
-const char* kModeMap[] = {"FT8", "FT4", "CW", "APRS", "RPT", ""};   // RPT: FM repeaters (ui_rpt.inc)   // CW = FT-CW: FT8-style contacts in Morse
-int modeIndex(int mode) { return mode == DM_CW ? 2 : mode == DM_APRS ? 3 : (mode == DM_FT8 || mode == DM_FT4 ? mode : -1); }
+const char* kModeMap[] = {"FT8", "FT4", "FT2", "CW", "APRS", "RPT", ""};   // RPT: FM repeaters (ui_rpt.inc)   // CW = FT-CW: FT8-style contacts in Morse
+int modeIndex(int mode) { return mode == DM_FT8 ? 0 : mode == DM_FT4 ? 1 : mode == DM_FT2 ? 2 : mode == DM_CW ? 3 : mode == DM_APRS ? 4 : -1; }
 const char* kOpMap[] = {"Manual", "Auto CQ", "Auto hunt", ""};   // hunt = answer CQs automatically
 
 // widgets
@@ -340,9 +345,9 @@ void onOp(lv_event_t* e) {
 }
 void onMode(lv_event_t* e) {
     uint32_t id = lv_buttonmatrix_get_selected_button((lv_obj_t*)lv_event_get_target(e));
-    if (id < 4 && cmd("mode", {{"m", kModeMap[id]}})) { rows.clear(); lv_table_set_row_count(table, 0); }
-    if (id == 3) onOpenAprs(nullptr);
-    if (id == 4) onOpenRpt(nullptr);
+    if (id < 5 && cmd("mode", {{"m", kModeMap[id]}})) { rows.clear(); lv_table_set_row_count(table, 0); }
+    if (id == 4) onOpenAprs(nullptr);
+    if (id == 5) onOpenRpt(nullptr);
     shownMode = -1;
     shownBand = -2;
 }
@@ -2864,9 +2869,9 @@ void refresh(lv_timer_t*) {
         snprintf(b, sizeof b, "%u.%03u.%03u", (unsigned)(s.freq / 1000000), (unsigned)(s.freq / 1000 % 1000), (unsigned)(s.freq % 1000));
         setText(lFreq, b);
     } else setText(lFreq, "--.---.---");
-    static const char* modeNames[] = {"FT8", "FT4", "PSK31", "FT-CW", "APRS"};
+    static const char* modeNames[] = {"FT8", "FT4", "PSK31", "FT-CW", "APRS", "FT2", "JTTY"};
     snprintf(b, sizeof b, "%s  %s  %s\n%s", s.band.empty() ? "--" : s.band.c_str(), s.rmode == 1 ? (s.data == 1 ? "USB-D" : "USB") : "",
-             modeNames[s.mode < 0 || s.mode > 4 ? 0 : s.mode], s.model == "No CAT" ? (s.rigName.empty() ? "No CAT: tap the frequency" : "No CAT") : s.model.c_str());
+             modeNames[s.mode < 0 || s.mode > 6 ? 0 : s.mode], s.model == "No CAT" ? (s.rigName.empty() ? "No CAT: tap the frequency" : "No CAT") : s.model.c_str());
     setText(lSub, b);
     {                                                   // the RigDeck name in gold after the model: which unit this is
         static std::string shownRig = "\x01", shownModel;
@@ -2910,7 +2915,7 @@ void refresh(lv_timer_t*) {
     setText(lCall, s.call.empty() ? std::string("Set callsign on the web page") : s.call + "  " + s.myGrid);
 
     // slot bar and transmit line
-    lv_bar_set_value(barSlot, s.mode == DM_PSK31 ? (s.txOn ? 1000 : 0) : s.slotT * 1000 / std::max(1, s.slotLen), LV_ANIM_OFF);
+    lv_bar_set_value(barSlot, s.mode == DM_PSK31 || s.mode == DM_JTTY ? (s.txOn ? 1000 : 0) : s.slotT * 1000 / std::max(1, s.slotLen), LV_ANIM_OFF);
     setBg(barSlot, s.txOn ? TXC : RXC, LV_PART_INDICATOR);
     std::string dx;                                      // DX hours, after the transmit line
     if (s.dxOn) {
@@ -2966,7 +2971,7 @@ void refresh(lv_timer_t*) {
     setTextColor(lTune, s.tune ? 0x2a0000 : TXT);
     setText(lPar, s.txPar ? "Odd" : "Even");
     if (s.op != shownOp) { shownOp = s.op; matrixCheck(mxOp, 3, s.op); }
-    if (s.mode != shownMode) { shownMode = s.mode; matrixCheck(mxMode, 3, modeIndex(s.mode)); }
+    if (s.mode != shownMode) { shownMode = s.mode; matrixCheck(mxMode, 4, modeIndex(s.mode)); }
     int band = -1;
     for (int i = 0; i < kNumBands; i++) {
         long f = (long)bandFreq(i, s.mode);
@@ -3051,12 +3056,13 @@ void refresh(lv_timer_t*) {
         changed = changed || !d.empty();
     }
     if (changed) rebuildTable();
-    bool psk = s.mode == DM_PSK31 || s.mode == DM_APRS;
+    bool psk = s.mode == DM_PSK31 || s.mode == DM_JTTY || s.mode == DM_APRS;
     static int pskShownFor = -1;
     if (psk && pskShownFor != s.mode) {
         pskShownFor = s.mode;
         setText(lPsk, s.mode == DM_APRS ? "APRS: tap here, or APRS below, for the APRS screen\n(map, stations, messages)."
-                                        : "PSK31 is operated from the web page.\nSelect FT8 or FT4 below to use this screen.");
+                                        : s.mode == DM_JTTY ? "JTTY is operated from the web page.\nSelect FT8, FT4 or FT2 below to use this screen."
+                                        : "PSK31 is operated from the web page.\nSelect FT8, FT4 or FT2 below to use this screen.");
     }
     if (psk == lv_obj_has_flag(lPsk, LV_OBJ_FLAG_HIDDEN)) {
         if (psk) lv_obj_remove_flag(lPsk, LV_OBJ_FLAG_HIDDEN);
@@ -3082,7 +3088,7 @@ void refresh(lv_timer_t*) {
     }
 
     // transmit-frequency marker on the waterfall
-    int mx = s.txFreq * W / 3000, mw = (s.mode == DM_FT4 ? 83 : 50) * W / 3000;
+    int mx = s.txFreq * W / 3000, mw = (s.mode == DM_FT4 ? 83 : s.mode == DM_FT2 ? 167 : 50) * W / 3000;
     if (lv_obj_get_x(marker) != mx || lv_obj_get_width(marker) != mw) { lv_obj_set_x(marker, mx); lv_obj_set_width(marker, mw); }
 }
 

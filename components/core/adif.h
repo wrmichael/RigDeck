@@ -51,7 +51,7 @@ bool adifTail(const std::string& path, size_t max, RecVec& out, int& firstIdx);
 // "YYYYMMDDHHMMSS" start time of a record, for ordering ("" if it has no date)
 std::string adifStartKey(std::string_view rec);
 QsoRecord adifToQso(std::string_view rec);              // the fields RigDeck shows (call, band, mode, reports, times)
-void adifModeFromText(const std::string& text, std::string& mode, std::string& submode);   // "USB" -> SSB/USB, "FT4" -> MFSK/FT4
+void adifModeFromText(const std::string& text, std::string& mode, std::string& submode);   // "USB" -> SSB/USB, "FT4" -> MFSK/FT4 (FT2, JTTY too)
 std::vector<uint8_t> wsjtxLoggedAdif(const std::string& id, const std::string& record);
 std::vector<uint8_t> wsjtxQsoLogged(const std::string& id, const QsoRecord& q);   // type 5, what Log4OM's JT connection reads
 std::vector<uint8_t> wsjtxHeartbeat(const std::string& id, const std::string& version);   // type 0

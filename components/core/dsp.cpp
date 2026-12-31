@@ -43,16 +43,22 @@ size_t Decimator4::process(const int16_t* in, size_t n, float* out) {
     return no;
 }
 
-void FtxSynth::start(const std::vector<uint8_t>& tones, bool ft4, float f0, int sampleRate) {
+void FtxSynth::start(const std::vector<uint8_t>& tones, bool ft4, float f0, int sampleRate, bool ft2) {
+    // BT = 2 for FT8, 1 for FT4 (and FT2). FT8 ramps over 1/8 symbol; FT4's first and last symbols are full-length ramps.
+    if (!ft4) startRaw(tones, 0.160f, 2.0f, 0.125f, f0, sampleRate);
+    else startRaw(tones, ft2 ? 0.024f : 0.048f, 1.0f, 1.0f, f0, sampleRate);
+}
+
+void FtxSynth::startRaw(const std::vector<uint8_t>& tones, float symSec, float bt, float rampSym, float f0, int sampleRate) {
     tones_ = tones;
-    ft4_ = ft4;
     f0_ = f0;
     rate_ = sampleRate;
-    nsps_ = (int)(sampleRate * (ft4 ? 0.048f : 0.160f) + 0.5f);
+    nsps_ = (int)(sampleRate * symSec + 0.5f);
+    ramp_ = (int)(nsps_ * rampSym + 0.5f);
+    if (ramp_ < 1) ramp_ = 1;
     phase_ = 0;
     pos_ = 0;
-    // Gaussian-smoothed frequency pulse spanning 3 symbols (BT = 2 for FT8, 1 for FT4).
-    const float bt = ft4 ? 1.0f : 2.0f;
+    // Gaussian-smoothed frequency pulse spanning 3 symbols.
     const float K = kPi * sqrtf(2.0f / logf(2.0f));
     pulse_.resize(3 * RES + 2);
     for (int i = 0; i < (int)pulse_.size(); i++) {
@@ -76,8 +82,7 @@ float FtxSynth::next() {
     float s = sinf(phase_);
     phase_ += dphi;
     if (phase_ > 2 * kPi) phase_ -= 2 * kPi;
-    // Envelope: FT8 ramps over 1/8 symbol; FT4's first and last symbols are full-length ramps.
-    int ramp = ft4_ ? nsps_ : nsps_ / 8;
+    const int ramp = ramp_;
     int64_t fromEnd = total - 1 - pos_;
     if (pos_ < ramp) s *= (1 - cosf(kPi * pos_ / ramp)) / 2;
     else if (fromEnd < ramp) s *= (1 - cosf(kPi * fromEnd / ramp)) / 2;

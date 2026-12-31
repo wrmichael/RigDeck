@@ -40,7 +40,10 @@ static std::string arg(const std::map<std::string, std::string>& a, const char* 
     auto it = a.find(k);
     return it == a.end() ? def : it->second;
 }
-static const char* modeName(int m) { return m == DM_FT4 ? "FT4" : (m == DM_PSK31 ? "PSK31" : (m == DM_CW ? "CW" : (m == DM_APRS ? "APRS" : "FT8"))); }
+static const char* modeName(int m) {
+    return m == DM_FT4 ? "FT4" : m == DM_FT2 ? "FT2" : m == DM_JTTY ? "JTTY" : m == DM_PSK31 ? "PSK31" : m == DM_CW ? "CW" : m == DM_APRS ? "APRS" : "FT8";
+}
+static bool ftSlotted(int m) { return m == DM_FT8 || m == DM_FT4 || m == DM_FT2; }   // 77-bit messages in time slots
 static std::string rpt(int v) {
     if (v == Sequencer::UNSET) return "";
     char b[8];
@@ -126,7 +129,7 @@ void App::begin(const std::string& dataDir, const std::string& logDir) {
         gmtime_r(&t, &tm);
         char d[12];
         strftime(d, sizeof d, "%Y%m%d", &tm);
-        const char* m = mode_ == DM_FT4 ? "FT4" : mode_ == DM_CW ? "CW" : mode_ == DM_PSK31 ? "PSK31" : "FT8";
+        std::string m = workedModeNow();
         return workedDay_.contains(upperTrim(call) + "|" + bandName(radio.freq.load()) + "|" + m + "|" + d);
     };
     // DX hours: while a window is open (and cty.dat is loaded), Auto hunt takes only a CQ from an entity new on this
@@ -143,6 +146,7 @@ void App::begin(const std::string& dataDir, const std::string& logDir) {
         r.call = q.call;
         r.grid = q.grid;
         if (mode_ == DM_FT4) { r.mode = "MFSK"; r.submode = "FT4"; }
+        else if (mode_ == DM_FT2) { r.mode = "MFSK"; r.submode = "FT2"; }
         else if (mode_ == DM_CW) { r.mode = "CW"; r.comment = "FT-CW"; }
         else r.mode = "FT8";
         r.rstSent = rpt(q.rptSent);
@@ -655,7 +659,7 @@ void App::syncSeq() {
     seq.prioOn = cfg.prioOn != 0;
     if (seqPrio_ != cfg.prio) { seqPrio_ = cfg.prio; seq.prio = parsePrio(cfg.prio); }
     seq.dxKm = cfg.dxKm;
-    seq.multiN = cfg.ftMulti && (mode_ == DM_FT8 || mode_ == DM_FT4) ? cfg.ftMultiN : 1;
+    seq.multiN = cfg.ftMulti && ftSlotted(mode_) ? cfg.ftMultiN : 1;
 }
 
 void App::status(const std::string& s) { status_ = s; }
@@ -744,6 +748,16 @@ void App::rxAudio48k(const int16_t* s, size_t n) {
                 pskSeq_ += (uint32_t)out.size();
                 if (pskText_.size() > 4000) pskText_.erase(0, pskText_.size() - 3000);
             }
+        } else if (mode_ == DM_JTTY) {
+            if (jttyFreqDirty_.exchange(false)) jttyRx_.setFreq((float)jttyFreq_.load());
+            std::string out;
+            if (!txOn_.load()) jttyRx_.process(buf, n12, out);   // (not our own signal)
+            if (!out.empty()) {
+                std::lock_guard<std::mutex> lk(mtx_);
+                jttyText_ += out;
+                jttySeq_ += (uint32_t)out.size();
+                if (jttyText_.size() > 4000) jttyText_.erase(0, jttyText_.size() - 3000);
+            }
         } else if (mode_ == DM_APRS) aprsRx(buf, n12);
         else ftxRx(buf, n12);
     }
@@ -793,13 +807,13 @@ void App::ftxRx(const float* s, size_t n) {
     if (cw && cwWpmInUse_ != cfg.cwWpm) reinit_ = true;             // speed changed in Settings
     if (reinit_) {
         if (mon_[0].busy || mon_[1].busy || cwMon_[0].busy || cwMon_[1].busy) return;
-        bool ft4 = mode_ == DM_FT4;
+        bool ft2 = mode_ == DM_FT2, ft4 = mode_ == DM_FT4 || ft2;
         // Two slot buffers of ~240 kB each; ft8_lib does not check its allocations, so ask first.
         if (haveRam && !haveRam(600 * 1024)) { memFail = true; return; }
         if (cw) {
             if (!cwMon_[0].init(cfg.cwWpm) || !cwMon_[1].init(cfg.cwWpm)) { memFail = true; return; }
             cwWpmInUse_ = cfg.cwWpm;
-        } else if (!mon_[0].init(ft4) || !mon_[1].init(ft4)) { memFail = true; return; }
+        } else if (!mon_[0].init(ft4, ft2) || !mon_[1].init(ft4, ft2)) { memFail = true; return; }
         memFail = false;
         reinit_ = false;
         curSlot_ = -1;
@@ -822,7 +836,8 @@ void App::ftxRx(const float* s, size_t n) {
     if (cw) cm.feed(s, n); else m.feed(s, n);
     // Start decoding as soon as a full-length transmission (plus some timing slack) is in, so the
     // reply is ready before the next slot begins.
-    const int64_t trig = (mode_ == DM_FT4) ? 6000 : 13600;
+    // (FT2: 0.25 s + 2.52 s of signal)
+    const int64_t trig = mode_ == DM_FT4 ? 6000 : mode_ == DM_FT2 ? 3000 : 13600;
     if (tIn >= trig) {
         triggered_ = true;
         if (cw) cm.busy = true; else m.busy = true;
@@ -960,7 +975,7 @@ void App::alcTick(int64_t mono) {
 
 bool App::alcAdjusts() const {
     int m = mode_.load();
-    return cfg.autoAlc && radio.proto.load() != RP_QMX && (m == DM_FT8 || m == DM_FT4) && gen_ != GEN_APRS && gen_ != GEN_VOICE;
+    return cfg.autoAlc && radio.proto.load() != RP_QMX && (ftSlotted(m) || m == DM_JTTY) && gen_ != GEN_APRS && gen_ != GEN_VOICE;
 }
 float App::alcFloor() const { return std::max(2.0f, cfg.txLevel * 0.12f); }
 
@@ -1132,6 +1147,9 @@ void App::txAudio48k(int16_t* out, size_t n) {
             out[i] = (int16_t)(v > 32767 ? 32767 : v < -32767 ? -32767 : v);
         }
         micR_ = r;
+    } else if (gen_ == GEN_JTTY) {
+        for (size_t i = 0; i < n; i++) out[i] = (int16_t)(amp * jttySynth_.next());
+        if (jttySynth_.pos() >= jttySynth_.totalSamples() && !genDone_) { genDoneMono_ = clk::monoMs(); genDone_ = true; }
     } else if (gen_ == GEN_APRS) {
         const float a = cfg.aprsLevel * 320.0f;                       // its own level: FM deviation, not SSB drive
         for (size_t i = 0; i < n; i++) out[i] = (int16_t)(a * aprsMod_.next());
@@ -1462,12 +1480,29 @@ void App::tick() {
         }
         return;
     }
+    if (mode_ == DM_JTTY) {                                         // typed text: one message per transmission
+        if (!jttyPending_.empty() && radio.connected()) {
+            std::string t = jttyPending_.front();
+            jttyPending_.erase(jttyPending_.begin());
+            std::vector<uint8_t> tones;
+            int frames = 0;
+            if (!jttyTones(t, tones, &frames)) return;
+            jttySynth_.startRaw(tones, 1 / JTTY_BAUD, 2.0f, 0.125f, (float)jttyFreq_.load(), 48000);
+            jttyTxText_ = jttyNormalize(t);
+            lastTx_ = jttyTxText_;
+            { std::lock_guard<std::mutex> lk(mtx_); jttyText_ += "[TX] " + jttyTxText_ + "\n"; jttySeq_ += (uint32_t)(jttyTxText_.size() + 6); }
+            logLine("TX: JTTY " + jttyTxText_ + " (" + std::to_string(frames) + " frames)");
+            maxTxMs_ = (int64_t)(frames * JTTY_FRAME_SEC * 1000) + 3000;
+            startTx(GEN_JTTY);
+        }
+        return;
+    }
 
     if (mode_ == DM_APRS) { aprsTick(mono); return; }
     if (!clk::valid() || !radio.connected() || !seq.txEnabled) return;
     const int64_t L = slotLen();
     int64_t now = clk::utcMs(), slot = now / L, tIn = now - slot * L;
-    const int64_t lateLimit = (mode_ == DM_FT4) ? 1000 : 2000;      // latest moment we may still start
+    const int64_t lateLimit = mode_ == DM_FT4 ? 1000 : mode_ == DM_FT2 ? 500 : 2000;   // latest moment we may still start
     if (tIn > lateLimit || slot == txSlot_.load()) return;
     {   // The previous slot's decodes decide what we send: wait for them, but not past the point
         // where the slot would be lost. A decode that runs long (busy band) then means this slot
@@ -1491,7 +1526,7 @@ void App::tick() {
     if (!seq.nextTxAll((int)(slot & 1), texts, slots)) return;
     if (mode_ == DM_CW && texts.size() > 1) { texts.resize(1); slots.resize(1); }   // FT-CW: one at a time
     std::string text = texts[0];
-    int64_t startUtc = slot * L + 500;
+    int64_t startUtc = slot * L + (mode_ == DM_FT2 ? 250 : 500);     // FT2 starts 0.25 s into its slot
     if (mode_ == DM_CW) {
         // Morse has no error correction to cover a missing beginning, so a late start sends the
         // whole message later instead; it must still end before the other side starts decoding.
@@ -1508,20 +1543,21 @@ void App::tick() {
         txCw_ = true;
     } else {
         std::vector<uint8_t> tones;
-        if (!ftxEncode(text, mode_ == DM_FT4, tones)) {
+        const bool ft2 = mode_ == DM_FT2, ft4 = mode_ == DM_FT4 || ft2;
+        if (!ftxEncode(text, ft4, tones)) {
             status("Cannot encode \"" + text + "\" - transmit disabled");
             seq.txEnabled = false;
             return;
         }
-        // Several callers at once: the first message at the TX offset, the others 60 Hz (FT4: 90 Hz) apart, per its
-        // offset slot (above the TX offset, or below it near the top of the passband).
-        int step = mode_ == DM_FT4 ? 90 : 60, xn = 0;
+        // Several callers at once: the first message at the TX offset, the others 60 Hz (FT4: 90 Hz, FT2: 180 Hz) apart,
+        // per its offset slot (above the TX offset, or below it near the top of the passband).
+        int step = ft2 ? 180 : ft4 ? 90 : 60, xn = 0;
         auto hzFor = [&](int sl) { int f = cfg.txFreq + sl * step; return f + 50 > 2950 ? cfg.txFreq - sl * step : f; };
-        synth_.start(tones, mode_ == DM_FT4, (float)hzFor(slots[0]), 48000);
+        synth_.start(tones, ft4, (float)hzFor(slots[0]), 48000, ft2);
         for (size_t i = 1; i < texts.size() && xn < 3; i++) {
             std::vector<uint8_t> t2;
-            if (!ftxEncode(texts[i], mode_ == DM_FT4, t2)) { slots[i] = -1; continue; }
-            xsynth_[xn++].start(t2, mode_ == DM_FT4, (float)hzFor(slots[i]), 48000);
+            if (!ftxEncode(texts[i], ft4, t2)) { slots[i] = -1; continue; }
+            xsynth_[xn++].start(t2, ft4, (float)hzFor(slots[i]), 48000, ft2);
             text += " | " + texts[i];
         }
         xSynthN_ = xn;
@@ -2730,7 +2766,7 @@ void App::logQso(const QsoRecord& in) {              // mtx_ held
     q.op = cfg.op;
     q.mySig = cfg.mySig;
     q.mySigInfo = cfg.mySigInfo;
-    if (!q.freqHz) q.freqHz = radio.freq.load() + (uint64_t)(mode_ == DM_PSK31 ? pskFreq_.load() : cfg.txFreq);
+    if (!q.freqHz) q.freqHz = radio.freq.load() + (uint64_t)(mode_ == DM_PSK31 ? pskFreq_.load() : mode_ == DM_JTTY ? jttyFreq_.load() : cfg.txFreq);
     std::string rec = adifRecord(q);
     // Every QSO goes to two files: the current log, which the operator can clear, and the
     // archive, which keeps everything. Clearing the current log therefore never loses a contact.
@@ -2969,20 +3005,25 @@ void App::netLoop() {
 // to the new mode's frequency on the band it is on, so FT8 on 40 m -> FT4 goes to 7.0475 MHz; APRS goes to the
 // APRS frequency in FM-D, and leaving APRS goes back to the band used before it.
 static long long modeBandHz(int mode, const std::string& band) {
-    struct E { const char* b; long long ft8, ft4, cw, psk; };
-    static const E t[] = {{"160m", 1840000, 0, 1835000, 0}, {"80m", 3573000, 3575000, 3565000, 3580000},
-                          {"60m", 5357000, 0, 0, 0}, {"40m", 7074000, 7047500, 7065000, 7070000},
-                          {"30m", 10136000, 10140000, 10125000, 10142000}, {"20m", 14074000, 14080000, 14065000, 14070000},
-                          {"17m", 18100000, 18104000, 18095000, 18100000}, {"15m", 21074000, 21140000, 21065000, 21070000},
-                          {"12m", 24915000, 24919000, 24910000, 24920000}, {"10m", 28074000, 28180000, 28065000, 28120000},
-                          {"6m", 50313000, 50318000, 50095000, 0}, {"2m", 144174000, 144170000, 144065000, 0}};
+    // FT2 and JTTY: the dials RigDeck-Surface (the Pi version) uses; both modes are new and these may still move.
+    struct E { const char* b; long long ft8, ft4, cw, psk, ft2, jtty; };
+    static const E t[] = {{"160m", 1840000, 0, 1835000, 0, 1843000, 1838000}, {"80m", 3573000, 3575000, 3565000, 3580000, 3578000, 3575000},
+                          {"60m", 5357000, 0, 0, 0, 5360000, 0}, {"40m", 7074000, 7047500, 7065000, 7070000, 7062000, 7090000},
+                          {"30m", 10136000, 10140000, 10125000, 10142000, 10144000, 10140000},
+                          {"20m", 14074000, 14080000, 14065000, 14070000, 14084000, 14090000},
+                          {"17m", 18100000, 18104000, 18095000, 18100000, 18108000, 18100000},
+                          {"15m", 21074000, 21140000, 21065000, 21070000, 21144000, 21090000},
+                          {"12m", 24915000, 24919000, 24910000, 24920000, 24923000, 24920000},
+                          {"10m", 28074000, 28180000, 28065000, 28120000, 28184000, 28090000},
+                          {"6m", 50313000, 50318000, 50095000, 0, 50316000, 50160000},
+                          {"2m", 144174000, 144170000, 144065000, 0, 144077000, 144160000}};
     for (const E& e : t)
-        if (band == e.b) return mode == DM_FT4 ? e.ft4 : mode == DM_CW ? e.cw : mode == DM_PSK31 ? e.psk : e.ft8;
+        if (band == e.b) return mode == DM_FT4 ? e.ft4 : mode == DM_FT2 ? e.ft2 : mode == DM_JTTY ? e.jtty : mode == DM_CW ? e.cw : mode == DM_PSK31 ? e.psk : e.ft8;
     return 0;
 }
 
 void App::setMode(int m) {
-    if (m < 0 || m > DM_APRS || m == mode_) return;
+    if (m < 0 || m > DM_JTTY || m == mode_) return;
     long long cur = radio.proto != RP_NONE && radio.freq ? (long long)radio.freq.load() : cfg.dialHz;
     if (m == DM_APRS) {
         if (mode_ != DM_APRS && cur) preAprsHz_ = cur;              // to come back to
@@ -3081,7 +3122,7 @@ std::string App::command(const std::string& c, const std::map<std::string, std::
     if (c == "trim") { clk::trim(atoi(arg(a, "ms").c_str())); return ok(); }
     if (c == "mode") {
         std::string m = arg(a, "m");
-        setMode(m == "FT4" ? DM_FT4 : (m == "PSK31" ? DM_PSK31 : (m == "CW" ? DM_CW : (m == "APRS" ? DM_APRS : DM_FT8))));
+        setMode(m == "FT4" ? DM_FT4 : m == "FT2" ? DM_FT2 : m == "JTTY" ? DM_JTTY : m == "PSK31" ? DM_PSK31 : m == "CW" ? DM_CW : m == "APRS" ? DM_APRS : DM_FT8);
         return ok();
     }
     if (c == "band" || c == "freq") {
@@ -3358,6 +3399,23 @@ std::string App::command(const std::string& c, const std::map<std::string, std::
         pskFreqDirty_ = true;
         return ok();
     }
+    if (c == "jttyfreq") {                                           // the lowest tone, for sending and listening
+        int f = atoi(arg(a, "hz").c_str());
+        if (f < 200 || f > 2800) return err("200-2800 Hz");
+        jttyFreq_ = f;
+        jttyFreqDirty_ = true;
+        return ok();
+    }
+    if (c == "jttytx") {
+        if (needCall()) return err("Set your callsign and grid in Settings first");
+        if (mode_ != DM_JTTY) return err("Switch to JTTY first");
+        std::string t = jttyNormalize(arg(a, "text"));
+        if (t.empty()) return err("Nothing to send");
+        if (jttyPending_.size() >= 5) return err("transmit queue full");
+        jttyPending_.push_back(t);                                   // up to 80 characters, one transmission
+        return ok();
+    }
+    if (c == "jttyclr") { std::lock_guard<std::mutex> lk(mtx_); jttyText_.clear(); return ok(); }
     if (c == "psktx") {
         if (needCall()) return err("Set your callsign and grid in Settings first");
         if (mode_ != DM_PSK31) return err("Switch to PSK31 first");
@@ -3431,6 +3489,8 @@ std::string App::command(const std::string& c, const std::map<std::string, std::
         } else if (manual) return err("bad mode");
         else if (mode_ == DM_PSK31) { q.mode = "PSK"; q.submode = "PSK31"; }
         else if (mode_ == DM_FT4) { q.mode = "MFSK"; q.submode = "FT4"; }
+        else if (mode_ == DM_FT2) { q.mode = "MFSK"; q.submode = "FT2"; }
+        else if (mode_ == DM_JTTY) { q.mode = "MFSK"; q.submode = "JTTY"; }
         else if (mode_ == DM_CW) q.mode = "CW";
         else q.mode = "FT8";
         const char* dflt = q.mode == "SSB" || q.mode == "AM" || q.mode == "FM" || q.mode == "DIGITALVOICE" ? "59" : "599";
@@ -4076,7 +4136,7 @@ void App::uiState(UiState& u) {
     if (parkAsk_ >= 0) u.parkList = parkList_; else u.parkList.clear();
     u.waitNext = seq.waitNext;
     u.txMsg = seq.txMsg; u.txPar = seq.txParity; u.txFreq = cfg.txFreq; u.tries = seq.retries;
-    u.txText = u.txOn ? (gen_ == GEN_TUNE ? "TUNE" : (gen_ == GEN_PSK ? "PSK31" : (gen_ == GEN_APRS ? (subTxNow_ ? subTxText_ : std::string("APRS")) : txText_))) : "";
+    u.txText = u.txOn ? (gen_ == GEN_TUNE ? "TUNE" : (gen_ == GEN_PSK ? "PSK31" : gen_ == GEN_JTTY ? jttyTxText_ : (gen_ == GEN_APRS ? (subTxNow_ ? subTxText_ : std::string("APRS")) : txText_))) : "";
     u.nextText = seq.compose(seq.txMsg);
     for (const auto& x : seq.extra) { std::string t = seq.composeExtra(x); if (!t.empty()) u.nextText += (u.nextText.empty() ? "" : " | ") + t; }
     u.dx = seq.dxCall; u.grid = seq.dxGrid; u.rptSent = seq.rptSent; u.rptRcvd = seq.rptRcvd;
@@ -4303,7 +4363,7 @@ std::string App::healthJson() {
            ",\"txen\":" + jbool(seq.txEnabled) + ",\"freq\":" + jnum((long long)f) + ",\"band\":" + jstr(bandName(f)) + "}";
 }
 
-std::string App::stateJson(uint32_t sinceDecode, uint32_t sincePsk, bool withCfg, uint32_t sinceCwDec) {
+std::string App::stateJson(uint32_t sinceDecode, uint32_t sincePsk, bool withCfg, uint32_t sinceCwDec, uint32_t sinceJtty) {
     std::lock_guard<std::mutex> lk(mtx_);                          // polling is not operator activity (TX watchdog)
     int64_t now = clk::utcMs(), L = slotLen();
     uint64_t f = radio.freq.load();
@@ -4330,7 +4390,7 @@ std::string App::stateJson(uint32_t sinceDecode, uint32_t sincePsk, bool withCfg
     o += "}";
     o += ",\"slot\":{\"len\":" + jnum(L) + ",\"t\":" + jnum(now % L) + ",\"par\":" + jnum((now / L) & 1) + "}";
     o += std::string(",\"tx\":{\"en\":") + jbool(seq.txEnabled) + ",\"wait\":" + jbool(seq.waitNext) + ",\"on\":" + jbool(txState_ == ST_TX) + ",\"msg\":" + jnum(seq.txMsg) + ",\"par\":" + jnum(seq.txParity);
-    o += ",\"text\":" + jstr(txState_ == ST_TX ? (gen_ == GEN_TUNE ? "TUNE" : (gen_ == GEN_PSK ? "PSK31" : (gen_ == GEN_APRS ? (subTxNow_ ? subTxText_ : std::string("APRS")) : txText_))) : "") + ",\"last\":" + jstr(lastTx_);
+    o += ",\"text\":" + jstr(txState_ == ST_TX ? (gen_ == GEN_TUNE ? "TUNE" : (gen_ == GEN_PSK ? "PSK31" : gen_ == GEN_JTTY ? jttyTxText_ : (gen_ == GEN_APRS ? (subTxNow_ ? subTxText_ : std::string("APRS")) : txText_))) : "") + ",\"last\":" + jstr(lastTx_);
     o += ",\"freq\":" + jnum(cfg.txFreq) + ",\"lvl\":" + jnum(cfg.txLevel) + ",\"txLvl\":" + jnum((int)lroundf(txLevelNow())) + std::string(",\"tune\":") + jbool(tuneReq_) + std::string(",\"wd\":") + jbool(watchdogTripped_) + std::string(",\"rf\":") + jbool(rfTripped_) +
          ",\"wdLeft\":" + jnum(wdLeftSec()) + ",\"wdMin\":" + jnum(cfg.watchdogMin) + "}";
     o += ",\"qso\":{\"dx\":" + jstr(seq.dxCall) + ",\"grid\":" + jstr(seq.dxGrid) + ",\"rs\":" + jnum(seq.rptSent) + ",\"rr\":" + jnum(seq.rptRcvd) + ",\"try\":" + jnum(seq.retries) + ",\"m\":[";
@@ -4362,6 +4422,13 @@ std::string App::stateJson(uint32_t sinceDecode, uint32_t sincePsk, bool withCfg
     uint32_t fresh = pskSeq_ - sincePsk;
     if (sincePsk > pskSeq_ || fresh > pskText_.size()) fresh = (uint32_t)pskText_.size();
     o += jstr(pskText_.substr(pskText_.size() - fresh)) + "}";
+    if (mode_ == DM_JTTY || sinceJtty) {                                // JTTY ("jt" in the query: the last seq seen)
+        uint32_t fj = jttySeq_ - sinceJtty;
+        if (sinceJtty > jttySeq_ || fj > jttyText_.size()) fj = (uint32_t)jttyText_.size();
+        o += ",\"jtty\":{\"seq\":" + jnum(jttySeq_) + ",\"f\":" + jnum(jttyFreq_.load()) + ",\"heard\":" +
+             jnum((long long)lroundf(jttyRx_.lastFreq())) + ",\"q\":" + jnum((long long)jttyPending_.size()) + ",\"text\":" +
+             jstr(jttyText_.substr(jttyText_.size() - fj)) + "}";
+    }
     o += ",\"cwdec\":{\"seq\":" + jnum(cwDecSeq_) + ",\"clr\":" + jnum(cwDecClr_) + ",\"f\":" + jnum(cwDecFreq_.load()) + ",\"afc\":" + jnum((long long)lroundf(cwDecAfc_)) + ",\"wpm\":" + jnum(cwDecWpm_) + ",\"q\":" + jnum((long long)(cwDecQ_ * 100)) + ",\"key\":" + jbool(cwDecKey_) + ",\"text\":";
     uint32_t cfresh = cwDecSeq_ - sinceCwDec;
     if (sinceCwDec > cwDecSeq_ || cfresh > cwDecText_.size()) cfresh = (uint32_t)cwDecText_.size();
@@ -4487,7 +4554,8 @@ void App::pwrTick(int64_t mono) {
 }
 
 std::string App::workedModeNow() const {
-    return mode_ == DM_FT4 ? "FT4" : mode_ == DM_CW ? "CW" : mode_ == DM_PSK31 ? "PSK31" : "FT8";
+    int m = mode_.load();
+    return m == DM_APRS ? "FT8" : modeName(m);                       // (APRS: as before)
 }
 
 // Worked before = the own log or the shared list has CALL|band|mode with a date inside "worked before: within ...",

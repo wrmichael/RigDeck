@@ -16,6 +16,7 @@
 #include "ftx.h"
 #include "qso.h"
 #include "psk31.h"
+#include "jtty.h"
 #include "adif.h"
 #include "nmea.h"
 #include "clock.h"
@@ -28,7 +29,9 @@
 #include "dxhours.h"
 #include "repeater.h"
 
-enum DigiMode { DM_FT8 = 0, DM_FT4 = 1, DM_PSK31 = 2, DM_CW = 3, DM_APRS = 4 };   // DM_CW = "FT-CW": FT8-style contacts in Morse (cwx.h)
+// DM_CW = "FT-CW": FT8-style contacts in Morse (cwx.h). DM_FT2: FT4 at twice the speed, 3.75 s slots (ftx.h).
+// DM_JTTY: WSJT-X 3.2's keyboard mode (jtty.h), typed like PSK31.
+enum DigiMode { DM_FT8 = 0, DM_FT4 = 1, DM_PSK31 = 2, DM_CW = 3, DM_APRS = 4, DM_FT2 = 5, DM_JTTY = 6 };
 
 uint64_t parseDialFreq(const std::string& text);
 
@@ -69,7 +72,7 @@ public:
     void tick();
 
     // --- web API ------------------------------------------------------------------------------
-    std::string stateJson(uint32_t sinceDecode, uint32_t sincePsk, bool withCfg, uint32_t sinceCwDec = 0);
+    std::string stateJson(uint32_t sinceDecode, uint32_t sincePsk, bool withCfg, uint32_t sinceCwDec = 0, uint32_t sinceJtty = 0);
     // Small status for the all-stations page (/api/health, open to other pages): version, name, the four status
     // lights, TX, watchdog, and "ok" when all is well; "why" names what is not.
     std::string healthJson();
@@ -343,7 +346,7 @@ private:
     std::mutex usbProbMtx_;
     std::string usbProb_;
     int trainBk_ = -1;                              // CW trainer: the radio's break-in before it was turned off
-    int64_t slotLen() const { return mode_.load() == DM_FT4 ? 7500 : 15000; }
+    int64_t slotLen() const { int m = mode_.load(); return m == DM_FT4 ? 7500 : m == DM_FT2 ? 3750 : 15000; }
     void ftxRx(const float* s, size_t n);
     void audioKeep(const float* s, size_t n);
     void syncSeq();
@@ -386,6 +389,11 @@ private:
     uint32_t pskSeq_ = 0;
     std::atomic<int> pskFreq_{1000};
     std::atomic<bool> pskFreqDirty_{true};
+    JttyRx jttyRx_;                                 // JTTY: receiver, text heard, the lowest tone's audio frequency
+    std::string jttyText_;
+    uint32_t jttySeq_ = 0;
+    std::atomic<int> jttyFreq_{1500};
+    std::atomic<bool> jttyFreqDirty_{true};
     CwDecRx cwDec_;                                   // plain CW decoder (CW page / FT-CW mode)
     std::string cwDecText_;
     uint32_t cwDecSeq_ = 0, cwDecClr_ = 0;
@@ -411,7 +419,7 @@ private:
     std::atomic<int> decodeMs_{0};
 
     // transmit
-    enum { GEN_FTX, GEN_TUNE, GEN_PSK, GEN_APRS, GEN_VOICE };
+    enum { GEN_FTX, GEN_TUNE, GEN_PSK, GEN_APRS, GEN_VOICE, GEN_JTTY };
     // Phone microphone: 8 kHz samples from the web thread, read by the audio thread (one writer, one reader).
     static constexpr uint32_t MIC_N = 16000;                       // 2 s, in PSRAM (allocated on first use)
     std::vector<int16_t, PsAlloc<int16_t>> micRing_;
@@ -574,6 +582,9 @@ private:
     bool txCw_ = false;                               // the transmission in progress is Morse
     Psk31Tx pskTx_;
     std::string pskPending_;
+    std::vector<std::string> jttyPending_;          // JTTY messages to send, one transmission each
+    FtxSynth jttySynth_;
+    std::string jttyTxText_;
     float tunePhase_ = 0;
     std::string txText_, lastTx_;
 

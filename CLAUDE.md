@@ -220,6 +220,11 @@ roadmap) and Claude Code on Wayne's PC (builds, flashing, crash lookups). Both p
   no callsign in parseMsg (qso.cpp), so it is not answered. .68 had stopped with "Cannot encode "... AC9HP R+07" -
   transmit disabled" after "AC9HP <...> -12" (11:54 UTC, while calling W1AW/8WV on the same frequency). The hash lookup
   works in a host check (CQ W1AW/8WV heard, then the report resolves); why it did not on the air is not known.
+- **1.1.112-beta, FT2 and JTTY (PC session, 2026-12-31; Wayne: "add ft2 and jtty to rigdeck", as RigDeck-Surface has
+  them).** FT2 = DM_FT2 (FT4 tones at 24 ms, 3.75 s slots, TX 0.25 s in; FtxMonitor::init(ft4, ft2) runs FT4's decoder
+  told the audio is 6 kHz). JTTY = DM_JTTY, web page only (components/core/jtty.*: the Pi's source grammar, tones and
+  golden vectors; JttyRx listens +-100 Hz around jttyFreq_ (lowest tone) at 1/4-symbol steps; frames gated by
+  fit + 2 x sync >= 40, tuned in test/t_jtty on 30 min of noise). Neither tried on the air yet. Not yet on any board.
 - **Open: .89 (x5105, 7B board, 1.1.110-beta) froze 2026-12-29 between 11:09:14 and about 11:10 UTC**, after 21 h:
   grey screen (Wayne), card log and network stopped, the stall detector did not restart it. Wayne unplugged it (13:20 UTC),
   so no crash record. Memory steady before it, no error lines. Its start after the unplug says "software restart (3)",

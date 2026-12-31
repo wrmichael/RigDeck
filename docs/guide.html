@@ -81,7 +81,7 @@ footer{margin-top:56px;color:var(--dim);font-size:14px}
     <li><a href="#ssbcw">SSB / CW logger</a></li>
     <li><a href="#control">Radio control screen</a></li>
     <li><a href="#rpt">FM repeaters</a></li>
-    <li><a href="#modes">FT-CW and PSK31</a></li>
+    <li><a href="#modes">FT2, JTTY, FT-CW and PSK31</a></li>
     <li><a href="#aprs">APRS</a></li>
     <li><a href="#trainer">CW trainer</a></li>
     <li><a href="#listen">Listening in the browser</a></li>
@@ -433,8 +433,10 @@ footer{margin-top:56px;color:var(--dim);font-size:14px}
 </ul>
 <div class="note">Not yet tried on a radio (1.1.90-beta). There is no download from RepeaterBook: its rules give API access only to approved applications and do not allow keeping a repeater list on the device.</div>
 
-<h2 id="modes">FT-CW and PSK31</h2>
+<h2 id="modes">FT2, JTTY, FT-CW and PSK31</h2>
 <ul>
+  <li><b>FT2</b> <span class="pill">BETA 1.1.112</span> (both screens): FT4's signal at twice the speed, in 3.75 s time slots. It works like FT4: Manual, Auto CQ, Auto hunt and the rest. The band buttons go to the same dial frequencies as RigDeck-Surface (the Pi version): 40 m 7.062, 20 m 14.084 MHz and so on. Contacts are logged as MFSK / FT2. Not yet tried on the air with other FT2 software.</li>
+  <li><b>JTTY</b> <span class="pill">BETA 1.1.112</span> (web page): WSJT-X 3.2's keyboard mode, typed like PSK31 but slower and much stronger against noise. A message (up to 80 characters) goes out in frames of 1.9 s each: 5 characters, or a call, a report, a grid or a set phrase such as AGN? in one frame, so <i>CQ AC9HP CQ</i> takes one frame. <b>TX Hz</b> is the lowest of the four tones; RigDeck listens all the time, 100 Hz either side of it (tap the waterfall to move it). The JTTY panel shows what was heard and sent ([TX]), with Send, CQ / Answer / Report / 73 and a form to log the contact (MFSK / JTTY). Not yet tried against WSJT-X itself on the air.</li>
   <li><b>FT-CW</b> (CW on the touch screen) is RigDeck's own mode: FT8-style contacts sent as machine-timed Morse. It needs two RigDecks, both at the same speed (Settings, FT-CW speed, default 40 wpm). It needs signals about 15 dB stronger than FT8. Contacts are logged as CW. A <b>CW decoder</b> strip under the band activity shows plain Morse copy of the tone you tapped on the waterfall; tap the strip to clear it.</li>
   <li><b>PSK31</b> (web page): click a signal on the waterfall, read the text, type and send, and log with the form.</li>
 </ul>
@@ -442,7 +444,7 @@ footer{margin-top:56px;color:var(--dim);font-size:14px}
 <h3>Several contacts at once (experimental) <span class="pill">BETA 1.1.102</span></h3>
 <p>In a pileup, Auto CQ can work more than one caller at the same time, and Auto hunt can call more than one station calling CQ. It is off by default: Settings, FT8 contacts (web page) or Operating (touch screen), <b>Several at once</b>, and <b>How many at once</b> (2, 3 or 4; 3 when first switched on).</p>
 <ul>
-  <li>Only in FT8 and FT4 with Auto CQ or Auto hunt, and only ordinary stations (no Fox / Hound mode).</li>
+  <li>Only in FT8, FT4 and FT2 with Auto CQ or Auto hunt, and only ordinary stations (no Fox / Hound mode).</li>
   <li><b>Auto hunt</b> <span class="pill">BETA 1.1.105</span>: when several stations you could answer are calling CQ in the same slot, the best one (by the answer priority, or the strongest) is called as before and the next ones beside it, up to the number set. Only CQs heard in the slot your contacts are listening in are taken, so you never transmit in both slots. The do-not-work list, worked-before and DX hours rules apply to each. A station that does not answer is given up after the usual retries and its place freed.</li>
   <li>When several stations answer your CQ, the best one by the answer priority (or the strongest) is the main contact, as before, and the next ones get their own contacts beside it, up to the number set. Each goes through the full exchange (report, R+report, RR73) and is logged on its own. When one finishes or gives up, the next caller takes its place.</li>
   <li>The messages for one slot go out together: the first at your TX offset, the others 60 Hz apart (FT4: 90 Hz), above the offset, or below it when the offset is near the top of the audio range. The TX line shows them all, separated by <b>|</b>; the web page lists the extra contacts under the TX line.</li>

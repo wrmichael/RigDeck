@@ -405,7 +405,7 @@ void adifModeFromText(const std::string& text, std::string& mode, std::string& s
     for (char c : text) if (!isspace((unsigned char)c)) t += (char)toupper((unsigned char)c);
     mode = t; submode.clear();
     if (t == "USB" || t == "LSB") { mode = "SSB"; submode = t; }
-    else if (t == "FT4") { mode = "MFSK"; submode = "FT4"; }
+    else if (t == "FT4" || t == "FT2" || t == "JTTY") { mode = "MFSK"; submode = t; }
     else if (t == "PSK31" || t == "BPSK31") { mode = "PSK"; submode = "PSK31"; }
     else if (t == "JS8") { mode = "MFSK"; submode = "JS8"; }
 }

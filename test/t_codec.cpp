@@ -11,9 +11,9 @@ static int fails = 0;
 
 struct Sig { const char* text; float f0; float snr; float dt; };
 
-static void run(bool ft4, std::vector<Sig> sigs, float noiseRms) {
+static void run(bool ft4, std::vector<Sig> sigs, float noiseRms, bool ft2 = false) {
     const int rate = 48000;
-    float slot = ft4 ? 7.5f : 15.0f;
+    float slot = ft2 ? 3.75f : ft4 ? 7.5f : 15.0f, t0 = ft2 ? 0.25f : 0.5f;   // FT2 starts 0.25 s into the slot
     std::vector<float> mix((size_t)(slot * rate), 0.0f);
     std::mt19937 rng(42);
     std::normal_distribution<float> nd(0, noiseRms);
@@ -24,14 +24,14 @@ static void run(bool ft4, std::vector<Sig> sigs, float noiseRms) {
         std::vector<uint8_t> tones;
         CHECK(ftxEncode(s.text, ft4, tones), "encode %s", s.text);
         FtxSynth syn;
-        syn.start(tones, ft4, s.f0, rate);
+        syn.start(tones, ft4, s.f0, rate, ft2);
         float amp = sqrtf(2 * n2500 * powf(10, s.snr / 10));
-        size_t start = (size_t)((0.5f + s.dt) * rate);
+        size_t start = (size_t)((t0 + s.dt) * rate);
         for (int64_t i = 0; i < syn.totalSamples() && start + i < mix.size(); i++) mix[start + i] += amp * syn.next();
     }
     Decimator4 dec;
     FtxMonitor mon;
-    CHECK(mon.init(ft4), "monitor init");
+    CHECK(mon.init(ft4, ft2), "monitor init");
     mon.reset();
     std::vector<int16_t> pcm(960);
     std::vector<float> lo(300);
@@ -42,14 +42,14 @@ static void run(bool ft4, std::vector<Sig> sigs, float noiseRms) {
     }
     std::vector<Decode> out;
     mon.decode(out);
-    printf("%s: %zu signals in, %zu decoded\n", ft4 ? "FT4" : "FT8", sigs.size(), out.size());
+    printf("%s: %zu signals in, %zu decoded\n", ft2 ? "FT2" : ft4 ? "FT4" : "FT8", sigs.size(), out.size());
     for (auto& s : sigs) {
         bool found = false;
         for (auto& d : out) if (d.text == s.text) {
             found = true;
             printf("  %-22s f=%7.1f (sent %6.1f)  dt=%+.2f (sent %+.2f)  snr=%+3d (sent %+.0f)\n", d.text.c_str(), d.freq, s.f0, d.dt, s.dt, d.snr, s.snr);
-            CHECK(fabsf(d.freq - s.f0) < 4, "freq off for %s", s.text);
-            CHECK(fabsf(d.dt - s.dt) < 0.12f, "dt off for %s", s.text);
+            CHECK(fabsf(d.freq - s.f0) < (ft2 ? 11 : 4), "freq off for %s", s.text);   // FT2: 20.8 Hz steps
+            CHECK(fabsf(d.dt - s.dt) < (ft2 ? 0.06f : 0.12f), "dt off for %s", s.text);
             CHECK(fabsf(d.snr - s.snr) <= 4, "snr estimate off by >4 dB for %s", s.text);
         }
         CHECK(found, "not decoded: %s", s.text);
@@ -60,6 +60,8 @@ int main() {
     run(false, {{"CQ K1ABC FN42", 1000, 0, 0}, {"K1ABC W9XYZ EN37", 1500.5f, -10, 0.3f}, {"W9XYZ K1ABC -12", 2200, -16, -0.2f},
                 {"K1ABC W9XYZ R-07", 600, 10, 0}, {"W9XYZ K1ABC RR73", 2700, -5, 0.1f}, {"CQ DX VK2ABC QF56", 350, -18, 0}}, 0.05f);
     run(true, {{"CQ K1ABC FN42", 1000, 0, 0}, {"K1ABC W9XYZ -05", 1800, -8, 0.2f}, {"W9XYZ K1ABC 73", 2500, 6, 0}, {"CQ POTA AC9HP EM69", 1250, 0, 0}}, 0.05f);
+    // FT2: FT4's signal at twice the speed (tones 41.7 Hz apart), 3.75 s slots
+    run(true, {{"CQ K1ABC FN42", 1000, 0, 0}, {"K1ABC W9XYZ -05", 1800, -6, 0.1f}, {"W9XYZ K1ABC 73", 2500, 6, 0}, {"CQ AC9HP EM69", 500, -3, -0.05f}}, 0.05f, true);
     // Late start: first 1.3 s of the transmission missing (decoder ran long) must still decode.
     {
         std::vector<uint8_t> tones;

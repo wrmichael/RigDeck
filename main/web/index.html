@@ -98,7 +98,7 @@ canvas{display:block;width:100%;height:110px;background:#000;border-radius:6px;c
 #act td.n{text-align:right;color:var(--dim)}
 .msgs button{display:block;width:100%;text-align:left;font:13px var(--mono);margin-bottom:4px}
 .msgs button span{color:var(--dim);margin-right:8px}
-#pskrx,#cwrx,#cwrx2{height:30vh;min-height:160px;overflow:auto;white-space:pre-wrap;word-break:break-word;font:14px/1.5 var(--mono);background:#0b1014;border-radius:6px;padding:8px}
+#pskrx,#jtrx,#cwrx,#cwrx2{height:30vh;min-height:160px;overflow:auto;white-space:pre-wrap;word-break:break-word;font:14px/1.5 var(--mono);background:#0b1014;border-radius:6px;padding:8px}
 #cwrx2{height:18vh;min-height:110px}
 table.log{border-collapse:collapse;width:100%;font:13px var(--mono)}
 table.log td,table.log th{padding:3px 8px;text-align:left;border-bottom:1px solid var(--line)}
@@ -212,7 +212,7 @@ table.imp th{color:var(--dim);font-weight:500}
   </div>
   <div class="pan" style="margin-bottom:12px">
     <div class="row">
-      <span id="modes"><button data-mode="FT8">FT8</button><button data-mode="FT4">FT4</button><button data-mode="CW" title="FT8-style contacts sent in Morse code">FT-CW</button><button data-mode="PSK31">PSK31</button><button data-mode="APRS" title="1200 baud APRS on FM: stations, positions, messages">APRS</button></span>
+      <span id="modes"><button data-mode="FT8">FT8</button><button data-mode="FT4">FT4</button><button data-mode="FT2" title="FT4 at twice the speed: 3.75 s slots">FT2</button><button data-mode="CW" title="FT8-style contacts sent in Morse code">FT-CW</button><button data-mode="PSK31">PSK31</button><button data-mode="JTTY" title="WSJT-X 3.2's keyboard mode: typed text in 1.9 s frames">JTTY</button><button data-mode="APRS" title="1200 baud APRS on FM: stations, positions, messages">APRS</button></span>
       <span id="bands"></span>
       <input id="dial" size="10" inputmode="decimal" placeholder="MHz" aria-label="Dial frequency in MHz"><button id="setdial">Set</button><span class="listen"><button type="button" id="listen" aria-pressed="false" title="Play the radio's receive audio in this browser">&#128264; Listen</button><input type="range" id="lvol" min="0" max="100" value="70" aria-label="Listening volume" hidden></span>
     </div>
@@ -243,6 +243,14 @@ table.imp th{color:var(--dim);font-weight:500}
         <div class="row" style="margin-top:8px"><input id="psktxt" style="flex:1" maxlength="400" placeholder="Type and press Send"><button id="psksend">Send</button></div>
         <div class="row"><button data-mac="cq">CQ</button><button data-mac="call">Answer</button><button data-mac="rst">Report</button><button data-mac="73">73</button><button id="pskclr">Clear screen</button></div>
         <div class="row"><label>Their call</label><input id="pskcall" size="9"><label>RST sent</label><input id="pskrs" size="4" value="599"><label>rcvd</label><input id="pskrr" size="4" value="599"><button id="psklog">Log QSO</button></div>
+      </div>
+      <div class="pan hide" id="jtPane">
+        <h3>JTTY <span id="jtinfo" style="text-transform:none;letter-spacing:0"></span></h3>
+        <div id="jtrx"></div>
+        <div class="row" style="margin-top:8px"><input id="jttxt" style="flex:1" maxlength="80" placeholder="Type (up to 80 characters) and press Send"><button id="jtsend">Send</button></div>
+        <div class="row"><button data-jmac="cq">CQ</button><button data-jmac="call">Answer</button><button data-jmac="rst">Report</button><button data-jmac="73">73</button><button id="jtclr">Clear screen</button></div>
+        <div class="row"><label>Their call</label><input id="jtcall" size="9"><label>RST sent</label><input id="jtrs" size="4" value="599"><label>rcvd</label><input id="jtrr" size="4" value="599"><button id="jtlog">Log QSO</button></div>
+        <div class="hint" style="margin-top:6px">Each frame carries 5 characters, or a call, a report or a grid in one, and takes 1.9 s; a message of up to 80 characters goes out as one transmission. RigDeck listens 100 Hz either side of the TX frequency (the lowest of the four tones: tap the waterfall to move it).</div>
       </div>
       <div class="pan hide" id="cwPane" style="margin-top:12px">
         <h3>CW decoder <span id="cwinfo" style="text-transform:none;letter-spacing:0"></span></h3>
@@ -897,11 +905,13 @@ function authDone(){                     // on the secure page: back to where th
 if(new URLSearchParams(location.search).has("compact"))document.body.classList.add("compact");   // All stations tiles
 const BANDS={FT8:{"160":1.84,"80":3.573,"60":5.357,"40":7.074,"30":10.136,"20":14.074,"17":18.1,"15":21.074,"12":24.915,"10":28.074,"6":50.313,"2":144.174},
  FT4:{"80":3.575,"40":7.0475,"30":10.14,"20":14.08,"17":18.104,"15":21.14,"12":24.919,"10":28.18,"6":50.318,"2":144.17},
+ FT2:{"160":1.843,"80":3.578,"60":5.36,"40":7.062,"30":10.144,"20":14.084,"17":18.108,"15":21.144,"12":24.923,"10":28.184,"6":50.316,"2":144.077},
+ JTTY:{"160":1.838,"80":3.575,"40":7.09,"30":10.14,"20":14.09,"17":18.1,"15":21.09,"12":24.92,"10":28.09,"6":50.16,"2":144.16},
  CW:{"160":1.835,"80":3.565,"40":7.065,"30":10.125,"20":14.065,"17":18.095,"15":21.065,"12":24.91,"10":28.065,"6":50.095,"2":144.065},
  APRS:{"2":144.39},
  PSK31:{"80":3.58,"40":7.07,"30":10.142,"20":14.07,"17":18.1,"15":21.07,"12":24.92,"10":28.12}};
 let cfgMset=0, msetSyncing=false;   // the macro set the six macro boxes in Settings were loaded from
-let rigName="", S=null, since=0, pskSince=0, cwdSince=0, cwdClrSeen=0, cfgLoaded=false, lastTx="", lastRtt=60, specSeq=-1, lastSlot=-1, busy=false;
+let rigName="", S=null, since=0, pskSince=0, jtSince=0, cwdSince=0, cwdClrSeen=0, cfgLoaded=false, lastTx="", lastRtt=60, specSeq=-1, lastSlot=-1, busy=false;
 
 async function cmd(c,args){
   if(demo) return {ok:true};
@@ -1011,7 +1021,7 @@ function addRow(cls,t,snr,dt,f,msg,id,sep){
 }
 
 function render(){
-  const r=S.radio, tx=S.tx, q=S.qso, psk=S.mode==="PSK31";
+  const r=S.radio, tx=S.tx, q=S.qso, jt=S.mode==="JTTY", psk=S.mode==="PSK31"||jt;
   {const w=S.wl, el=$("wlStat");                      // the shared worked-before list
    let h="";
    if(w){
@@ -1087,14 +1097,14 @@ function render(){
   const ap=S.mode==="APRS", apSub=!ap&&!!(S.aprs&&S.aprs.sub);       // APRS on the second receiver: below FT
   $("ftPane").classList.toggle("hide",psk||ap);$("qsoPane").classList.toggle("hide",psk||ap);$("aprsPane").classList.toggle("hide",!ap&&!apSub);
   $("aprsPane").style.marginTop=apSub?"12px":"";
-  $("pskPane").classList.toggle("hide",!psk);$("opRow").classList.toggle("hide",psk||ap);$("parRow").classList.toggle("hide",psk||ap);$("txen").classList.toggle("hide",psk);
+  $("pskPane").classList.toggle("hide",!psk||jt);$("jtPane").classList.toggle("hide",!jt);$("opRow").classList.toggle("hide",psk||ap);$("parRow").classList.toggle("hide",psk||ap);$("txen").classList.toggle("hide",psk);
   if(ap&&S.aprs){BANDS.APRS={"2":S.aprs.freq/1e6};aprsRender(S.aprs);}
   else if(apSub)aprsRender(S.aprs);
   if(ap||apSub){const t=apSub&&S.aprs.sub.tx;$("aprsBeacon").classList.toggle("hide",apSub&&!t);
    $("aprsHint").textContent=!apSub?'Beacons go out while TX is enabled, every "Beacon interval" minutes (Settings, APRS); messages are sent up to 3 times until acknowledged. Tap a station to address a message to it. The radio is set to FM with DATA on the APRS frequency.'
     :t?'APRS on the radio\'s SUB, '+S.mode+' on MAIN: beacons every "Beacon interval" minutes, messages and acks go out in the quiet end of the FT slots, never while RigDeck transmits. SUB must be on the APRS frequency in FM. Tap a station to address a message to it.'
     :'APRS heard on the radio\'s SUB while '+S.mode+' runs on MAIN (receive only: Settings, APRS, second receiver).';}
-  if(document.activeElement!==$("txf")) $("txf").value=psk?S.psk.f:tx.freq;
+  if(document.activeElement!==$("txf")) $("txf").value=jt&&S.jtty?S.jtty.f:psk?S.psk.f:tx.freq;
   const bb=$("bands");
   if(bb.dataset.mode!==S.mode){bb.dataset.mode=S.mode;bb.innerHTML=Object.keys(BANDS[S.mode]).map(b=>`<button data-band="${b}">${b}m</button>`).join("");}
   bb.querySelectorAll("button").forEach(b=>b.className=Math.abs(BANDS[S.mode][b.dataset.band]*1e6-r.freq)<500?"on":"");
@@ -1113,6 +1123,10 @@ function render(){
   // PSK
   if(S.psk.text){const p=$("pskrx");const stick=p.scrollTop+p.clientHeight>=p.scrollHeight-30;p.textContent+=S.psk.text;if(p.textContent.length>20000)p.textContent=p.textContent.slice(-15000);if(stick)p.scrollTop=p.scrollHeight;}
   pskSince=S.psk.seq;
+  if(S.jtty){const j=S.jtty;
+    if(j.text){const p=$("jtrx");const stick=p.scrollTop+p.clientHeight>=p.scrollHeight-30;p.textContent+=j.text;if(p.textContent.length>20000)p.textContent=p.textContent.slice(-15000);if(stick)p.scrollTop=p.scrollHeight;}
+    jtSince=j.seq;
+    $("jtinfo").textContent=`TX and RX ${j.f} Hz${j.heard?` · last frame at ${j.heard} Hz`:""}${j.q?` · ${j.q} waiting`:""}`;}
   $("pskinfo").textContent=`RX ${S.psk.f} Hz (tracking ${S.psk.afc} Hz), signal quality ${S.psk.q}%`;
   // CW decoder
   const cwd=S.cwdec||{seq:0,clr:0,f:700,afc:700,wpm:0,q:0,key:false,text:""};
@@ -1241,7 +1255,7 @@ async function poll(){
     else{
       const t0=performance.now();
       const ac=new AbortController(), to=setTimeout(()=>ac.abort(),5000);
-      const r=await fetch(`/api/state?since=${since}&psk=${pskSince}&cwd=${cwdSince}&cfg=${cfgLoaded&&render.call!==undefined?0:1}&act=${document.visibilityState==="visible"?1:0}`,{signal:ac.signal});
+      const r=await fetch(`/api/state?since=${since}&psk=${pskSince}&jt=${jtSince}&cwd=${cwdSince}&cfg=${cfgLoaded&&render.call!==undefined?0:1}&act=${document.visibilityState==="visible"?1:0}`,{signal:ac.signal});
       clearTimeout(to);
       if(r.status===503){pollWait=3000;busy=false;return;}   // the board is short of memory for a moment: ask later
       S=await r.json();
@@ -1275,7 +1289,7 @@ function drawSpec(hex){
     row.data.set([c[0],c[1],c[2],255],x*4);
   }
   ctx.putImageData(row,0,0);
-  if(S){const f=S.mode==="PSK31"?S.psk.f:S.tx.freq, x=f/3000*wf.width, w=S.mode==="PSK31"?31:(S.mode==="FT4"?83:50);
+  if(S){const jt=S.mode==="JTTY"&&S.jtty, f=jt?S.jtty.f:S.mode==="PSK31"?S.psk.f:S.tx.freq, x=f/3000*wf.width, w=jt?94:S.mode==="PSK31"?31:S.mode==="FT4"?83:S.mode==="FT2"?167:50;
     ctx.fillStyle="#ff5b5b";ctx.fillRect(x,0,Math.max(1,w/3000*wf.width),3);}
 }
 let specBusy=false, specWait=0;                        // the waterfall: one request at a time, paced like poll()
@@ -1294,7 +1308,7 @@ async function pollSpec(){
 wf.addEventListener("click",e=>{
   const r=wf.getBoundingClientRect(), hz=Math.round((e.clientX-r.left)/r.width*3000/10)*10;
   if(hz<200||hz>2900) return;
-  cmd(S&&S.mode==="PSK31"?"pskfreq":"txfreq",{hz});
+  cmd(S&&S.mode==="PSK31"?"pskfreq":S&&S.mode==="JTTY"?"jttyfreq":"txfreq",{hz});
 });
 
 // controls
@@ -1322,6 +1336,10 @@ document.body.addEventListener("click",e=>{
     const t={cq:`CQ CQ CQ de ${me} ${me} ${me} pse k\n`,call:`${dx} ${dx} de ${me} ${me} k\n`,rst:`${dx} de ${me} ur ${$("pskrs").value} ${$("pskrs").value} name is OP btu ${dx} de ${me} k\n`,"73":`${dx} de ${me} tnx QSO 73 sk\n`}[d.mac];
     $("psktxt").value=t.replace(/\n/g," ");
   }
+  else if(d.jmac){                                     // JTTY: short (frames of 5 characters; "CQ call CQ" fits one)
+    const me=S.cfg_call||"", dx=$("jtcall").value.toUpperCase();
+    $("jttxt").value={cq:`CQ ${me} CQ`,call:`${dx} DE ${me}`,rst:`${dx} UR ${$("jtrs").value} ${$("jtrs").value}`,"73":`${dx} TU 73`}[d.jmac];
+  }
 });
 $("txen").onclick=()=>cmd("txen",{v:S&&S.tx.en?0:1});
 $("halt").onclick=()=>cmd("halt");
@@ -1332,11 +1350,15 @@ $("dxclr").onclick=()=>cmd("clear");
 $("logdx").onclick=()=>cmd("logdx");
 $("dxset").onclick=()=>cmd("dx",{call:$("dxcall").value,grid:$("dxgrid").value}).then(j=>{if(j.ok)cmd("txmsg",{n:1});});
 $("freeb").onclick=()=>cmd("free",{text:$("free").value});
-$("txf").onchange=()=>cmd(S&&S.mode==="PSK31"?"pskfreq":"txfreq",{hz:$("txf").value});
+$("txf").onchange=()=>cmd(S&&S.mode==="PSK31"?"pskfreq":S&&S.mode==="JTTY"?"jttyfreq":"txfreq",{hz:$("txf").value});
 $("setdial").onclick=()=>{const m=parseFloat($("dial").value);if(m>0)cmd("freq",{hz:Math.round(m*1e6)});};
 $("psksend").onclick=()=>{const t=$("psktxt").value;if(t)cmd("psktx",{text:t+"\n"}).then(j=>{if(j.ok)$("psktxt").value="";});};
 $("psktxt").onkeydown=e=>{if(e.key==="Enter")$("psksend").click();};
 $("pskclr").onclick=()=>$("pskrx").textContent="";
+$("jtsend").onclick=()=>{const t=$("jttxt").value;if(t.trim())cmd("jttytx",{text:t}).then(j=>{if(j.ok)$("jttxt").value="";else if(j.err)banner(j.err);});};
+$("jttxt").onkeydown=e=>{if(e.key==="Enter")$("jtsend").click();};
+$("jtclr").onclick=()=>$("jtrx").textContent="";
+$("jtlog").onclick=()=>cmd("logqso",{call:$("jtcall").value,rs:$("jtrs").value,rr:$("jtrr").value}).then(j=>{if(j.ok)banner("Logged "+$("jtcall").value.toUpperCase());});
 $("cwdClr").onclick=()=>{$("cwrx").textContent="";$("cwrx2").textContent="";cmd("cwdecclr");};
 $("cwdClr2").onclick=()=>{$("cwrx").textContent="";$("cwrx2").textContent="";cmd("cwdecclr");};
 $("cwdF").onchange=()=>cmd("cwdecfreq",{hz:$("cwdF").value});
@@ -2614,7 +2636,8 @@ function demoState(){
         {c:"N9XYZ",t:now-600000,n:1,sym:"/-",cm:"Home station",p:"W9DIG-1*,WIDE2-1",lat:41.2,lon:-86.9,km:59.8,brg:125}],
     msgs:[{t:now-300000,f:"KD9ABC-9",to:"W9XYZ-9",x:"Are you on 146.52?",out:false,ack:false,tries:0},{t:now-280000,f:"W9XYZ-9",to:"KD9ABC-9",x:"Yes, QRV now",out:true,ack:true,tries:1}],
     raw:[[now-42000,"KD9ABC-9>APDR16,WIDE1-1:=4136.00N/08718.00W>On the road 146.520"]]}:undefined;
-  return {utc:now,clk:{ok:true,src:"demo",age:1},mode:dm,aprs,op:1,radio:{ser:true,aud:true,civ:true,model:"IC-7100",freq:14074000,band:"20m",rmode:1,data:1,ptt:false,s:95,po:0,swr:0,alc:0,wpm:22},
+  const jtty=dm==="JTTY"?{seq:(demoState.jt=(demoState.jt||0)+1),f:1500,heard:1502,q:0,text:demoState.jt===1?"CQ K1ABC CQ\n[TX] K1ABC DE W9XYZ\nW9XYZ 599 FN42\n":""}:undefined;
+  return {utc:now,clk:{ok:true,src:"demo",age:1},mode:dm,aprs,jtty,op:1,radio:{ser:true,aud:true,civ:true,model:"IC-7100",freq:14074000,band:"20m",rmode:1,data:1,ptt:false,s:95,po:0,swr:0,alc:0,wpm:22},
     slot:{len:15000,t,par:slot&1},tx:{en:false,on:false,msg:6,par:0,text:"",last:"",freq:1500,lvl:50,tune:false,wd:false,wdLeft:-1,wdMin:6},
     qso:{dx:"",grid:"",rs:-99,rr:-99,try:0,m:["","","","","","CQ W9XYZ EN37",""]},lvl:-22,dec:d,decId:demoState.id,decMs:640,
     psk:{seq:0,f:1000,afc:1000,q:20,text:""},cwdec:{seq:0,clr:0,f:700,afc:700,wpm:0,q:0,key:false,text:""},log:{n:0,all:0,behind:false,ok:0,fail:0,last:[]},msg:"",net:"Preview mode: open this page from the device to control the radio",cfg:{rigName:"Shack",call:"W9XYZ",grid:"EN37",dnw:"EA3BB",prioOn:"1",prio:"pota,sota,dx,ses,-weak,strong",dxKm:"2500",txLevel:"50",macro1:"CQ|CQ CQ DE {MYCALL} {MYCALL} K",macro2:"His call|{CALL}",macro3:"Report|{CALL} UR {RST} {RST} BK",macro4:"TU 73|TU 73 DE {MYCALL} E E",macro5:"My call|{MYCALL}",macro6:"AGN?|AGN?",msetOn:"1",mset1:"General~CQ|CQ CQ DE {MYCALL} {MYCALL} K~His call|{CALL}~Report|{CALL} UR {RST} {RST} BK~TU 73|TU 73 DE {MYCALL} E E~My call|{MYCALL}~AGN?|AGN?",mset2:"POTA~CQ POTA|CQ POTA CQ POTA DE {MYCALL} {MYCALL} K~His call|{CALL}~Report|{CALL} GM UR {RST} {RST} BK~TU 73|RR TU 73 DE {MYCALL} {REF} E E~QRZ|QRZ POTA DE {MYCALL} K~AGN?|AGN?"}};

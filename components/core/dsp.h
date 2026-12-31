@@ -1,4 +1,4 @@
-// Small DSP blocks: 48k->12k decimator, FT8/FT4 GFSK tone synthesiser, display spectrum.
+// Small DSP blocks: 48k->12k decimator, FT8/FT4/FT2/JTTY GFSK tone synthesiser, display spectrum.
 #pragma once
 #include <cstdint>
 #include <cstddef>
@@ -21,7 +21,10 @@ private:
 // any position, so a transmission can begin part-way through when the decoder finished late.
 class FtxSynth {
 public:
-    void start(const std::vector<uint8_t>& tones, bool ft4, float f0, int sampleRate);
+    // FT2 (ft4 and ft2 set): FT4's tones at twice the speed (24 ms symbols, 41.7 Hz apart).
+    void start(const std::vector<uint8_t>& tones, bool ft4, float f0, int sampleRate, bool ft2 = false);
+    // Any 4-GFSK of this kind: symbol length, Gaussian BT, ramp at both ends as a part of a symbol (JTTY: 0.032 s, 2.0, 1/8).
+    void startRaw(const std::vector<uint8_t>& tones, float symSec, float bt, float rampSym, float f0, int sampleRate);
     int64_t totalSamples() const { return (int64_t)tones_.size() * nsps_; }
     void seek(int64_t pos) { pos_ = pos; }
     int64_t pos() const { return pos_; }
@@ -29,8 +32,7 @@ public:
 private:
     std::vector<uint8_t> tones_;
     std::vector<float> pulse_;
-    bool ft4_ = false;
-    int nsps_ = 1, rate_ = 48000;
+    int nsps_ = 1, rate_ = 48000, ramp_ = 1;
     float f0_ = 1500, phase_ = 0;
     int64_t pos_ = 0;
     static const int RES = 128;                                  // pulse table points per symbol
