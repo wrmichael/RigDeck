@@ -98,6 +98,27 @@ int main() {
         CHECK(h.extra.empty() && hl.size() == 2);
     }
 
+    // Auto hunt: when the main contact ends, a CQ from a station an extra is already calling is not called a
+    // second time by the main one (seen on the air 2026-12-31: "VE3EB AC9HP EM69 | VE3EB AC9HP EM69").
+    {
+        Sequencer h;
+        std::vector<QsoLog> hl;
+        h.myCall = "AC9HP"; h.myGrid = "EM69"; h.opMode = 2; h.multiN = 2; h.maxRetries = 5; h.now = [] { return t; };
+        h.onLog = [&](const QsoLog& l) { hl.push_back(l); };
+        h.txEnabled = true;
+        h.onDecodes(dec({"CQ K1AAA FN42", "CQ VE3EB FN04"}), 1);
+        CHECK(h.dxCall == "K1AAA" && h.extra.size() == 1 && h.extra[0].dxCall == "VE3EB");
+        h.nextTxAll(0, tx, sl); h.txDoneAll(sl);
+        h.onDecodes(dec({"AC9HP K1AAA -10", "CQ VE3EB FN04"}), 1);
+        h.nextTxAll(0, tx, sl); h.txDoneAll(sl);
+        h.onDecodes(dec({"AC9HP K1AAA RR73", "CQ VE3EB FN04"}), 1);
+        h.nextTxAll(0, tx, sl); h.txDoneAll(sl);                    // 73 to K1AAA: logged, the main one is free
+        CHECK(hl.size() == 1);
+        h.onDecodes(dec({"CQ VE3EB FN04"}), 1);
+        CHECK(h.nextTxAll(0, tx, sl));
+        CHECK(std::count(tx.begin(), tx.end(), std::string("VE3EB AC9HP EM69")) == 1);
+    }
+
     // POTA mode (confirm each QSO): the main contact ends and waits for Next QSO; the extra one still finishes.
     {
         Sequencer p;

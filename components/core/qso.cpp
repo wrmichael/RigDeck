@@ -333,8 +333,11 @@ void Sequencer::onDecodes(const std::vector<Decode>& list, int parity) {
         }
     }
     if (multi) feedExtras(callers, parity, "");
-    if (opMode == 2 && txEnabled && dxCall.empty())
-        if (const Cand* c = pick(cqs)) callStation(c->p.from, c->p.grid, c->d->snr, parity);
+    if (opMode == 2 && txEnabled && dxCall.empty()) {
+        std::vector<Cand> free;                                    // not one an extra contact is already calling
+        for (const auto& c : cqs) if (!owned(c.p.from)) free.push_back(c);
+        if (const Cand* c = pick(free)) callStation(c->p.from, c->p.grid, c->d->snr, parity);
+    }
     if (hunt) huntExtras(cqs, parity);
 }
 

@@ -1,6 +1,9 @@
 # Changes
 
 ## 1.1.112-beta
+- **Answering several at once (Auto hunt): one station is no longer called twice in the same transmission.** When
+  the main contact ended, it could pick a CQ from a station one of the other places was already calling
+  ("VE3EB AC9HP EM69 | VE3EB AC9HP EM69"); it now leaves those to the place calling them.
 - **Xiegu X6200 CAT over USB.** The X6200's DEV port has a WCH CH342 two-port serial chip (1A86:55D2), a standard USB
   serial device; RigDeck took every WCH chip for a CH340 and never got CAT from it. The CH342, CH343 and CH9102 are now
   opened as standard serial ports (rate set for each probe). Found on its second port at CI-V address A4 (shown as
