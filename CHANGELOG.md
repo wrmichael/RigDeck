@@ -1,6 +1,13 @@
 # Changes
 
 ## 1.1.112-beta
+- **Xiegu X6200 CAT over USB.** The X6200's DEV port has a WCH CH342 two-port serial chip (1A86:55D2), a standard USB
+  serial device; RigDeck took every WCH chip for a CH340 and never got CAT from it. The CH342, CH343 and CH9102 are now
+  opened as standard serial ports (rate set for each probe). Found on its second port at CI-V address A4 (shown as
+  "IC-705"); the radio's sound card already worked. Use the DEV port, not HOST.
+- **Saving a setting no longer takes about 17 kB of internal memory for a moment.** The change list in the log was
+  built from a copy of all ~200 settings in small pieces, which on the board come from internal RAM: on the mobile
+  unit a save from the touch screen took DMA-capable memory to 0 kB twice. Now about 2 kB.
 - **FT2** (Wayne: "add ft2 and jtty to rigdeck", the two modes RigDeck-Surface, the Pi version, has): FT4's signal at
   twice the speed (24 ms symbols, tones 41.7 Hz apart) in 3.75 s slots, sent 0.25 s into the slot, as the Pi version
   sends it. Everything FT4 does works in FT2: Manual, Auto CQ, Auto hunt, several at once, the worked-before and DX

@@ -3050,28 +3050,32 @@ void App::setMode(int m) {
 
 // For the console log: which settings a save changes ("key: old -> new"; passwords only named).
 static std::string settingsDiff(const Settings& cur, const std::map<std::string, std::string>& a) {
-    std::map<std::string, std::string> old;
-    std::string t = cur.serialize(false);
-    for (size_t p = 0; p < t.size();) {
-        size_t nl = t.find('\n', p), eq = t.find('=', p);
-        if (nl == std::string::npos) break;
-        if (eq != std::string::npos && eq < nl) old[t.substr(p, eq - p)] = t.substr(eq + 1, nl - eq - 1);
-        p = nl + 1;
-    }
+    // The current values are looked up in the saved text itself, not copied into a map: a map of all
+    // ~200 settings is ~200 small blocks, which on the board come from internal RAM (the mobile unit,
+    // 2026-12-31: a save from the touch screen took DMA-capable RAM to 0 kB twice).
+    std::string t = "\n" + cur.serialize(false);                    // one block, in PSRAM on the board
+    auto oldOf = [&](const std::string& k, std::string& v) {
+        size_t p = t.find("\n" + k + "=");
+        if (p == std::string::npos) return false;
+        p += k.size() + 2;
+        v.assign(t, p, t.find('\n', p) - p);
+        return true;
+    };
     auto cut = [](const std::string& v) { return v.size() > 60 ? v.substr(0, 60) + "..." : v; };
     std::string o;
     int n = 0;
     for (const auto& kv : a) {
         if (kv.first == "c" || kv.first == "msetFor") continue;
-        auto f = old.find(kv.first);
-        if (f != old.end() && f->second == kv.second) continue;
-        if (f != old.end() && !f->second.empty() && !kv.second.empty()) {   // the same number written another way (0x88, 136)
+        std::string ov;
+        bool had = oldOf(kv.first, ov);
+        if (had && ov == kv.second) continue;
+        if (had && !ov.empty() && !kv.second.empty()) {                // the same number written another way (0x88, 136)
             char *e1 = nullptr, *e2 = nullptr;
-            long a1 = strtol(f->second.c_str(), &e1, 0), a2 = strtol(kv.second.c_str(), &e2, 0);
+            long a1 = strtol(ov.c_str(), &e1, 0), a2 = strtol(kv.second.c_str(), &e2, 0);
             if (!*e1 && !*e2 && a1 == a2) continue;
         }
         bool secret = kv.first.find("Pass") != std::string::npos;
-        if (n++ < 12) o += (o.empty() ? "" : "; ") + kv.first + (secret ? " (changed)" : ": " + cut(f == old.end() ? "" : f->second) + " -> " + cut(kv.second));
+        if (n++ < 12) o += (o.empty() ? "" : "; ") + kv.first + (secret ? " (changed)" : ": " + cut(ov) + " -> " + cut(kv.second));
     }
     if (n > 12) o += "; and " + std::to_string(n - 12) + " more";
     return o.empty() ? "no changes" : o;

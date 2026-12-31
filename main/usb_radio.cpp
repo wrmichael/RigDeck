@@ -71,11 +71,17 @@ static App* s_app;
 
 enum PortKind { PK_CP210X, PK_CDC, PK_CH34X, PK_FTDI };
 // Which radios can be behind each kind of port (bit per RadioProto).
-struct PortType { uint16_t vid; PortKind kind; uint8_t ifaces; uint8_t protos; };
+struct PortType { uint16_t vid; PortKind kind; uint8_t ifaces; uint8_t protos; uint16_t pid; };   // pid 0: any
 static const PortType kPortTypes[] = {
     {SILABS_VID, PK_CP210X, 2, (1 << RP_CIV) | (1 << RP_YAESU) | (1 << RP_KENWOOD)},
     {ICOM_VID, PK_CDC, 8, 1 << RP_CIV},
     {STM_VID, PK_CDC, 8, 1 << RP_QMX},
+    // WCH's newer chips are standard USB serial devices (CDC-ACM), not CH340-style: CH342 (two ports, the Xiegu
+    // X6200's DEV port, 1A86:55D2, 2026-12-31), CH343 (55D3), CH9102 (55D4). Before the CH340 line, which matches any
+    // WCH product ID.
+    {WCH_VID, PK_CDC, 4, (1 << RP_CIV) | (1 << RP_YAESU) | (1 << RP_KENWOOD), 0x55D2},
+    {WCH_VID, PK_CDC, 1, (1 << RP_CIV) | (1 << RP_YAESU) | (1 << RP_KENWOOD), 0x55D3},
+    {WCH_VID, PK_CDC, 1, (1 << RP_CIV) | (1 << RP_YAESU) | (1 << RP_KENWOOD), 0x55D4},
     {WCH_VID, PK_CH34X, 1, (1 << RP_CIV) | (1 << RP_YAESU) | (1 << RP_KENWOOD)},
     {FTDI_VID, PK_FTDI, 1, (1 << RP_CIV) | (1 << RP_YAESU) | (1 << RP_KENWOOD)},
     {RTSYS_VID, PK_FTDI, 1, (1 << RP_CIV) | (1 << RP_YAESU) | (1 << RP_KENWOOD)},
@@ -218,10 +224,11 @@ static void setPttLine(bool on) {
 
 // Opens one serial port and sets it to `baud`, 8N1, DTR and RTS low. Returns nullptr if the
 // device at that address is not of this kind or the interface is not a serial port.
-static cdc_acm_dev_hdl_t openPort(uint16_t vid, PortKind kind, uint8_t dev, uint8_t iface, uint32_t baud, cdc_acm_data_callback_t cb) {
+static cdc_acm_dev_hdl_t openPort(uint16_t vid, PortKind kind, uint8_t dev, uint8_t iface, uint32_t baud, cdc_acm_data_callback_t cb,
+                                  uint16_t pid = CDC_HOST_ANY_PID) {
     cdc_acm_host_open_config_t oc = {};
     oc.vid = vid;
-    oc.pid = CDC_HOST_ANY_PID;
+    oc.pid = pid;
     oc.interface_idx = iface;
     oc.dev_addr = dev;
     oc.connection_timeout_ms = 100;
@@ -407,7 +414,7 @@ static bool parseCatFound(const std::string& s, Probe& pr, uint16_t& vid, uint8_
 // polls; keeps the port when the radio answers (usbSerial set) and remembers it in the settings.
 static bool tryPort(uint8_t dev, const PortType& pt, uint8_t iface, const Probe* probes, int np) {
     Radio& radio = s_app->radio;
-    cdc_acm_dev_hdl_t h = openPort(pt.vid, pt.kind, dev, iface, probes[0].baud, cdcRx);
+    cdc_acm_dev_hdl_t h = openPort(pt.vid, pt.kind, dev, iface, probes[0].baud, cdcRx, pt.pid);
     if (!h) return false;
     if (pt.kind == PK_FTDI) ESP_LOGI(TAG, "FTDI serial cable at USB address %d (%04X)%s", dev, pt.vid,
                                      pt.vid == RTSYS_VID ? ", RT Systems" : "");
@@ -420,6 +427,13 @@ static bool tryPort(uint8_t dev, const PortType& pt, uint8_t iface, const Probe*
         if (k > 0 && pr.baud != probes[k - 1].baud && pt.kind == PK_CP210X) cp210xSetup(h, iface, pr.baud);
         if (k > 0 && pr.baud != probes[k - 1].baud && pt.kind == PK_CH34X) ch34xSetup(h, pr.baud);
         if (k > 0 && pr.baud != probes[k - 1].baud && pt.kind == PK_FTDI) ftdiSetup(h, pr.baud);
+        if (k > 0 && pr.baud != probes[k - 1].baud && pt.kind == PK_CDC) {   // a CDC serial bridge (WCH CH342...): its UART rate
+            cdc_acm_line_coding_t lc = {};
+            lc.dwDTERate = pr.baud;
+            lc.bCharFormat = twoStop(pr.baud) ? 2 : 0;
+            lc.bDataBits = 8;
+            cdc_acm_host_line_coding_set(h, &lc);
+        }
         if (k > 0 && pr.baud != probes[k - 1].baud && rtsHandshake()) setLines(h, pt.kind, iface, false, true);
         radio.setProto(pr.proto);
         radio.addr = pr.addr ? pr.addr : (uint8_t)s_app->cfg.civAddr;
@@ -488,7 +502,7 @@ static void serialTask(void*) {
                 for (int i = 0; i < n && !s_cdc; i++)
                     for (const auto& pt : kPortTypes)
                         for (uint8_t iface = 0; iface < pt.ifaces && !s_cdc; iface++) {
-                            cdc_acm_dev_hdl_t h = openPort(pt.vid, pt.kind, addrs[i], iface, 9600, ignoreRx);
+                            cdc_acm_dev_hdl_t h = openPort(pt.vid, pt.kind, addrs[i], iface, 9600, ignoreRx, pt.pid);
                             if (!h) continue;
                             xSemaphoreTake(s_cdcMtx, portMAX_DELAY);
                             s_cdc = h; s_civDev = addrs[i]; s_civIface = iface; s_civKind = pt.kind; s_civVid = pt.vid;
