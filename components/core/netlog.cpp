@@ -9,6 +9,8 @@
 #include <fcntl.h>
 #include <errno.h>
 
+bool (*netCanReach)(const std::string& host) = nullptr;
+
 static struct addrinfo* resolve(const std::string& host, int port, int type) {
     struct addrinfo hints;
     memset(&hints, 0, sizeof hints);

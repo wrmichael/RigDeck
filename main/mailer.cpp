@@ -164,7 +164,7 @@ static std::string send(const Job& j) {
     strftime(date, sizeof date, "%a, %d %b %Y %H:%M:%S +0000", &t);
     strftime(stamp, sizeof stamp, "%Y%m%d-%H%M", &t);
     std::string call = safeName(j.call), rig = safeName(j.rig);
-    std::string file = (rig.empty() ? "" : rig + "-") + (call.empty() ? "RigDeck" : call) + "-" + stamp + "-" + (j.what == "log archive" ? "archive" : "current") + ".adi";
+    std::string file = (rig.empty() ? "" : rig + "-") + (call.empty() ? "RigDeck" : call) + "-" + stamp + "-" + (j.what == "log archive" ? "archive" : j.what == "unsent contacts" ? "unsent" : "current") + ".adi";
     std::string subject = "RigDeck " + (call.empty() ? std::string("log") : j.call) + ": " + j.what + " " + stamp + " UTC";
     std::string toHdr;
     for (auto& a : to) toHdr += (toHdr.empty() ? "" : ", ") + a;
@@ -304,7 +304,8 @@ static void task(void*) {
     vTaskDelete(nullptr);
 }
 
-// f: cur / all (the log, ADIF attached), aprsin / aprsout / aprs (the APRS mailbox as text). The web page and the
+// f: cur / all (the log, ADIF attached), unsent (the current log's contacts the logger has not had yet: Wayne,
+// 2026-12-30, after a trip whose contacts never reached it), aprsin / aprsout / aprs (the APRS mailbox as text). The web page and the
 // touch screen; mailer_status says how it is going.
 void mailer_start(const std::string& f) {
     if (!s_app) return;
@@ -319,8 +320,19 @@ void mailer_start(const std::string& f) {
     else if (aprs && text.empty()) msg("Email: no messages in the box");
     else if (s_busy.exchange(true)) msg("Email: one is being sent already");
     else {
-        s_job = new Job{c.mailHost, c.mailUser, c.mailPass, c.mailTo, c.call, c.rigName, aprs ? "" : s_app->logFile(f == "all"),
-                        aprs ? (box == "in" ? "APRS inbox" : box == "out" ? "APRS outbox" : "APRS messages") : f == "all" ? "log archive" : "current log",
+        std::string path;
+        if (f == "unsent") {
+            int n = 0;
+            path = s_app->unsentFile(&n);
+            if (path.empty() || n == 0) {
+                msg(path.empty() ? "Email: could not write the unsent contacts to the card" : "Email: nothing unsent, the logger has every contact");
+                s_busy = false;
+                return;
+            }
+        } else if (!aprs) path = s_app->logFile(f == "all");
+        s_job = new Job{c.mailHost, c.mailUser, c.mailPass, c.mailTo, c.call, c.rigName, path,
+                        aprs ? (box == "in" ? "APRS inbox" : box == "out" ? "APRS outbox" : "APRS messages")
+                             : f == "all" ? "log archive" : f == "unsent" ? "unsent contacts" : "current log",
                         c.mailPort, text};
         msg("Email: starting ...");
         if (xTaskCreate(task, "mail", 10240, nullptr, 3, nullptr) != pdPASS) {

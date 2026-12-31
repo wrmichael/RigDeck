@@ -8,6 +8,14 @@
 - An empty grid square is filled in from GPS. One that is set is left alone, unless "Grid from GPS" is on.
 - Update: an update sent in pieces (from the web page) that never finished no longer blocks the next one. Until a
   restart, every other update was refused ("Could not start the update (ESP_ERR_OTA_ALREADY_IN_PROGRESS)").
+- Send log to over UDP: a contact is marked sent only when the logger's address is on a network the board is on (the
+  home network's or the board's own hotspot's), or is an internet address while a home network is joined. Out on a
+  phone's hotspot the packets to the logger's home address left the board and went nowhere, and the contacts were
+  marked sent, so Send unsent skipped them (Wayne's mobile unit, 21 contacts on one trip). They now wait in the queue
+  and go when the board is back on the logger's network. TCP was not affected. A failure repeated every 15 s is
+  logged once.
+- Email unsent (Wayne): mails only the current log's contacts the logger has not had yet, as an ADIF attachment
+  (web page: Log tab, "Email unsent"; touch screen: logbook, Send unsent, then Email). They are not marked sent by it.
 
 ## 1.1.111-beta
 - FT8 / FT4: a message from a station whose callsign is not known yet (shown as <...>) is no longer answered. RigDeck

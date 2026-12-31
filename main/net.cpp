@@ -15,6 +15,8 @@
 #include "esp_sntp.h"
 #include "esp_timer.h"
 #include "ping/ping_sock.h"
+#include "netlog.h"
+#include "lwip/netdb.h"
 #include <atomic>
 #include <mutex>
 #include <string>
@@ -335,8 +337,33 @@ static void onEvent(void*, esp_event_base_t base, int32_t id, void* data) {
     }
 }
 
+// netCanReach (netlog.h): the logger's address on the home network's subnet or the board's own hotspot's; any other
+// private address only through a router the board cannot know about, so no (out on a phone's hotspot the home
+// network's 192.168.x.x went out to the phone and on to nowhere); an internet address while the home network has one.
+static bool onSubnet(esp_netif_t* n, uint32_t a, bool* up) {
+    esp_netif_ip_info_t ip;
+    if (!n || esp_netif_get_ip_info(n, &ip) != ESP_OK || ip.ip.addr == 0) return false;
+    if (up) *up = true;
+    return ((a ^ ip.ip.addr) & ip.netmask.addr) == 0;
+}
+static bool canReach(const std::string& host) {
+    struct addrinfo hints = {};
+    hints.ai_family = AF_INET;
+    struct addrinfo* res = nullptr;
+    if (getaddrinfo(host.c_str(), nullptr, &hints, &res) != 0 || !res) return false;
+    uint32_t a = ((struct sockaddr_in*)res->ai_addr)->sin_addr.s_addr;   // network order, as esp_netif's
+    freeaddrinfo(res);
+    bool staUp = false;
+    if (onSubnet(s_staNetif, a, &staUp)) return true;
+    if (onSubnet(esp_netif_get_handle_from_ifkey("WIFI_AP_DEF"), a, nullptr)) return true;
+    uint32_t h = ntohl(a);
+    bool priv = (h >> 24) == 10 || (h >> 20) == 0xAC1 || (h >> 16) == 0xC0A8 || (h >> 16) == 0xA9FE;
+    return !priv && staUp;
+}
+
 void net_start(App& app) {
     s_app = &app;
+    netCanReach = canReach;
     ESP_ERROR_CHECK(esp_netif_init());
     ESP_ERROR_CHECK(esp_event_loop_create_default());
     esp_netif_create_default_wifi_ap();

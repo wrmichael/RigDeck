@@ -89,6 +89,8 @@ public:
     std::string archivePath() const { return stationFile("archive.adi"); }  // every QSO ever logged
     std::string trashPath() const { return stationFile("deleted.adi"); }    // deleted contacts (Restore)
     std::string logFile(bool archive);                 // the same, safe from any thread (web download)
+    std::string unsentFile(int* n);                    // the current log's contacts not sent to the logger yet, as an
+                                                       // ADIF file on the card (email); n = how many; "" if it failed
     std::string station();                             // file-name form of the station callsign
 
     // --- on-device display --------------------------------------------------------------------

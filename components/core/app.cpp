@@ -216,6 +216,26 @@ static std::string fileCall(const std::string& call) {
 }
 
 std::string App::logFile(bool archive) { std::lock_guard<std::mutex> lk(mtx_); return archive ? archivePath() : logPath(); }
+std::string App::unsentFile(int* n) {
+    std::lock_guard<std::mutex> lk(mtx_);
+    std::lock_guard<std::mutex> nl(netMtx_);
+    std::string path = stationFile("unsent.adi");
+    remove(path.c_str());
+    std::string out = adifHeader();
+    int k = 0;
+    bool ok = true;
+    adifForEach(logPath(), [&](std::string_view r, int, long) {
+        if (sent_.contains(sentKey(r))) return true;
+        out.append(r.data(), r.size());
+        out += "\n";
+        k++;
+        if (out.size() > 16384) { ok = appendFile(path, out); out.clear(); }   // a long log: a piece at a time
+        return ok;
+    });
+    if (ok && !out.empty()) ok = appendFile(path, out);
+    if (n) *n = k;
+    return ok ? path : std::string();
+}
 void App::setReleases(const std::string& stable, const std::string& beta) {
     std::lock_guard<std::mutex> lk(mtx_);
     bool changed = stable != relStable_ || beta != relBeta_;
@@ -2834,14 +2854,20 @@ bool App::netOnce() {
         proto = cfg.logProto; host = cfg.logHost; port = cfg.logPort;
     }
     bool ok = false;
+    // UDP has no answer: a packet to the logger's LAN address leaves even when the board is out on a phone's hotspot
+    // (or only its own), and the contact was marked sent (mobile unit, 2026-12-30 trip: 21 contacts lost). Sent only
+    // when the logger is on a network the board is on; otherwise it waits in the queue, as a TCP failure does.
+    bool away = proto != LOG_TCP_ADIF && proto != LOG_NONE && netCanReach && !netCanReach(host);
     static std::string primed;                       // a first packet to a host can be lost while its address is looked up
-    if (proto != LOG_TCP_ADIF && proto != LOG_NONE && primed != host) {
+    if (!away && proto != LOG_TCP_ADIF && proto != LOG_NONE && primed != host) {
         static const uint8_t z = 0;
         netSendUdp(host, 9, &z, 1);                  // discard port; only makes the network learn the host
         std::this_thread::sleep_for(std::chrono::milliseconds(300));
         primed = host;
     }
-    if (proto == LOG_TCP_ADIF) {
+    if (away) {
+        ok = false;
+    } else if (proto == LOG_TCP_ADIF) {
         std::string line = rec + "\r\n";
         ok = netSendTcp(host, port, (const uint8_t*)line.data(), line.size());
     } else if (proto == LOG_UDP_ADIF) {
@@ -2856,9 +2882,12 @@ bool App::netOnce() {
     } else ok = true;                                // forwarding was switched off: drop it
     static const char* const pn[] = {"off", "TCP ADIF", "UDP ADIF", "UDP WSJT-X"};
     char m[160];
-    snprintf(m, sizeof m, "%s %s to %s:%d (%s)", ok ? "sent" : "could not send", q.call.c_str(), host.c_str(), port,
-             proto >= 0 && proto <= 3 ? pn[proto] : "?");
-    if (logFn) logFn(m);
+    snprintf(m, sizeof m, "%s %s to %s:%d (%s)%s", ok ? "sent" : "could not send", q.call.c_str(), host.c_str(), port,
+             proto >= 0 && proto <= 3 ? pn[proto] : "?", away ? ": not on the logger's network" : "");
+    {
+        std::lock_guard<std::mutex> nl(netMtx_);
+        if (logFn && (ok || netLast_ != m)) logFn(m);   // the same failure every 15 s is logged once
+    }
     std::lock_guard<std::mutex> nl(netMtx_);
     netLast_ = m;
     netLastMs_ = clk::valid() ? clk::utcMs() : 0;

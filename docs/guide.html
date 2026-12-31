@@ -387,7 +387,7 @@ footer{margin-top:56px;color:var(--dim);font-size:14px}
   <li>Settings, Logging, <b>Send log to</b>: <b>UDP, WSJT-X format</b> (port 2237) for programs that listen for WSJT-X, such as Log4OM, GridTracker and JTAlert; or UDP / TCP with a bare ADIF record.</li>
   <li>In Log4OM, add a UDP inbound connection of type JT_MESSAGE on that port.</li>
   <li>The logging PC must be on the hotspot or on the network RigDeck joined.</li>
-  <li><b>Send unsent</b> (Log tab, touch logbook) sends every contact the logger has not received yet, for example after operating in the field. <b>Send test to logger</b> checks the connection without logging anything.</li>
+  <li><b>Send unsent</b> (Log tab, touch logbook) sends every contact the logger has not received yet, for example after operating in the field; on the touch screen it asks whether to send them or email them. <b>Email unsent</b> mails the same contacts as an ADIF file (email settings needed) and does not mark them sent. With UDP a contact counts as sent only when the logger's address is on the network the board is on, so contacts made away from home wait until the board is back. <b>Send test to logger</b> checks the connection without logging anything.</li>
 </ul>
 
 <h2 id="ssbcw">SSB / CW logger</h2>

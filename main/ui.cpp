@@ -484,7 +484,40 @@ void onClearLog(lv_event_t*) {
 }
 lv_obj_t *bLogSync, *lLogSync;
 int shownUnsent = -1;
-void onLogSync(lv_event_t*) { cmd("logsync"); }
+// Send unsent: to the logger (Settings, "Send log to"), or by email as an ADIF file (Wayne, 2026-12-30: back from a
+// trip whose contacts never reached the logger).
+void mailWatch();
+void onLogSyncSend(lv_event_t*) { onConfirmNo(nullptr); cmd("logsync"); }
+void onLogSyncMail(lv_event_t*) {
+    onConfirmNo(nullptr);
+    if (!ui_mail_fn) { note("Email them from the web page"); return; }
+    ui_mail_fn("unsent");
+    mailWatch();
+}
+void onLogSync(lv_event_t*) {
+    App::UiState s;
+    g_app->uiState(s);
+    if (!s.unsent) { note("Every contact in the current log has been sent to the logger"); return; }
+    if (g_confirm.box) return;
+    lv_obj_t* m = lv_msgbox_create(nullptr);
+    g_confirm = {m, nullptr, {}};
+    lv_obj_set_width(m, 600);
+    lv_obj_set_style_text_font(m, &lv_font_montserrat_20, 0);
+    lv_msgbox_add_title(m, ("Send unsent (" + num(s.unsent) + ")").c_str());
+    lv_msgbox_add_text(m, (num(s.unsent) + " contact(s) in the current log have not been sent to the logger.\n"
+                           "Send them to it now (Settings, Send log to), or email them as an ADIF file (Settings, Log: email)?").c_str());
+    lv_obj_t* no = lv_msgbox_add_footer_button(m, "Cancel");
+    lv_obj_t* mail = lv_msgbox_add_footer_button(m, LV_SYMBOL_ENVELOPE " Email");
+    lv_obj_t* send = lv_msgbox_add_footer_button(m, LV_SYMBOL_UPLOAD " Send");
+    lv_obj_set_style_bg_color(send, C(0x1f5a3a), 0);
+    lv_obj_set_style_min_height(lv_msgbox_get_footer(m), 84, 0);
+    lv_obj_set_size(no, 150, 56);
+    lv_obj_set_size(mail, 170, 56);
+    lv_obj_set_size(send, 170, 56);
+    lv_obj_add_event_cb(no, onConfirmNo, LV_EVENT_CLICKED, nullptr);
+    lv_obj_add_event_cb(mail, onLogSyncMail, LV_EVENT_CLICKED, nullptr);
+    lv_obj_add_event_cb(send, onLogSyncSend, LV_EVENT_CLICKED, nullptr);
+}
 void onUndoDelete(lv_event_t*) {
     App::UiLogEntry e;
     int n = 0;
@@ -2317,6 +2350,9 @@ int aMailTicks = 0;
 void onAprsMsgMail(lv_event_t*) {
     if (!ui_mail_fn) { note("Email it from the web page"); return; }
     ui_mail_fn(aBox ? "aprsout" : "aprsin");
+    mailWatch();
+}
+void mailWatch() {
     aMailTicks = 0;
     if (!aMailTimer)
         aMailTimer = lv_timer_create([](lv_timer_t* t) {             // how the email goes, on the status line
