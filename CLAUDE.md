@@ -245,6 +245,8 @@ roadmap) and Claude Code on Wayne's PC (builds, flashing, crash lookups). Both p
   known. Seen only on the NANO boards (.103, .68). ELFs of 1.1.110 / 1.1.111 are in tools/monitor/elf (PC).
 - FYI (Wayne, 2026-12-29): a Raspberry Pi version (RigDeck-Surgace) may show up on the network; it might behave differently.
 
+- **1.1.114-beta released as Beta 2027-01-01 (PC session, ad3f247):** Xiegu X6200 named by its USB chip (CH342 1A86:55D2 at CI-V A4h, Radio::isX6200) and polled gently (0.5 s, frequency every 2 s, no 16 47 / 15 15): a user's X6200 on a 7B board stopped answering CAT for 66 s under the 5-a-second polling (the Pi polls every 2 s). Not yet seen with a real X6200. Idea for later (Wayne ok'd waiting): Settings, Radio, CAT polling Normal / Gentle. Not yet on Wayne's boards.
+
 ## Roadmap (not scheduled; build only when the need comes)
 - **RepeaterBook download for FM repeater mode (Wayne, 2026-12-23: "roadmap it. we can build later if the need
   comes").** Today repeaters come in by CHIRP CSV import only. RepeaterBook's API (since 2026-03-03) needs an
