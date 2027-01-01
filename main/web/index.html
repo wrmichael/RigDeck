@@ -227,7 +227,7 @@ table.imp th{color:var(--dim);font-weight:500}
       </div>
       <div class="pan hide" id="aprsPane">
         <h3>APRS <span id="aprsinfo" style="text-transform:none;letter-spacing:0"></span></h3>
-        <div class="row"><button id="aprsBeacon">Send position now</button><button id="aprsClear">Clear lists</button><span id="aprsNext" class="hint"></span></div>
+        <div class="row"><button id="aprsBeacon">Send position now</button><button id="aprsClear">Clear lists</button><button id="audSave" title="Writes the last minute of received audio to the card as a WAV file, to download or send">Save last minute of audio</button><button id="audShare" hidden title="Opens this device's share menu with the saved recording attached"><svg class="shic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5M5 12v8h14v-8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg> Share recording</button><span id="audMsg" class="hint"></span><span id="aprsNext" class="hint"></span></div>
         <div class="tblwrap"><table class="aprs"><thead><tr><th>Station</th><th>Type</th><th class="n">km</th><th class="n">Dir</th><th>Heard</th><th>Comment</th><th>Via</th><th></th></tr></thead><tbody id="aprsSt"></tbody></table></div>
         <h3 style="margin-top:10px">Messages</h3>
         <div class="row" style="margin-bottom:4px"><button id="mbIn" class="mbtab on">Inbox</button><button id="mbOut" class="mbtab">Outbox</button><button id="mbDelAll">Delete all</button><button id="mbMail">&#9993; Email</button><button id="mbShare" hidden title="Opens this device's share menu (Mail, Messages ...) with the messages of this box"><svg class="shic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5M5 12v8h14v-8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg> Share</button><span id="mbMsg" class="hint"></span></div>
@@ -1877,15 +1877,16 @@ async function loadConsoleLogs(){
     // Every file in RigDeck/logs on the card: console logs, APRS day files, anything else there.
     const sz=f=>f.size>=1e6?(f.size/1e6).toFixed(1)+" MB":Math.max(1,Math.round(f.size/1e3))+" kB";
     const link=(f,dn,label)=>`<a href="/consolelog?f=${encodeURIComponent(f.name)}&amp;as=${encodeURIComponent(dn)}" download="${esc(dn)}">${esc(label)}</a> (${sz(f)})`;
-    const con=[],aprs=[],other=[];
+    const con=[],aprs=[],aud=[],other=[];
     for(const f of j.files){
       let m;
       if((m=f.name.match(/^console_(\d{8})_(\d{4})\.txt$/)))con.push(link(f,dlName(m[1]+"-"+m[2],"console","txt"),m[1]+" "+m[2]));
       else if((m=f.name.match(/^aprs_(\d{8})\.txt$/)))aprs.push(link(f,dlName(m[1],"aprs","txt"),m[1]));
+      else if((m=f.name.match(/^rxaudio_(\d{8})_(\d{4})(\d\d)\.wav$/)))aud.push(link(f,dlName(m[1]+"-"+m[2],"rxaudio","wav"),m[1]+" "+m[2]+m[3]));
       else other.push(link(f,f.name,f.name));
     }
     const part=(t,a)=>a.length?`<div>${t} (newest first): ${a.join(", ")}</div>`:"";
-    el.innerHTML=part("Console logs",con)+part("APRS packets heard and sent",aprs)+part("Other files",other)+
+    el.innerHTML=part("Console logs",con)+part("APRS packets heard and sent",aprs)+part("Received audio (Save last minute of audio)",aud)+part("Other files",other)+
       `<button type="button" id="dvLogsR">Refresh</button>`;
     $("dvLogsR").onclick=loadConsoleLogs;
   }catch(e){ $("dvLogs").textContent=""; }
@@ -2060,8 +2061,12 @@ window.addEventListener("pagehide",()=>{if(TK.on)talkStop();});
 // text). On the secure page a box with one Share button opens the share menu (browsers need a tap for it).
 let shFile=null,shText=null;
 const shSecure=window.isSecureContext&&SECURE,shVisit=shSecure&&HP.act==="share",shW=HP.w||"log";
-const shName=w=>w==="aprsin"?"APRS inbox":w==="aprsout"?"APRS outbox":"current log";
+const shName=w=>w==="aprsin"?"APRS inbox":w==="aprsout"?"APRS outbox":w==="audio"?"audio recording":"current log";
+const shFileW=w=>w==="log"||w==="audio";          // shared as a file (the rest as text)
 async function shLoad(){
+  if(shW==="audio"){const f=HP.f||"";if(!/^rxaudio_\d{8}_\d{6}\.wav$/.test(f))throw new Error("no recording named");
+    const r=await fetch("/consolelog?f="+encodeURIComponent(f),{cache:"no-store"});if(!r.ok)throw new Error("not on the card");
+    const m=f.match(/(\d{8})_(\d{4})/);shFile=new File([await r.blob()],dlName(m[1]+"-"+m[2],"rxaudio","wav"),{type:"audio/wav"});return;}
   if(shW!=="log"){const j=await cmd("aprsmailtext",{box:shW==="aprsin"?"in":"out"});if(!j||!j.ok)throw new Error("no answer");
     if(!j.text)throw new Error("no messages in the box");shText=j.text;return;}
   const t=await (await fetch("/log.adi",{cache:"no-store"})).text();
@@ -2069,11 +2074,11 @@ async function shLoad(){
   shFile=new File([t],dlName(d.getUTCFullYear()+p(d.getUTCMonth()+1)+p(d.getUTCDate())+"-"+p(d.getUTCHours())+p(d.getUTCMinutes()),"current","adi"),{type:"text/plain"});}
 function shDone(){if(!shVisit)return;
   fetch("/api/https?stop=1",{method:"POST"}).catch(()=>{}).finally(()=>{location.href=`http://${location.hostname}/#${hashK()}`;});}
-async function shStart(w){                // the plain page: the board starts its secure page, which shares
-  const m=w==="log"?$("mlMsg"):$("mbMsg");m.textContent="Starting the secure page ...";
+async function shStart(w,extra){          // the plain page: the board starts its secure page, which shares
+  const m=w==="log"?$("mlMsg"):w==="audio"?$("audMsg"):$("mbMsg");m.textContent="Starting the secure page ...";
   try{const j=await(await fetch("/api/https?start=1",{method:"POST"})).json();
     if(!j.ok)throw new Error(j.err||"refused");
-    location.href=`https://${j.addr||location.hostname}/#share;w=${w}${hashK()}`;}
+    location.href=`https://${j.addr||location.hostname}/#share;w=${w}${extra||""}${hashK()}`;}
   catch(e){m.textContent="Could not start the secure page: "+(e.message||e);}}
 (function(){try{
   const can=!!(navigator.canShare&&navigator.canShare({files:[new File(["x"],"t.adi",{type:"text/plain"})]}));
@@ -2081,16 +2086,26 @@ async function shStart(w){                // the plain page: the board starts it
   const touch=matchMedia("(pointer:coarse)").matches;
   $("shCur").hidden=demo||!touch||(shSecure&&!can);$("mbShare").hidden=demo||!touch||(shSecure&&!navigator.share);
   if(shVisit){$("shBox").hidden=false;$("shWhat").textContent="Share the "+shName(shW);
-    const ok=shW==="log"?can:!!navigator.share;
+    const ok=shFileW(shW)?can:!!navigator.share;
     $("shMsg").textContent=ok?"Getting it ...":"This browser has no share menu.";$("shGo").disabled=true;
     if(ok)shLoad().then(()=>{$("shMsg").textContent="";$("shGo").disabled=false;}).catch(e=>{$("shMsg").textContent="Could not read it: "+(e.message||e);});}
 }catch(e){}})();
 $("shCur").onclick=()=>shStart("log");
 $("mbShare").onclick=()=>shStart(mbBox==="out"?"aprsout":"aprsin");
+// Save last minute of audio (APRS tab): the board writes rxaudio_YYYYMMDD_HHMMSS.wav into its log folder (listed with
+// the card's files under Device); the page offers it to download and, on a phone, to share.
+let audFile="";
+$("audSave").onclick=async()=>{const m=$("audMsg");m.textContent="Saving ...";
+  try{const j=await cmd("audsave");if(!j||!j.ok){m.textContent=(j&&j.err)||"No answer";return;}
+    audFile=j.file;const mt=audFile.match(/(\d{8})_(\d{4})/),dn=dlName(mt[1]+"-"+mt[2],"rxaudio","wav");
+    m.innerHTML=`Saved: <a href="/consolelog?f=${encodeURIComponent(audFile)}&amp;as=${encodeURIComponent(dn)}" download="${esc(dn)}">${esc(audFile)}</a>`;
+    $("audShare").hidden=demo||!matchMedia("(pointer:coarse)").matches;}
+  catch(e){m.textContent="Could not save: "+(e.message||e);}};
+$("audShare").onclick=()=>{if(audFile)shStart("audio",";f="+audFile);};
 $("shNo").onclick=()=>{$("shBox").hidden=true;shDone();};
 $("shGo").onclick=async()=>{
   try{
-    if(shW==="log"){if(!shFile)await shLoad();await navigator.share({files:[shFile],title:shFile.name});}
+    if(shFileW(shW)){if(!shFile)await shLoad();await navigator.share({files:[shFile],title:shFile.name});}
     else{if(!shText)await shLoad();await navigator.share({title:"RigDeck "+shName(shW),text:shText});}
     $("shBox").hidden=true;shDone();
   }catch(e){

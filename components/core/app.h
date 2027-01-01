@@ -84,6 +84,12 @@ public:
     // Listening on the web page: received audio, 12 kHz 8-bit mu-law, kept while someone reads it.
     // Copies what came after byte position `from` (or the last 0.3 s) into out; returns the end position.
     uint32_t audioRead(uint32_t from, std::vector<uint8_t>& out, size_t maxBytes);
+    // The last minute of receive audio, always kept (12 kHz, 16-bit, 1.4 MB in PSRAM): Save writes it to the card's
+    // log folder as rxaudio_YYYYMMDD_HHMMSS.wav (the decoders' own input: what APRS / FT8 were given). The source is
+    // the receiver APRS listens on (SUB while APRS runs there). Returns the file name, or "" with err set. Not on
+    // the audio task (it writes the card). Keeps the newest kRecFiles recordings.
+    std::string audioSave(std::string& err);
+    static const int kRecSec = 60, kRecFiles = 20;
     std::string command(const std::string& c, const std::map<std::string, std::string>& args);
     int64_t macroMs(const std::string& text) const;            // how long the radio's keyer takes to send a CW text
     std::string expandMacro(const std::string& macro, const std::string& call, const std::string& rst, const std::string& name = "") const;
@@ -349,6 +355,11 @@ private:
     int64_t slotLen() const { int m = mode_.load(); return m == DM_FT4 ? 7500 : m == DM_FT2 ? 3750 : 15000; }
     void ftxRx(const float* s, size_t n);
     void audioKeep(const float* s, size_t n);
+    void recKeep(const float* s, size_t n, bool sub);
+    std::mutex recMtx_;                             // the last minute of receive audio (audioSave)
+    std::vector<int16_t> rec_;
+    uint64_t recEnd_ = 0;
+    bool recNoRam_ = false;
     void syncSeq();
     void setMode(int m);
     void startTx(int gen);

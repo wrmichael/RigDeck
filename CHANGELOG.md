@@ -1,5 +1,8 @@
 # Changes
 
+## 1.1.117-beta
+- Save last minute of audio: RigDeck always keeps the last minute of received audio (what the decoders are given, from the receiver APRS listens on), and the button writes it to the card as a WAV file (RigDeck/logs/rxaudio_<date>_<time>.wav, 12 kHz, 16-bit; the newest 20 are kept). On the web page's APRS tab (with a download link, and Share on a phone) and on the touch screen's APRS screen; the files are also listed with the card's log files (Settings, Diagnostics). For packets that are heard but not read: a recording to send in and test the decoder with.
+
 ## 1.1.116-beta
 - APRS / packet receive reads weaker packets. Measured on a test bench (test/t_aprs_sens: noise and the tone tilt of FM receivers), it reads about 60 % more test packets than 1.1.115, and many more on de-emphasised audio, the usual FM receiver output: with 12 dB of tilt, where 1.1.115 read none. The slicer meant for de-emphasised audio leaned the wrong way; now seven slicers cover a wide tilt range, two of them following each tone's level separately. A steeper 900-2600 Hz filter in front, a shaped tone detector window, a steadier bit clock after a preamble, and a packet with one wrong tone is repaired (checked against its FCS and the AX.25 addresses). Plain noise still gives no packets (12 minutes tested).
 

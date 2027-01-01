@@ -756,6 +756,7 @@ void App::rxAudio48k(const int16_t* s, size_t n) {
         n -= chunk;
         spec_.feed(buf, n12);
         audioKeep(buf, n12);
+        recKeep(buf, n12, false);
         // The plain CW decoder runs beside the slotted modems: in FT-CW mode (listening on the
         // tapped tone) and whenever the radio itself is in CW (the SSB/CW logger page).
         bool cwDecRun = !txOn_.load() && mode_ != DM_PSK31 && mode_ != DM_APRS &&
@@ -821,6 +822,71 @@ void App::audioKeep(const float* s, size_t n) {
     if (aud_.size() != cap) aud_.assign(cap, 0xFF);
     for (size_t i = 0; i < n; i++) aud_[(audEnd_ + i) % cap] = muLaw(s[i] * 4.0f);   // decoder input sits low: lift it
     audEnd_ += (uint32_t)n;
+}
+
+void App::recKeep(const float* s, size_t n, bool sub) {
+    if (sub != (cfg.aprsSub && mode_ != DM_APRS)) return;          // only the receiver APRS listens on
+    std::lock_guard<std::mutex> lk(recMtx_);
+    const size_t cap = (size_t)kRecSec * 12000;
+    if (rec_.size() != cap) {
+        if (recNoRam_) return;
+        if (haveRam && !haveRam(cap * 2 + 2 * 1024 * 1024)) { recNoRam_ = true; return; }   // (asked once)
+        rec_.assign(cap, 0);
+        recEnd_ = 0;
+    }
+    for (size_t i = 0; i < n; i++) {
+        float v = s[i] * 32767.0f;
+        rec_[(size_t)((recEnd_ + i) % cap)] = (int16_t)(v > 32767.0f ? 32767 : v < -32767.0f ? -32767 : lrintf(v));
+    }
+    recEnd_ += n;
+}
+
+std::string App::audioSave(std::string& err) {
+    if (!logOnSd_) { err = "no microSD card"; return ""; }
+    const size_t cap = (size_t)kRecSec * 12000;
+    std::vector<int16_t> snap;
+    {   // copied in pieces so the audio task is never held for long: it writes past the newest sample, and the
+        // oldest pieces are copied first, long before it gets to them again
+        uint64_t end, have;
+        { std::lock_guard<std::mutex> lk(recMtx_); if (rec_.size() != cap || !recEnd_) { err = recNoRam_ ? "not enough memory for the recorder" : "no audio yet"; return ""; } end = recEnd_; }
+        have = end < cap ? end : cap;
+        snap.resize((size_t)have);
+        for (size_t c = 0; c < have; c += 16384) {
+            size_t m = have - c < 16384 ? (size_t)(have - c) : 16384;
+            std::lock_guard<std::mutex> lk(recMtx_);
+            for (size_t i = 0; i < m; i++) snap[c + i] = rec_[(size_t)((end - have + c + i) % cap)];
+        }
+    }
+    time_t t = (time_t)(clk::utcMs() / 1000);
+    struct tm tm;
+    gmtime_r(&t, &tm);
+    char name[40];
+    strftime(name, sizeof name, "rxaudio_%Y%m%d_%H%M%S.wav", &tm);
+    const std::string dir = textLogDir(), path = dir + "/" + name;
+    uint32_t bytes = (uint32_t)snap.size() * 2;
+    uint8_t h[44];
+    auto put32 = [&](int o, uint32_t v) { for (int k = 0; k < 4; k++) h[o + k] = (uint8_t)(v >> (8 * k)); };
+    auto put16 = [&](int o, uint16_t v) { h[o] = (uint8_t)v; h[o + 1] = (uint8_t)(v >> 8); };
+    memcpy(h, "RIFF", 4); put32(4, 36 + bytes); memcpy(h + 8, "WAVEfmt ", 8); put32(16, 16); put16(20, 1); put16(22, 1);
+    put32(24, 12000); put32(28, 24000); put16(32, 2); put16(34, 16); memcpy(h + 36, "data", 4); put32(40, bytes);
+    FILE* f = fopen(path.c_str(), "wb");
+    if (!f) { err = "could not write the card"; return ""; }
+    bool ok = fwrite(h, 1, sizeof h, f) == sizeof h;               // (fwrite only: see CLAUDE.md, File writing)
+    for (size_t c = 0; ok && c < snap.size(); c += 16384) {
+        size_t m = snap.size() - c < 16384 ? snap.size() - c : 16384;
+        ok = fwrite(snap.data() + c, 2, m, f) == m;
+    }
+    ok = fclose(f) == 0 && ok;
+    if (!ok) { remove(path.c_str()); err = "could not write the card"; return ""; }
+    std::vector<std::string> old;                                  // keep the newest kRecFiles
+    if (DIR* d = opendir(dir.c_str())) {
+        while (struct dirent* e = readdir(d)) { std::string n = e->d_name; if (n.rfind("rxaudio_", 0) == 0 && n.size() > 4 && n.compare(n.size() - 4, 4, ".wav") == 0) old.push_back(n); }
+        closedir(d);
+    }
+    std::sort(old.begin(), old.end());
+    for (size_t i = 0; i + kRecFiles < old.size(); i++) remove((dir + "/" + old[i]).c_str());
+    if (logFn) logFn(("Audio saved: " + std::string(name) + " (" + std::to_string(snap.size() / 12000) + " s)").c_str());
+    return name;
 }
 
 uint32_t App::audioRead(uint32_t from, std::vector<uint8_t>& out, size_t maxBytes) {
@@ -1747,6 +1813,7 @@ void App::rxAudioRight48k(const int16_t* s, size_t n) {
         size_t n12 = dec2_.process(s, chunk, buf);
         s += chunk;
         n -= chunk;
+        recKeep(buf, n12, true);
         std::vector<std::vector<uint8_t>> got;
         aprsDem2_.feed(buf, n12, got);
         if (got.empty()) continue;
@@ -3151,6 +3218,10 @@ static std::string settingsDiff(const Settings& cur, const std::map<std::string,
 static int parkProg(const std::string& tag);
 
 std::string App::command(const std::string& c, const std::map<std::string, std::string>& a) {
+    if (c == "audsave") {                                          // (web handler / touch screen, not the audio task)
+        std::string err, n = audioSave(err);
+        return n.empty() ? "{\"ok\":false,\"err\":" + jstr("Could not save the audio: " + err) + "}" : "{\"ok\":true,\"file\":" + jstr(n) + "}";
+    }
     if (c == "aprsmailtext") return "{\"ok\":true,\"text\":" + jstr(aprsMailText(arg(a, "box"))) + "}";   // (Share; takes mtx_)
     if (c == "bootask" && arg(a, "item") == "log") {                   // power-up question: start a new log?
         { std::lock_guard<std::mutex> lk(mtx_); askLog_ = false; }

@@ -287,7 +287,7 @@ static esp_err_t hFile(httpd_req_t* req) {
     FILE* fp = !path.empty() && isFile(path) ? fopen(path.c_str(), "rb") : nullptr;
     if (!fp) { httpd_resp_send_err(req, HTTPD_404_NOT_FOUND, "no such log"); return ESP_FAIL; }
     std::string ext = extOf(f);
-    httpd_resp_set_type(req, ext == ".txt" || ext == ".log" ? "text/plain" : "application/octet-stream");
+    httpd_resp_set_type(req, ext == ".txt" || ext == ".log" ? "text/plain" : ext == ".wav" ? "audio/wav" : "application/octet-stream");
     // The file keeps its name on the card; the page asks for the download name (RIGNAME-CALL-date-time-console.txt)
     // with ?as=, because a name in this header wins over the page's own download name. It keeps the file's extension.
     std::string name = f;

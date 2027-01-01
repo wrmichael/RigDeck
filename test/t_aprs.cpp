@@ -148,6 +148,53 @@ int main() {
     auto none = loop({}, 0.3f, 2.0f, 7);
     CHECK(none.empty());                                            // noise alone gives nothing
 
+    // --- Save last minute of audio (1.1.117): the app keeps what it heard; the WAV decodes to the same packets ---
+    {
+        mkdir("test/out", 0755);
+        mkdir("test/out/rec", 0755);
+        mkdir("test/out/rec/card", 0755);
+        mkdir("test/out/rec/card/logs", 0755);
+        remove("test/out/rec/settings.txt");
+        App app;
+        app.begin("test/out/rec", "test/out/rec/card");
+        app.usbAudio = true;
+        app.command("mode", {{"m", "APRS"}});
+        std::string err;
+        CHECK(app.audioSave(err).empty() && err == "no audio yet");
+        Frame a; a.src = "W9ABC-7"; a.dst = "APRS"; a.path = {"WIDE1-1"};
+        a.info = encodePosition(39.9, -86.0, '/', '>', "recorded", false);
+        AfskMod m;
+        m.start({encodeFrame(a)}, 48000, 300);
+        std::vector<int16_t> pcm(48000, 0);                          // 1 s of quiet first
+        while (!m.done()) pcm.push_back((int16_t)(8000 * m.next()));
+        for (int i = 0; i < 4800; i++) pcm.push_back(0);
+        for (size_t p = 0; p < pcm.size(); p += 480) app.rxAudio48k(pcm.data() + p, std::min<size_t>(480, pcm.size() - p));
+        std::string js = app.command("audsave", {});
+        CHECK(js.find("\"ok\":true") != std::string::npos && js.find("rxaudio_") != std::string::npos);
+        size_t q = js.find("rxaudio_");
+        std::string name = js.substr(q, js.find('"', q) - q);
+        FILE* f = fopen(("test/out/rec/card/logs/" + name).c_str(), "rb");
+        CHECK(f != nullptr);
+        if (f) {
+            std::vector<uint8_t> w;
+            uint8_t b[4096];
+            size_t k;
+            while ((k = fread(b, 1, sizeof b, f)) > 0) w.insert(w.end(), b, b + k);
+            fclose(f);
+            CHECK(w.size() > 44 && !memcmp(w.data(), "RIFF", 4) && !memcmp(w.data() + 36, "data", 4));
+            uint32_t rate = w[24] | w[25] << 8 | w[26] << 16 | (uint32_t)w[27] << 24;
+            size_t ns = (w.size() - 44) / 2;
+            CHECK(rate == 12000 && ns == pcm.size() / 4);              // all of it (under a minute), at 12 kHz
+            std::vector<float> x(ns);
+            for (size_t i = 0; i < ns; i++) x[i] = (int16_t)(w[44 + 2 * i] | w[45 + 2 * i] << 8) / 32767.0f;
+            AfskDemod d;                                               // the decoder reads the saved file again
+            std::vector<std::vector<uint8_t>> got;
+            for (size_t i = 0; i < ns; i += 240) d.feed(x.data() + i, std::min<size_t>(240, ns - i), got);
+            Frame g;
+            CHECK(got.size() == 1 && decodeFrame(got[0].data(), got[0].size(), g) && g.info == a.info);
+        }
+    }
+
     // --- through the App: receive a position and a message for us, see them in the state JSON ---
     {
         mkdir("test/out", 0755);

@@ -2478,6 +2478,14 @@ void onAprsTrail(lv_event_t*) {                                   // show / hide
     aRefresh();
 }
 void onAprsBeacon(lv_event_t*) { if (cmd("aprsbeacon")) note("APRS: position beacon queued"); }
+// The last minute of received audio to the card (App::audioSave): downloaded or shared from the web page's file list.
+void onAudSave(lv_event_t*) {
+    if (!g_app) return;
+    std::string r = g_app->command("audsave", {});
+    size_t p = r.find("\"file\":\"");
+    if (p != std::string::npos) note("Saved " + r.substr(p + 8, r.find('"', p + 8) - p - 8) + ": on the web page, Device, log files");
+    else if ((p = r.find("\"err\":\"")) != std::string::npos) note(r.substr(p + 7, r.find('"', p + 7) - p - 7));
+}
 void onAprsField(lv_event_t* e) {
     lv_obj_t* ta = (lv_obj_t*)lv_event_get_target(e);
     lv_keyboard_set_textarea(aKb, ta);
@@ -2598,6 +2606,8 @@ void buildAprsScreen() {
     lv_obj_set_style_text_font(lb, f16, 0);
     meterStrip(scrAprs, headH, stripH());
     aTabs = matrix(scrAprs, 10, headH + stripH() + 4, 400, 40, kAprsTabs, onAprsTab);
+    button(scrAprs, 418, headH + stripH() + 4, TALL ? W - 428 : 234, 40, "Save last minute of audio", onAudSave, &lb);
+    lv_obj_set_style_text_font(lb, f16, 0);
     lv_buttonmatrix_set_button_ctrl_all(aTabs, LV_BUTTONMATRIX_CTRL_CHECKABLE);
     lv_buttonmatrix_set_one_checked(aTabs, true);
 
