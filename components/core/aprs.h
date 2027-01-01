@@ -39,8 +39,23 @@ private:
     double phase_ = 0, sub_ = 0;
 };
 
-// Receive at 12 kHz: three slicers with different mark/space balance (FM radios tilt the audio),
+// Receive at 12 kHz: seven slicers with different mark/space balance (FM radios tilt the audio),
 // each with its own clock recovery and HDLC deframer. Good frames (FCS checked) come out once.
+#ifndef RD_AFSK_PED
+#define RD_AFSK_PED 0.5
+#endif
+#ifndef RD_AFSK_PULL
+#define RD_AFSK_PULL 0.3f
+#endif
+#ifndef RD_AFSK_PULL_LK
+#define RD_AFSK_PULL_LK 0.1f                    // after a real preamble: a steadier bit clock
+#endif
+#ifndef RD_AFSK_FIX
+#define RD_AFSK_FIX 1
+#endif
+#ifndef RD_AFSK_L
+#define RD_AFSK_L 16
+#endif
 class AfskDemod {
 public:
     AfskDemod();
@@ -55,6 +70,7 @@ private:
         int ones = 0;
         bool inFrame = false;
         std::vector<uint8_t> bytes;
+        std::vector<uint8_t> raw;               // the frame's bits after NRZI, for fixOne
         uint8_t cur = 0;
         int sinceFlag = 1000, flagRun = 0;      // bits since the last flag; flags in a row (a real preamble)
         bool pre = false;                       // this frame followed a real preamble (or a good frame)
@@ -64,14 +80,26 @@ private:
     static const int W = 10;                    // samples per bit at 12 kHz
     float hist_[W] = {};
     int hi_ = 0;
-    float mi_[W] = {}, mq_[W] = {}, si_[W] = {}, sq_[W] = {};
+    static const int L = RD_AFSK_L;             // correlator window, samples (shaped)
+    float mi_[L] = {}, mq_[L] = {}, si_[L] = {}, sq_[L] = {}, win_[L] = {};
     float smi_ = 0, smq_ = 0, ssi_ = 0, ssq_ = 0;
     int ph_ = 0;                                // position in the 60-sample mixer tables
-    float bp_[4] = {};                          // band-pass state
-    Slicer sl_[3];
+public:
+    struct Bq { float b0 = 1, b1 = 0, b2 = 0, a1 = 0, a2 = 0, z1 = 0, z2 = 0;
+                float step(float x) { float y = b0 * x + z1; z1 = b1 * x - a1 * y + z2; z2 = b2 * x - a2 * y; return y; } };
+private:
+    Bq bq_[4];                                  // band-pass 900-2600 Hz
+    float mPk_ = 0, mVl_ = 0, sPk_ = 0, sVl_ = 0;   // each tone's level, tracked (AGC per tone)
+    static const int kSlicers = 7;
+    Slicer sl_[kSlicers];
     int dcd_ = 0;
     std::vector<std::vector<uint8_t>> recent_;  // dedupe between slicers
     void bit(Slicer& s, int b, std::vector<std::vector<uint8_t>>& out);
+    bool fixOne(const std::vector<uint8_t>& raw, std::vector<uint8_t>& out);
+public:
+    int fixes_ = 0;                             // frames read only by fixing one tone (counted for the log)
+private:
+    int64_t samples_ = 0, fixAt_ = -1000;       // the last fix try (one per packet)
 };
 
 // --- APRS packets ---

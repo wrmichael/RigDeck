@@ -165,10 +165,27 @@ float AfskMod::next() {
 }
 
 // ---------------------------------------------------------------- demodulator
+// Each slicer compares mark power with space power times its balance: a balance above 1 makes up for a weak
+// 2200 Hz tone (de-emphasised audio, the usual FM receiver output: about 5 dB, 10 dB with two stages), below 1
+// for a strong one (pre-emphasised). Powers, so 4 dB of tone level is 2.5x. Until 1.1.115 there were three,
+// at 1, 0.5 and 2, and the one meant for de-emphasised audio leaned the wrong way: a 5 dB tilt halved the
+// noise it stood, 10 dB decoded nothing (t_aprs_sens; a user's IC-7100 heard packets RigDeck did not).
+// Biquad (RBJ cookbook), Butterworth Q, at 12 kHz.
+static void biq(AfskDemod::Bq& b, bool high, double f0) {
+    const double w = 2 * kPi * f0 / 12000.0, c = cos(w), al = sin(w) / (2 * 0.7071);
+    double b0 = high ? (1 + c) / 2 : (1 - c) / 2, b1 = high ? -(1 + c) : 1 - c, a0 = 1 + al, a1 = -2 * c, a2 = 1 - al;
+    b.b0 = (float)(b0 / a0); b.b1 = (float)(b1 / a0); b.b2 = (float)(b0 / a0); b.a1 = (float)(a1 / a0); b.a2 = (float)(a2 / a0);
+}
+
 AfskDemod::AfskDemod() {
-    sl_[0].balance = 1.0f;
-    sl_[1].balance = 0.5f;                                        // space (2200 Hz) weaker than mark: de-emphasised audio
-    sl_[2].balance = 2.0f;                                        // space stronger: pre-emphasised
+    // Band-pass 900-2600 Hz, 4th order each side: an FM receiver's de-emphasis leaves its noise mostly below 1 kHz
+    // (and pre-emphasis above 2.5 kHz), which leaked into the tone detectors through the old one-pole filters.
+    // The tone detectors' window: a raised cosine with a pedestal, over RD_AFSK_L samples. A flat one-bit window
+    // let the stronger tone leak into the other detector (1200 and 2200 Hz are 1000 Hz apart: no null there).
+    for (int j = 0; j < L; j++) win_[j] = (float)(RD_AFSK_PED + (1 - RD_AFSK_PED) * 0.5 * (1 - cos(2 * kPi * (j + 0.5) / L)));
+    biq(bq_[0], true, 900); biq(bq_[1], true, 900); biq(bq_[2], false, 2600); biq(bq_[3], false, 2600);
+    static const float bal[kSlicers] = {-1.0f, -1.25f, -0.8f, 1.0f, 6.3f, 40.0f, 0.16f};   // < 0: per-tone AGC (amplitude balance); else power balance
+    for (int i = 0; i < kSlicers; i++) sl_[i].balance = bal[i];
 }
 
 // The mixers' sines and cosines repeat every 60 samples at 12 kHz (1200 Hz: 6 cycles, 2200 Hz: 11 cycles), so they
@@ -189,24 +206,35 @@ static void mixTables() {
 void AfskDemod::feed(const float* s, size_t n, std::vector<std::vector<uint8_t>>& out) {
     mixTables();
     for (size_t k = 0; k < n; k++) {
+        samples_++;
         // Band-pass 900-2500 Hz (two one-pole sections: high-pass then low-pass) to drop hum and hiss.
         float x = s[k];
-        float hp = 0.82f * (bp_[1] + x - bp_[0]);
-        bp_[0] = x;
-        bp_[1] = hp;
-        bp_[2] += 0.75f * (hp - bp_[2]);
-        x = bp_[2];
+        for (int q = 0; q < 4; q++) x = bq_[q].step(x);
         if (++ph_ >= 60) ph_ = 0;                                    // both tones repeat every 60 samples
         float cm = s_cm[ph_], sm = s_sm[ph_], cs = s_cs[ph_], ss = s_ss[ph_];
         float a = x * cm, b = x * sm, c = x * cs, d = x * ss;
-        smi_ += a - mi_[hi_]; smq_ += b - mq_[hi_]; ssi_ += c - si_[hi_]; ssq_ += d - sq_[hi_];
         mi_[hi_] = a; mq_[hi_] = b; si_[hi_] = c; sq_[hi_] = d;
-        hi_ = (hi_ + 1) % W;
+        hi_ = (hi_ + 1) % L;
+        smi_ = smq_ = ssi_ = ssq_ = 0;
+        for (int j = 0, h = hi_; j < L; j++, h = h + 1 == L ? 0 : h + 1) {   // oldest to newest, shaped window
+            float w = win_[j];
+            smi_ += w * mi_[h]; smq_ += w * mq_[h]; ssi_ += w * si_[h]; ssq_ += w * sq_[h];
+        }
         float M = smi_ * smi_ + smq_ * smq_, S = ssi_ * ssi_ + ssq_ * ssq_;
+        // Each tone's amplitude against its own tracked peak and valley (Direwolf's way): a tilted channel gives both
+        // tones the same swing, whatever their levels.
+        float mA = sqrtf(M), sA = sqrtf(S);
+        auto track = [](float v, float& pk, float& vl) {
+            pk += (v > pk ? 0.4f : 0.0015f) * (v - pk);
+            vl += (v < vl ? 0.4f : 0.0015f) * (v - vl);
+        };
+        track(mA, mPk_, mVl_);
+        track(sA, sPk_, sVl_);
+        float mN = (mA - 0.5f * (mPk_ + mVl_)) / (mPk_ - mVl_ + 1e-6f), sN = (sA - 0.5f * (sPk_ + sVl_)) / (sPk_ - sVl_ + 1e-6f);
         if (dcd_ > 0) dcd_--;
         for (auto& sl : sl_) {
-            float dd = M - sl.balance * S;
-            if ((dd > 0) != (sl.lastD > 0)) sl.phase -= (sl.phase - 0.5f) * 0.3f;   // tone change: pull to mid-bit
+            float dd = sl.balance < 0 ? mN - sN * -sl.balance : M - sl.balance * S;
+            if ((dd > 0) != (sl.lastD > 0)) sl.phase -= (sl.phase - 0.5f) * (sl.pre ? RD_AFSK_PULL_LK : RD_AFSK_PULL);   // tone change: pull to mid-bit
             sl.lastD = dd;
             sl.phase += 1.0f / W;
             if (sl.phase >= 1.0f) {
@@ -221,8 +249,44 @@ void AfskDemod::feed(const float* s, size_t n, std::vector<std::vector<uint8_t>>
     }
 }
 
+// HDLC bits (after NRZI) between two flags, the closing flag's 8 bits last: destuffed into bytes. false if they
+// do not make whole bytes or hold a run of six 1s.
+static bool deframe(const std::vector<uint8_t>& bits, std::vector<uint8_t>& out) {
+    out.clear();
+    if (bits.size() < 8 + 17 * 8) return false;
+    int ones = 0, nb = 0;
+    uint8_t cur = 0;
+    for (size_t i = 0; i + 8 < bits.size() + 0 && i < bits.size() - 8; i++) {
+        int v = bits[i];
+        if (v) { if (++ones >= 6) return false; }
+        else { if (ones == 5) { ones = 0; continue; } ones = 0; }
+        cur = (uint8_t)((cur >> 1) | (v << 7));
+        if (++nb == 8) { nb = 0; out.push_back(cur); }
+    }
+    return nb == 0 && out.size() >= 17;
+}
+static bool fcsOk(const std::vector<uint8_t>& f) {
+    return f.size() >= 17 && fcs(f.data(), f.size() - 2) == (uint16_t)(f[f.size() - 2] | (f[f.size() - 1] << 8));
+}
+
+// A frame whose check failed after a real preamble: one tone decision wrong is the usual failure near the noise
+// floor. A wrong tone flips two NRZI bits in a row; each place is tried (Direwolf's "fix bits"). The result must
+// also read as an AX.25 frame with sane addresses: about one in 80 random tries passes a 16-bit check by chance.
+bool AfskDemod::fixOne(const std::vector<uint8_t>& raw, std::vector<uint8_t>& out) {
+    std::vector<uint8_t> t = raw;
+    const size_t n = raw.size() - 8;                              // not in the closing flag
+    for (size_t i = 0; i + 1 < n; i++) {
+        t[i] ^= 1; t[i + 1] ^= 1;
+        bool ok = deframe(t, out) && fcsOk(out);
+        t[i] ^= 1; t[i + 1] ^= 1;
+        if (ok) { Frame f; if (decodeFrame(out.data(), out.size(), f)) return true; }
+    }
+    return false;
+}
+
 void AfskDemod::bit(Slicer& s, int b, std::vector<std::vector<uint8_t>>& out) {
     if (s.sinceFlag < 1000) s.sinceFlag++;
+    if (s.inFrame && s.raw.size() < 340 * 10) s.raw.push_back((uint8_t)b);
     auto acc = [&](int v) {
         s.cur = (uint8_t)((s.cur >> 1) | (v << 7));
         if (++s.nbits == 8) {
@@ -235,15 +299,30 @@ void AfskDemod::bit(Slicer& s, int b, std::vector<std::vector<uint8_t>>& out) {
         }
     };
     if (b) {
-        if (++s.ones >= 7) { s.inFrame = false; s.bytes.clear(); s.ones = 7; s.pre = false; return; }   // abort / idle
+        if (++s.ones >= 7) { s.inFrame = false; s.bytes.clear(); s.raw.clear(); s.ones = 7; s.pre = false; return; }   // abort / idle
         acc(1);
         return;
     }
     if (s.ones == 6) {                                            // a flag: 0111 1110
         // The flag's first 0 and six 1s were taken as data: a whole frame leaves 7 extra bits.
+        bool good = false;
         if (s.inFrame && s.nbits == 7 && s.bytes.size() >= 17) {
             uint16_t c = fcs(s.bytes.data(), s.bytes.size() - 2);
-            if (c == (uint16_t)(s.bytes[s.bytes.size() - 2] | (s.bytes[s.bytes.size() - 1] << 8))) {
+            good = c == (uint16_t)(s.bytes[s.bytes.size() - 2] | (s.bytes[s.bytes.size() - 1] << 8));
+        }
+        // One try per packet across the slicers (they all end it within a few samples): the search is n^2 in the
+        // frame's bits, and this runs on the audio task.
+        if (!good && s.inFrame && s.pre && RD_AFSK_FIX && s.raw.size() >= 8 + 17 * 8 && samples_ - fixAt_ > 200) {
+            fixAt_ = samples_;
+            std::vector<uint8_t> fixed;
+            bool seen = false;                                    // another slicer already has it: no need
+            if (fixOne(s.raw, fixed)) {
+                for (const auto& r : recent_) if (r == fixed) seen = true;
+                if (!seen) { s.bytes = fixed; good = true; fixes_++; }
+            }
+        }
+        if (good) {
+            {
                 bool dup = false;
                 for (const auto& r : recent_) if (r == s.bytes) dup = true;
                 if (!dup) {
@@ -256,6 +335,7 @@ void AfskDemod::bit(Slicer& s, int b, std::vector<std::vector<uint8_t>>& out) {
         }
         s.inFrame = true;
         s.bytes.clear();
+        s.raw.clear();
         s.nbits = 0;
         s.cur = 0;
         s.ones = 0;

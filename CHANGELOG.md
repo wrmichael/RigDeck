@@ -1,5 +1,8 @@
 # Changes
 
+## 1.1.116-beta
+- APRS / packet receive reads weaker packets. Measured on a test bench (test/t_aprs_sens: noise and the tone tilt of FM receivers), it reads about 60 % more test packets than 1.1.115, and many more on de-emphasised audio, the usual FM receiver output: with 12 dB of tilt, where 1.1.115 read none. The slicer meant for de-emphasised audio leaned the wrong way; now seven slicers cover a wide tilt range, two of them following each tone's level separately. A steeper 900-2600 Hz filter in front, a shaped tone detector window, a steadier bit clock after a preamble, and a packet with one wrong tone is repaired (checked against its FCS and the AX.25 addresses). Plain noise still gives no packets (12 minutes tested).
+
 ## 1.1.115-beta
 - Web page, Settings, CW: **New set**, **Rename** and **Delete** for macro sets did nothing once the page had been open a moment (the page kept the settings only from its first update).
 - Touch screen, APRS: the status line no longer says "Radio is not in USB-D" when the radio is in FM-D, as APRS needs; it now warns when the radio is not in FM-D.
