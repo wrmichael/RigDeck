@@ -1980,7 +1980,12 @@ void rebuildTable() {
     if (rows.size() > maxRows) rows.erase(rows.begin(), rows.begin() + (rows.size() - maxRows));
     lv_table_set_row_count(table, (uint32_t)rows.size());
     for (size_t r = 0; r < rows.size(); r++)
-        for (int c = 0; c < 5; c++) lv_table_set_cell_value(table, (uint32_t)r, c, rows[r].c[c].c_str());
+        for (int c = 0; c < 5; c++) {
+            lv_table_set_cell_value(table, (uint32_t)r, c, rows[r].c[c].c_str());
+            // one line per decode: a message wider than its column is cut, not wrapped onto a second line
+            // (Bruce, 2027-01-01: one slot's line took two lines)
+            lv_table_set_cell_ctrl(table, (uint32_t)r, c, LV_TABLE_CELL_CTRL_TEXT_CROP);
+        }
     // Follow the newest line unless the operator touched the list in the last few seconds.
     if (lv_tick_elaps(lastTouchTick) > 8000) {
         lv_obj_update_layout(table);

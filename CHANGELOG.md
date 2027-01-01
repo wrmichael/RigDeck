@@ -1,5 +1,8 @@
 # Changes
 
+## 1.1.118-beta
+- Touch screen: a decode wider than the list's message column is cut at the edge instead of wrapping onto a second line.
+
 ## 1.1.117-beta
 - Save last minute of audio: RigDeck always keeps the last minute of received audio (what the decoders are given, from the receiver APRS listens on), and the button writes it to the card as a WAV file (RigDeck/logs/rxaudio_<date>_<time>.wav, 12 kHz, 16-bit; the newest 20 are kept). On the web page's APRS tab (with a download link, and Share on a phone) and on the touch screen's APRS screen; the files are also listed with the card's log files (Settings, Diagnostics). For packets that are heard but not read: a recording to send in and test the decoder with.
 
