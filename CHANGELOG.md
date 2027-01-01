@@ -1,5 +1,8 @@
 # Changes
 
+## 1.1.114-beta
+- Small changes to the FT8 / FT4 contact sequence.
+
 ## 1.1.113-beta
 - **Restart the picture** (touch screen: Settings, Device; upright, on the Orientation page; web page: Settings,
   Device): when the picture has slipped, starts the screen's feed again from the top without a restart. Logged.
