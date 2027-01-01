@@ -1,6 +1,11 @@
 # Changes
 
 ## 1.1.112-beta
+- **Settings could not be saved on a board whose memory was full.** A board that ran without a microSD card at
+  first kept its worked-before list in its own memory (1.7 MB of 1.9 MB); after a card was fitted the list moved
+  to the card but the old copy stayed, and "Could not save settings" followed. At start-up the old copy is now moved
+  to the card, or removed when the card has its own. "Could not save settings" now says which step failed and why,
+  and the start-up log lists large files left in the board's memory.
 - **Setting: Enable TX after a restart** (web page, Settings, FT8 contacts; off by default). When on, a board that had
   Enable TX on before a restart or an update turns it back on once the clock is set and the radio is connected
   (within 10 min). Kept on the card in RigDeck/txon.txt; whatever turned TX off before the restart keeps it off.

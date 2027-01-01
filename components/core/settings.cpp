@@ -4,6 +4,8 @@
 #include "qso.h"
 #include "aprs.h"
 #include "dxhours.h"
+#include <cerrno>
+#include <cstring>
 #include <cstdio>
 #include <cstdlib>
 #include <cctype>
@@ -451,16 +453,21 @@ bool Settings::load(const std::string& path) {
     return true;
 }
 
+std::string Settings::saveErr;
+
 bool Settings::save(const std::string& path) const {
+    auto fail = [&](const char* step) { saveErr = std::string(step) + ": " + strerror(errno); return false; };
+    saveErr.clear();
     std::string tmp = path + ".tmp";
     FILE* f = fopen(tmp.c_str(), "w");
-    if (!f) return false;
+    if (!f) return fail(("open " + tmp).c_str());
     std::string s = serialize(true);
     bool ok = fwrite(s.data(), 1, s.size(), f) == s.size();
-    ok = (fclose(f) == 0) && ok;
-    if (!ok) { remove(tmp.c_str()); return false; }
-    remove(path.c_str());                 // SPIFFS rename does not overwrite
-    return rename(tmp.c_str(), path.c_str()) == 0;
+    if (!ok) { int e = errno; fclose(f); remove(tmp.c_str()); errno = e; return fail(("write " + tmp).c_str()); }
+    if (fclose(f) != 0) { int e = errno; remove(tmp.c_str()); errno = e; return fail(("close " + tmp).c_str()); }
+    if (remove(path.c_str()) != 0 && errno != ENOENT) return fail(("remove " + path).c_str());   // SPIFFS rename does not overwrite
+    if (rename(tmp.c_str(), path.c_str()) != 0) return fail(("rename to " + path).c_str());
+    return true;
 }
 
 std::string Settings::asetName(int n) const {

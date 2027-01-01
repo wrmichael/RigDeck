@@ -103,6 +103,8 @@ uint64_t parseDialFreq(const std::string& text) {
 
 App::App() {}
 
+static long fileSize(const std::string& p);
+static bool moveInto(const std::string& src, const std::string& dst, bool adif);
 void App::begin(const std::string& dataDir, const std::string& logDir) {
     dir_ = dataDir;
     logOnSd_ = !logDir.empty() && logDir != dataDir;
@@ -110,6 +112,35 @@ void App::begin(const std::string& dataDir, const std::string& logDir) {
     if (logOnSd_) mkdir(logDir_.c_str(), 0777);
     moveOldTextLogs();
     freshSettings = !cfg.load(dir_ + "/settings.txt");
+    if (logOnSd_) {                                                // files left in the board's memory (it fills up: settings not saved)
+        std::string big;
+        long total = 0;
+        std::vector<std::string> wlOld;
+        if (DIR* dp = opendir(dir_.c_str())) {
+            while (struct dirent* e = readdir(dp)) {
+                std::string n = e->d_name;
+                size_t sl = n.rfind('/');
+                if (sl != std::string::npos) n = n.substr(sl + 1);
+                if (n.rfind("worked_", 0) == 0) { wlOld.push_back(n); continue; }
+                long sz = fileSize(dir_ + "/" + n);
+                total += sz;
+                if (sz >= 20000) big += (big.empty() ? "" : ", ") + n + " " + std::to_string(sz / 1000) + " kB";
+            }
+            closedir(dp);
+        }
+        // The shared worked-before list lives beside the log (on the card). A copy from before the card was fitted
+        // filled .103's memory (1.7 MB of 1.9 MB: settings could no longer be saved, 2027-01-01): move it to the
+        // card when the card has none, otherwise remove it.
+        for (auto& n : wlOld) {
+            std::string from = dir_ + "/" + n, to = logDir_ + "/" + n;
+            long sz = fileSize(from);
+            bool onCard = fileSize(to) > 0;
+            bool done = onCard ? remove(from.c_str()) == 0 : moveInto(from, to, false);
+            logLine("board memory: " + n + " (" + std::to_string(sz / 1000) + " kB) " +
+                    (done ? (onCard ? "removed, the card has its own copy" : "moved to the card") : "could not be moved"));
+        }
+        if (total >= 200000) logLine("board memory holds " + std::to_string(total / 1000) + " kB of files: " + big);
+    }
     {                                                              // Enable TX before the restart (Settings txKeep)
         char b[4] = {0};
         int fd = open((dir_ + "/txon.txt").c_str(), O_RDONLY);
@@ -4052,7 +4083,10 @@ std::string App::command(const std::string& c, const std::map<std::string, std::
         wlRefresh();
         radio.addr = (uint8_t)cfg.civAddr;
         syncSeq();
-        if (!cfg.save(dir_ + "/settings.txt")) return err("Could not save settings");
+        if (!cfg.save(dir_ + "/settings.txt")) {
+            logLine("settings not saved: " + Settings::saveErr);
+            return err("Could not save settings (" + Settings::saveErr + ")");
+        }
         logLine("settings saved: " + diff);
         if (keepChanged) {                                           // tracked calls on the card, or not
             if (cfg.aprsTrackKeep) trackedSave(); else remove(trackedPath().c_str());

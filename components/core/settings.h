@@ -207,6 +207,7 @@ struct Settings {
     std::string json() const;                                     // for the web UI (no passwords)
     bool load(const std::string& path);
     bool save(const std::string& path) const;
+    static std::string saveErr;           // why the last save failed (step and reason), for the operator
 };
 
 std::string upperTrim(const std::string& s);
