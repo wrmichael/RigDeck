@@ -202,8 +202,6 @@ roadmap) and Claude Code on Wayne's PC (builds, flashing, crash lookups). Both p
   .53 with underruns made on purpose (DMA suspended, test build RD_DSI_FLOOD): caught and restarted, no loop, no
   crash. NOT yet seen: that the picture comes back straight (needs eyes on the screen), and what overloads it in
   real use (CPU and AXI-GDMA memory floods did not). The mobile unit's log will show "fell behind" lines.
-- Open (seen 2026-12-27, not changed yet, ask Wayne): "Send log to" over UDP says "sent" while the home network is
-  not joined (the packet goes out the board's own hotspot); the contact is marked sent and "Send unsent" skips it.
 - **Next (Wayne, 2026-12-26): games in packet BBS mode.** Engines in firmware, games on the card (RigDeck/games):
   blackjack and video poker built in; Scott Adams .dat (ScottFree format) and Z-machine v3/v5/v8 story files that
   users copy on (RigDeck ships none); several players at once, SAVE/RESTORE per callsign on the card.

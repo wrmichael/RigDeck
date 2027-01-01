@@ -337,7 +337,7 @@ void drawArcDial(lv_layer_t* L, const lv_area_t& a, const Reading& r, float pos)
 }
 
 void drawLcd(lv_layer_t* L, const lv_area_t& a, const Reading& r) {
-    int w = lv_area_get_width(&a), h = lv_area_get_height(&a);
+    int h = lv_area_get_height(&a);
     // The LCD's backlight by value: green-grey as usual, amber or red when the reading calls for it.
     const uint32_t bg = r.zone == 2 ? 0xd9c27e : r.zone == 3 ? 0xe39a86 : 0xa9b99b, seg = 0x1b2618,
                    off = r.zone == 2 ? 0xc9b06c : r.zone == 3 ? 0xd38876 : 0x9aab8c;
