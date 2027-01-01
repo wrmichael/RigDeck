@@ -225,6 +225,12 @@ roadmap) and Claude Code on Wayne's PC (builds, flashing, crash lookups). Both p
   told the audio is 6 kHz). JTTY = DM_JTTY, web page only (components/core/jtty.*: the Pi's source grammar, tones and
   golden vectors; JttyRx listens +-100 Hz around jttyFreq_ (lowest tone) at 1/4-symbol steps; frames gated by
   fit + 2 x sync >= 40, tuned in test/t_jtty on 30 min of noise). Neither tried on the air yet. Not yet on any board.
+- **1.1.113-beta released as Beta 2027-01-01 (PC session, f613112): the mobile unit's picture slipped again
+  (upright, 1.1.111, a flash just before; not understood).** dsi_guard.c now logs the feed's frame-start offset
+  (VSYNC + DMA SAR; in step 0..4 rows on .53), jumps, and a "screen feed (1 min)" line; Restart the picture button
+  (touch Settings, Device / Orientation header; web Settings, Device). Guess to check in the mobile unit's log: the
+  flash is a guard restart after an underrun, and the restart itself leaves the picture offset. On .53; Wayne
+  updates the mobile unit in the field.
 - **1.1.112-beta released as Beta 2027-01-01 (PC session, 9f6fb9c):** FT2/JTTY, X6200 CAT, multi-answer double call
   fixed, stuck USB sound stops TX, txKeep (Enable TX after a restart; on at .53 .94 .68 .103), settings save errors
   say why (.103's SPIFFS was full with an old worked_AC9HP.txt; begin() now moves/removes it). On .53 .94 .68 .103
