@@ -108,6 +108,7 @@ public:
     struct UiState {
         std::string rigName;                         // "RigDeck name" (Settings), shown on the screen
         std::string updVer, updCh;                   // a newer release to offer ("" none, or closed for this one)
+        std::string otaUpd;                          // firmware update progress / result ("" none yet)
         int64_t utc = 0;
         bool clkOk = false, ser = false, aud = false, civ = false, ptt = false;
         bool txEn = false, txOn = false, tune = false, wd = false, rf = false;   // rf: TX off after USB drops while transmitting
@@ -324,6 +325,9 @@ public:
     void setWifiChip(const std::string& ver, const std::string& upd);
     void setWifiChipUpd(const std::string& upd);
     void setOtaStatus(const std::string& msg);         // RigDeck firmware update progress / result
+    // Install latest Stable / Beta from the RigDeck site, downloaded by the board itself (touch screen; command
+    // "otanet", ch=stable|beta). Set by the platform; false with err when it cannot start.
+    bool (*otaNetFn)(bool beta, std::string& err) = nullptr;
     std::string otaInfo;                               // set before begin(): which flash slot is running
     void note(const std::string& msg);                 // status line message from platform code
     StaStatus staStatus();

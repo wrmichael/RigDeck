@@ -3218,6 +3218,12 @@ static std::string settingsDiff(const Settings& cur, const std::map<std::string,
 static int parkProg(const std::string& tag);
 
 std::string App::command(const std::string& c, const std::map<std::string, std::string>& a) {
+    if (c == "otanet") {                                           // Install latest from the internet (board downloads)
+        std::string err;
+        if (!otaNetFn) err = "not on this build";
+        else if (otaNetFn(arg(a, "ch") == "beta", err)) return "{\"ok\":true}";
+        return "{\"ok\":false,\"err\":" + jstr("Could not start the update: " + err) + "}";
+    }
     if (c == "audsave") {                                          // (web handler / touch screen, not the audio task)
         std::string err, n = audioSave(err);
         return n.empty() ? "{\"ok\":false,\"err\":" + jstr("Could not save the audio: " + err) + "}" : "{\"ok\":true,\"file\":" + jstr(n) + "}";
@@ -4297,6 +4303,7 @@ void App::uiState(UiState& u) {
     { std::string up = usbProblemText(); u.status = memFail ? "Not enough RAM for the decoder" : !up.empty() ? up : status_; }
     u.net = netInfo_; u.call = cfg.call; u.myGrid = cfg.grid; u.rigName = cfg.rigName;
     if (ver::offer(fwVersion, relStable_, relBeta_, betaNoticeOn(), u.updVer, u.updCh) && u.updVer == cfg.updSeen) { u.updVer.clear(); u.updCh.clear(); }
+    u.otaUpd = otaUpd_;
     u.logSd = logOnSd_; u.sdIn = logOnSd_; u.station = station_; u.sdInfo = sdInfo;
     u.intTotal = intTotal_; u.intUsed = intUsed_; u.sdTotal = sdTotal_; u.sdUsed = sdUsed_; u.left = left_;
     u.bright = cfg.bright; u.contrast = cfg.contrast;

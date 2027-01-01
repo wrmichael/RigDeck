@@ -442,6 +442,7 @@ lv_obj_t* scrLogEdit = nullptr;
 void confirm(const char* title, const std::string& text, const char* action, const char* command,
              const std::map<std::string, std::string>& args = {});
 void onShareLog(lv_event_t*);
+void onFwMenu(lv_event_t*);
 void onConfirmNo(lv_event_t*) {
     if (g_confirm.box) lv_msgbox_close(g_confirm.box);
     g_confirm.box = nullptr;
@@ -1939,6 +1940,7 @@ void buildSettingsScreen() {
         lv_obj_add_event_cb(sLogin, onLogin, LV_EVENT_VALUE_CHANGED, nullptr);
         sLoginL = label(pg, 86, Y(530, 932), f20, TXT, "Secure login (web page)");
         swLabel(sLoginL);
+        button(pg, Y(580, 0), Y(580, 992), TALL ? pw : 220, 52, LV_SYMBOL_DOWNLOAD " Update firmware", onFwMenu, nullptr);
     }
 
     sKb = lv_keyboard_create(scrSettings);
@@ -2764,12 +2766,47 @@ void buildAprsScreen() {
 
 // "Update available" notice (baby blue, on top of every screen) when the board has seen a newer release.
 lv_obj_t *updBox = nullptr, *updLbl = nullptr;
-std::string updShown;
+std::string updShown, updChShown, updProg;
+// Install latest from the internet (1.1.118): the board downloads the release itself (ota.cpp, command "otanet").
+void fwAsk(bool beta) {
+    confirm(beta ? "Install latest Beta" : "Install latest Stable",
+            std::string("RigDeck downloads the latest ") + (beta ? "Beta" : "Stable") + " from the RigDeck site and installs it.\n"
+            "It stops transmitting and restarts when done (about 2 minutes). If the new version does not start, the board goes back to this one.",
+            "Install", "otanet", {{"ch", beta ? "beta" : "stable"}});
+}
+lv_obj_t* fwBox = nullptr;
+void onFwPick(lv_event_t* e) {
+    intptr_t v = (intptr_t)lv_event_get_user_data(e);
+    if (fwBox) lv_msgbox_close(fwBox);
+    fwBox = nullptr;
+    if (v) fwAsk(v == 2);
+}
+void onFwMenu(lv_event_t*) {
+    if (fwBox) return;
+    fwBox = lv_msgbox_create(nullptr);
+    lv_obj_set_width(fwBox, TALL ? 560 : 620);
+    lv_obj_set_style_text_font(fwBox, &lv_font_montserrat_20, 0);
+    lv_msgbox_add_title(fwBox, "Update firmware");
+    lv_msgbox_add_text(fwBox, (std::string("This is RigDeck ") + g_app->fwVersion + ". Install the latest release from the RigDeck site "
+                               "(needs Wi-Fi with internet). Progress shows on the status line.").c_str());
+    const char* names[3] = {"Cancel", "Latest Stable", "Latest Beta"};
+    for (intptr_t i = 0; i < 3; i++) {
+        lv_obj_t* b = lv_msgbox_add_footer_button(fwBox, names[i]);
+        lv_obj_add_event_cb(b, onFwPick, LV_EVENT_CLICKED, (void*)i);
+    }
+    lv_obj_set_style_min_height(lv_msgbox_get_footer(fwBox), 84, 0);
+    lv_obj_center(fwBox);
+}
+void onUpdInstall(lv_event_t*) { fwAsk(updChShown == "beta"); }
 void onUpdOk(lv_event_t*) {
     if (!updShown.empty()) cmd("set", {{"updSeen", updShown}});
     if (updBox) lv_obj_add_flag(updBox, LV_OBJ_FLAG_HIDDEN);
 }
 void updNotice(const App::UiState& s) {
+    if (updBox && updLbl && !lv_obj_has_flag(updBox, LV_OBJ_FLAG_HIDDEN) && s.otaUpd != updProg) {   // install progress in the box
+        updProg = s.otaUpd;
+        if (!updProg.empty() && (updProg.rfind("Updat", 0) == 0 || updProg.find("installed") != std::string::npos)) lv_label_set_text(updLbl, updProg.c_str());
+    }
     if (s.updVer.empty()) {
         if (updBox && !lv_obj_has_flag(updBox, LV_OBJ_FLAG_HIDDEN)) lv_obj_add_flag(updBox, LV_OBJ_FLAG_HIDDEN);
         updShown.clear();
@@ -2798,12 +2835,15 @@ void updNotice(const App::UiState& s) {
         lv_obj_set_width(updLbl, uw - 170);
         lv_label_set_long_mode(updLbl, LV_LABEL_LONG_MODE_WRAP);
         lv_obj_set_pos(updLbl, 18, 14);
-        lv_obj_t* b = button(updBox, uw - 130, uh - 66, 110, 50, "OK", onUpdOk);
+        lv_obj_t* b = button(updBox, uw - 130, uh - 66, 110, 50, "Later", onUpdOk);
         lv_obj_set_style_bg_color(b, C(0x1f5f8b), 0);
+        b = button(updBox, uw - 130, 12, 110, 50, "Install", onUpdInstall);
+        lv_obj_set_style_bg_color(b, C(0x1f6b45), 0);
     }
     char t[240];
-    snprintf(t, sizeof t, "Update available: RigDeck %s (%s)\nYou have %s. Install it on the web page: Settings, Device, Install latest %s.",
-             s.updVer.c_str(), s.updCh == "beta" ? "Beta" : "Stable", g_app->fwVersion.c_str(), s.updCh == "beta" ? "Beta" : "Stable");
+    updChShown = s.updCh;
+    snprintf(t, sizeof t, "Update available: RigDeck %s (%s)\nYou have %s. Install downloads it and restarts (about 2 minutes).",
+             s.updVer.c_str(), s.updCh == "beta" ? "Beta" : "Stable", g_app->fwVersion.c_str());
     lv_label_set_text(updLbl, t);
     lv_obj_remove_flag(updBox, LV_OBJ_FLAG_HIDDEN);
 }

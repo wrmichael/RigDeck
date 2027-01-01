@@ -25,6 +25,7 @@
 #include "psa/crypto.h"
 #include "esp_rom_crc.h"
 #include "esp_timer.h"
+#include "mapfile.h"
 
 static const char* TAG = "ota";
 static App* s_app;
@@ -333,7 +334,104 @@ static void validTask(void*) {
     vTaskDelete(nullptr);
 }
 
+// ---- Install latest from the internet, by the board itself (touch screen, 1.1.118) --------------------------
+// The web page's "Install latest" has the browser download the file and send it in pieces; the touch screen has no
+// browser, so here the board reads the release's manifest on the RigDeck site and downloads the image itself, into
+// the update slot as it arrives. Same checks as an upload: header, whole-image check (esp_ota_end), trial start.
+static bool s_netBeta = false;
+static void netFail(const std::string& why) {
+    ESP_LOGW(TAG, "install from the internet: %s", why.c_str());
+    s_app->setOtaStatus("Update failed: " + why + ". RigDeck keeps its current firmware.");
+}
+static void netTask(void*) {
+    struct Done { ~Done() { s_busy = false; } } done;
+    const std::string base = std::string("https://wrmichael.github.io/RigDeck/") + RIGDECK_SITE_DIR + (s_netBeta ? "" : "stable/");
+    const char* ch = s_netBeta ? "Beta" : "Stable";
+    s_app->setOtaStatus(std::string("Update: asking the RigDeck site for the latest ") + ch + " ...");
+    std::string js;
+    std::string e = web_get(base + "manifest.json", [&](const char* p, int n, int64_t) { js.append(p, n); return js.size() < 8192; });
+    auto field = [&](const char* key) {
+        size_t a = js.find(std::string("\"") + key + "\"");
+        size_t q1 = a == std::string::npos ? a : js.find('"', js.find(':', a) + 1);
+        size_t q2 = q1 == std::string::npos ? q1 : js.find('"', q1 + 1);
+        return q2 == std::string::npos ? std::string() : js.substr(q1 + 1, q2 - q1 - 1);
+    };
+    std::string ver = e.empty() ? field("version") : "", path = e.empty() ? field("path") : "";
+    if (!e.empty()) { netFail(e); vTaskDelete(nullptr); return; }
+    if (ver.empty() || path.empty() || path.find("..") != std::string::npos) { netFail("the site's release list could not be read"); vTaskDelete(nullptr); return; }
+    const esp_partition_t* part = esp_ota_get_next_update_partition(nullptr);
+    if (!part) { netFail("this board has no update slot yet (install once over USB)"); vTaskDelete(nullptr); return; }
+    ESP_LOGI(TAG, "install from the internet: %s %s, %s", ch, ver.c_str(), (base + path).c_str());
+    s_app->setOtaStatus("Update: downloading RigDeck " + ver + " ...");
+    // Internal RAM on purpose (flash writes from external RAM go through extra copying).
+    uint8_t* buf = (uint8_t*)heap_caps_malloc(kChunk, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+    if (!buf) { netFail("not enough memory"); vTaskDelete(nullptr); return; }
+    esp_ota_handle_t h = 0;
+    bool begun = false;
+    size_t pos = 0, skip = 0, fill = 0, written = 0;
+    int lastPct = -1;
+    std::string bad;
+    auto flush = [&]() -> bool {
+        if (!fill) return true;
+        if (!begun) {
+            std::string v;
+            bad = checkHeader(buf, v);
+            if (!bad.empty()) return false;
+            s_app->command("halt", {{"why", "update"}});                   // stop transmitting: the update takes a minute
+            csAbort();                                                  // an unfinished piecewise update holds the slot
+            esp_err_t r = esp_ota_begin(part, OTA_WITH_SEQUENTIAL_WRITES, &h);
+            if (r != ESP_OK) { bad = std::string("could not start the update (") + esp_err_to_name(r) + ")"; return false; }
+            begun = true;
+        }
+        if (esp_ota_write(h, buf, fill) != ESP_OK) { bad = "writing the flash failed"; return false; }
+        written += fill;
+        fill = 0;
+        return true;
+    };
+    e = web_get(base + path, [&](const char* p, int n, int64_t len) {
+        if (pos == 0 && n > 0 && (uint8_t)p[0] != ESP_IMAGE_HEADER_MAGIC) skip = kMergedAppOffset;   // complete flasher image
+        for (int i = 0; i < n; i++, pos++) {
+            if (pos < skip) continue;
+            buf[fill++] = (uint8_t)p[i];
+            if (fill == kChunk && !flush()) return false;
+        }
+        if (len > 0) {
+            int pct = (int)(pos * 100 / (size_t)len);
+            if (pct / 5 != lastPct / 5) { lastPct = pct; s_app->setOtaStatus("Updating RigDeck to " + ver + ": " + std::to_string(pct) + " %"); }
+        }
+        return pos <= kMergedAppOffset + part->size;
+    }, 30000);
+    if (e.empty() && !flush()) e = "stopped";
+    heap_caps_free(buf);
+    if (!e.empty()) {
+        if (begun) esp_ota_abort(h);
+        netFail(!bad.empty() ? bad : e);
+        vTaskDelete(nullptr);
+        return;
+    }
+    if (!begun) { netFail("the download was empty"); vTaskDelete(nullptr); return; }
+    esp_err_t r = esp_ota_end(h);                                       // checks the whole image (segments and SHA-256)
+    if (r != ESP_OK) { netFail(std::string("the image did not pass the final check (") + esp_err_to_name(r) + ")"); vTaskDelete(nullptr); return; }
+    if (esp_ota_set_boot_partition(part) != ESP_OK) { netFail("could not switch to the new firmware"); vTaskDelete(nullptr); return; }
+    ESP_LOGI(TAG, "install from the internet: %s complete (%u bytes)", ver.c_str(), (unsigned)written);
+    s_app->setOtaStatus("RigDeck " + ver + " installed. Restarting now.");
+    xTaskCreate(restartTask, "otarst", 3072, nullptr, 2, nullptr);
+    vTaskDelete(nullptr);
+}
+
+// Starts the download (App::otaNetFn, command "otanet"); false with err if it cannot start.
+static bool otaNet(bool beta, std::string& err) {
+    if (s_app->staStatus().state != "connected") { err = "RigDeck is not on a Wi-Fi network with internet"; return false; }
+    if (!esp_ota_get_next_update_partition(nullptr)) { err = "this board has no update slot yet (install once over USB)"; return false; }
+    if (s_busy.exchange(true)) { err = "an update is already running"; return false; }
+    s_netBeta = beta;
+    // Internal stack: it writes the flash (a flash write from a PSRAM stack asserts). TLS needs the room.
+    if (xTaskCreate(netTask, "otanet", 12288, nullptr, 3, nullptr) != pdPASS) { s_busy = false; err = "not enough memory to start"; return false; }
+    return true;
+}
+
 void ota_start(App& app) {
+    app.otaNetFn = otaNet;
     s_app = &app;
     const esp_partition_t* run = esp_ota_get_running_partition();
     const esp_partition_t* next = esp_ota_get_next_update_partition(nullptr);
