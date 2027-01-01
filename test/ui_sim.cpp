@@ -15,6 +15,7 @@
 SpaceWx spacewx_get() { SpaceWx w; w.ok = true; w.sfi = 132; w.kp = 1.0f; w.gotUtc = 0; return w; }
 void spacewx_refresh(App&) {}
 extern "C" void stallwd_beat(int) {}              // the board's stall detector: nothing to watch here
+extern "C" bool dsi_guard_resync_by_hand(const char*) { return true; }   // the screen feed guard: nothing to restart here
 #include <cstdio>
 #include <cstring>
 #include <random>

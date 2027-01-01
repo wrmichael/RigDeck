@@ -122,7 +122,7 @@ static esp_err_t upload(httpd_req_t* req) {
     if (!bad.empty()) return reply(req, false, bad + " Nothing was changed.");
     ESP_LOGI(TAG, "update to %s, %u bytes, into %s", ver.c_str(), (unsigned)appLen, part->label);
 
-    s_app->command("halt", {});                       // stop transmitting: the update takes a minute
+    s_app->command("halt", {{"why", "update"}});                       // stop transmitting: the update takes a minute
     s_app->setOtaStatus("Preparing (erasing the update slot)...");
     // an update sent in pieces that never finished still holds the slot (.53, 2026-12-30: every whole-file update
     // refused, ESP_ERR_OTA_ALREADY_IN_PROGRESS, until a restart): this newer update replaces it
@@ -262,7 +262,7 @@ static esp_err_t chunk(httpd_req_t* req) {
                                      "with the browser flasher over USB; after that, updates work from here.");
         if (total > s_cs.part->size) return reply(req, false, "That image is too big for the update slot.");
         ESP_LOGI(TAG, "update to %s, %u bytes in pieces, into %s", s_cs.ver.c_str(), (unsigned)total, s_cs.part->label);
-        s_app->command("halt", {});
+        s_app->command("halt", {{"why", "update"}});
         s_app->setOtaStatus("Preparing (erasing the update slot)...");
         if (esp_ota_begin(s_cs.part, OTA_WITH_SEQUENTIAL_WRITES, &s_cs.h) != ESP_OK)
             return reply(req, false, "Could not start the update. Nothing was changed.");

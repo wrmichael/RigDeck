@@ -1,5 +1,15 @@
 # Changes
 
+## 1.1.113-beta
+- **Restart the picture** (touch screen: Settings, Device; upright, on the Orientation page; web page: Settings,
+  Device): when the picture has slipped, starts the screen's feed again from the top without a restart. Logged.
+- **The screen's feed is watched every frame** (the mobile unit's picture slipped, upright, with a flash first):
+  at each frame start the board notes where the feed is reading in the picture; a jump is logged at once ("the
+  screen's feed moved ..."), and once a minute a "screen feed" line gives the frames, that position's range, the
+  bridge's buffer, every kind of screen interrupt, underruns and restarts.
+- **Enable TX after a restart now also works after an update.** An update (and the Restart command) stops
+  transmitting first, and that was remembered as Enable TX off.
+
 ## 1.1.112-beta
 - **Settings could not be saved on a board whose memory was full.** A board that ran without a microSD card at
   first kept its worked-before list in its own memory (1.7 MB of 1.9 MB); after a card was fitted the list moved

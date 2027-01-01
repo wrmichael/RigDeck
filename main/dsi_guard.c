@@ -11,6 +11,8 @@
 // place; (2) the bridge's interrupt is watched (esp_intr_alloc is wrapped, -Wl,--wrap, main/CMakeLists.txt) and
 // each underrun counted; (3) after an underrun the feed is started again from the top of the frame (dsi_guard_resync).
 #include <string.h>
+#include <limits.h>
+#include <stdio.h>
 #include "sdkconfig.h"
 #include "esp_log.h"
 #include "esp_attr.h"
@@ -26,6 +28,7 @@
 #include "esp_private/dw_gdma.h"
 #include "hal/mipi_dsi_brg_ll.h"
 #include "hal/axi_icm_ll.h"
+#include "soc/dw_gdma_struct.h"
 #include "soc/soc_caps.h"
 #include "dsi_guard.h"
 
@@ -63,14 +66,49 @@ static volatile bool s_inResync;          // underruns while the feed is being r
 static volatile uint32_t s_resyncUnderruns;
 static uint32_t s_handled;
 static uint32_t s_resyncs;
+static uint32_t s_byHand;
+static volatile TickType_t s_quietUntil;   // just restarted: the first frames' offsets are its own
 static bool s_qos;
 bool s_auto = true;                       // restart the feed by itself after an underrun
 
+// Where the feed is at the start of each frame (2027-01-01, the mobile unit's picture shifted with no underrun
+// logged): at the bridge's VSYNC the DMA's read address is taken as an offset into the frame buffer it is reading.
+// In step, that offset is about the same at every frame; a picture that slipped shows up as a jump.
+static int s_ch = -1;                     // the feed's DMA channel number
+static volatile uint32_t s_irqBits[8];    // every bridge interrupt, by bit
+static volatile uint32_t s_vsyncs;
+static volatile int32_t s_posMin = INT32_MAX, s_posMax = INT32_MIN, s_posLast = -1;   // since the last look (250 ms)
+static volatile int32_t s_minMin = INT32_MAX, s_minMax = INT32_MIN;                 // since the last minute line
+static volatile uint32_t s_fifoMin = UINT32_MAX, s_fifoMax;
+static volatile uint8_t s_posFb;
+
 static void IRAM_ATTR guard_isr(void* arg)
 {
-    if (mipi_dsi_brg_ll_get_interrupt_status(&MIPI_DSI_BRIDGE) & MIPI_DSI_BRG_LL_EVENT_UNDERRUN) {
+    uint32_t st = mipi_dsi_brg_ll_get_interrupt_status(&MIPI_DSI_BRIDGE);
+    for (int b = 0; b < 8; b++) if (st & (1u << b)) s_irqBits[b]++;
+    if (st & MIPI_DSI_BRG_LL_EVENT_UNDERRUN) {
         if (s_inResync) s_resyncUnderruns++;
         else s_underruns++;
+    }
+    if ((st & MIPI_DSI_BRG_LL_EVENT_VSYNC) && s_ch >= 0 && s_dpi) {
+        s_vsyncs++;
+        const dpi_view_t* p = (const dpi_view_t*)s_dpi;
+        uint32_t sar = DW_GDMA.ch[s_ch].sar0.val;
+        int32_t pos = -1;
+        for (int i = 0; i < p->num_fbs && i < DPI_FB_MAX; i++) {
+            uint32_t fb = (uint32_t)(uintptr_t)p->fbs[i];
+            if (fb && sar >= fb && sar < fb + p->fb_size) { pos = (int32_t)(sar - fb); s_posFb = (uint8_t)i; break; }
+        }
+        if (pos >= 0) {
+            s_posLast = pos;
+            if (pos < s_posMin) s_posMin = pos;
+            if (pos > s_posMax) s_posMax = pos;
+            if (pos < s_minMin) s_minMin = pos;
+            if (pos > s_minMax) s_minMax = pos;
+        }
+        uint32_t f = mipi_dsi_brg_ll_get_fifo_depth(&MIPI_DSI_BRIDGE);
+        if (f < s_fifoMin) s_fifoMin = f;
+        if (f > s_fifoMax) s_fifoMax = f;
     }
     mipi_dsi_bridge_isr_handler(arg);
 }
@@ -120,6 +158,7 @@ bool dsi_guard_resync(void)
     mipi_dsi_brg_ll_enable_dpi_output(brg, true);
     mipi_dsi_brg_ll_update_dpi_config(brg);
     vTaskDelay(pdMS_TO_TICKS(60));
+    s_quietUntil = xTaskGetTickCount() + pdMS_TO_TICKS(1000);
     s_inResync = false;
     s_resyncs++;
     return true;
@@ -147,21 +186,97 @@ void dsi_guard_poll(void)
              ok ? "picture started again from the top" : "could not restart it");
 }
 
+// One frame-buffer row, for telling a slip from jitter.
+static int32_t rowBytes(void)
+{
+    const dpi_view_t* p = (const dpi_view_t*)s_dpi;
+    return p && p->h_pixels ? (int32_t)(p->h_pixels * (p->bits_per_pixel / 8)) : 2048;
+}
+
+// Every 250 ms: a jump of the frame-start offset is logged at once (at most once a minute),
+// and once a minute a summary line.
+static void guard_watch(void)
+{
+    static int ticks;
+    static int64_t lastJump = -60;
+    static uint32_t lastBits[8], lastV;
+    int32_t lo = s_posMin, hi = s_posMax;
+    s_posMin = INT32_MAX; s_posMax = INT32_MIN;
+    int64_t now = (int64_t)(xTaskGetTickCount() / configTICK_RATE_HZ);
+    int32_t row = rowBytes();
+    // in step it wanders 0..4 rows (DMA bursts, the bridge's FIFO; .53, 2027-01-01): a jump is 16 rows or more
+    if (hi >= lo && hi - lo >= 16 * row && now >= 15 && now - lastJump >= 60 && !s_inResync &&
+        (int32_t)(xTaskGetTickCount() - s_quietUntil) >= 0) {
+        lastJump = now;
+        ESP_LOGW(TAG, "the screen's feed moved within a quarter second: at frame start it read %ld..%ld (%ld..%ld rows "
+                 "into the frame), underruns %u", (long)lo, (long)hi, (long)(lo / row), (long)(hi / row), (unsigned)s_underruns);
+    }
+    if (++ticks < 240) return;
+    ticks = 0;
+    char bits[96] = "";
+    int n = 0;
+    for (int b = 0; b < 8; b++) {
+        uint32_t d = s_irqBits[b] - lastBits[b];
+        lastBits[b] = s_irqBits[b];
+        if (d) n += snprintf(bits + n, sizeof bits - n, "%sbit%d %u", n ? ", " : "", b, (unsigned)d);
+        if (n >= (int)sizeof bits) break;
+    }
+    uint32_t v = s_vsyncs - lastV;
+    lastV = s_vsyncs;
+    int32_t mlo = s_minMin, mhi = s_minMax;
+    s_minMin = INT32_MAX; s_minMax = INT32_MIN;
+    uint32_t flo = s_fifoMin, fhi = s_fifoMax;
+    s_fifoMin = UINT32_MAX; s_fifoMax = 0;
+    if (mhi >= mlo)
+        ESP_LOGI(TAG, "screen feed (1 min): %u frames, frame start at %ld..%ld (row %ld..%ld, last %ld, buffer %u), "
+                 "bridge FIFO %u..%u, interrupts %s, underruns %u, restarts %u (%u by hand)", (unsigned)v, (long)mlo,
+                 (long)mhi, (long)(mlo / row), (long)(mhi / row), (long)s_posLast, (unsigned)s_posFb, (unsigned)flo,
+                 (unsigned)fhi, n ? bits : "none", (unsigned)s_underruns, (unsigned)s_resyncs, (unsigned)s_byHand);
+    else
+        ESP_LOGI(TAG, "screen feed (1 min): %u frames, frame start not seen, interrupts %s, underruns %u, restarts %u",
+                 (unsigned)v, n ? bits : "none", (unsigned)s_underruns, (unsigned)s_resyncs);
+}
+
+// "Restart the picture" (touch screen Settings, Device, Orientation; web page Settings, Device): the operator saw it
+// shifted. Done by the guard's own task (not the touch screen's or the web server's), within 250 ms.
+static const char* volatile s_handReq;
+bool dsi_guard_resync_by_hand(const char* from)
+{
+    s_handReq = from;
+    return s_dpi != NULL;
+}
+static void resync_by_hand(void)
+{
+    const char* from = s_handReq;
+    if (!from) return;
+    s_handReq = NULL;
+    s_byHand++;
+    bool ok = dsi_guard_resync();
+    ESP_LOGW(TAG, "picture restarted by hand (%s): %s; frame start last at %ld, underruns %u", from,
+             ok ? "done" : "could not", (long)s_posLast, (unsigned)s_underruns);
+}
+
 static void guard_task(void* arg)
 {
     for (;;) {
         vTaskDelay(pdMS_TO_TICKS(250));
         dsi_guard_poll();
+        guard_watch();
+        resync_by_hand();
     }
 }
 
 void dsi_guard_start(void)
 {
     dsi_guard_qos(true);
+    const dpi_view_t* p = (const dpi_view_t*)s_dpi;
+    int ch = -1;
+    if (p && p->dma_chan && dw_gdma_channel_get_id(p->dma_chan, &ch) == ESP_OK) s_ch = ch;
+    mipi_dsi_brg_ll_enable_interrupt(&MIPI_DSI_BRIDGE, MIPI_DSI_BRG_LL_EVENT_VSYNC, true);   // frame starts, for the watch
     // stack in PSRAM: internal memory is short on the 7B boards; this task only reads and writes the display's
     // registers (no flash writes)
     xTaskCreatePinnedToCoreWithCaps(guard_task, "dsiguard", 3072, NULL, 3, NULL, 1, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
-    ESP_LOGI(TAG, "video feed watched (%s), memory priority for the screen on", s_dpi ? "found" : "NOT found");
+    ESP_LOGI(TAG, "video feed watched (%s, DMA channel %d), memory priority for the screen on", s_dpi ? "found" : "NOT found", s_ch);
 }
 
 #ifdef RD_DSI_FLOOD

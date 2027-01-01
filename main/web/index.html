@@ -813,6 +813,7 @@ table.imp th{color:var(--dim);font-weight:500}
       <label for="dvContrast">Screen contrast</label><span><input type="range" id="dvContrast" min="50" max="150" style="width:220px;vertical-align:middle"> <span id="dvContrastV"></span></span>
     </div>
     <p class="hint">Brightness changes at once. Contrast (100 % = normal) applies after a restart.</p>
+    <div class="row"><button type="button" id="dvPic">Restart the picture</button> <span class="hint">7-inch screen board only: when the picture has slipped (rolled up, wrapped round), this starts it again from the top without a restart. Each use is written in the log.</span></div>
     <div class="form">
       <label for="s_spkRadio">Radio audio on the board's speaker</label><select id="s_spkRadio"><option value="0">Off</option><option value="1">On (muted while transmitting)</option></select>
       <label for="s_spkVol">Speaker volume (0 - 100)</label><input id="s_spkVol" type="number" min="0" max="100" style="width:80px">
@@ -2097,6 +2098,7 @@ $("shGo").onclick=async()=>{
 };
 // Screenshot: the board sends the touch screen as a 16-bit BMP (/screenshot.bmp, 7-inch boards only); the page
 // turns it into a PNG (a fraction of the size) and downloads it.
+$("dvPic").onclick=async()=>{const j=await cmd("dsi",{op:"resync"});if(j&&j.underruns!==undefined)banner("Picture started again from the top");};
 $("dgShot").onclick=async()=>{
   const m=$("dgShotMsg"),b=$("dgShot");m.textContent="Taking the screenshot ...";b.disabled=true;
   try{

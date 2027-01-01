@@ -1231,6 +1231,7 @@ void App::txKeepTick(int64_t mono) {
         }
         return;                                                    // the file keeps "on" until then
     }
+    if (mono < txKeepHoldUntil_) return;                           // restarting / updating: keep what was before
     int st = seq.txEnabled ? 1 : 0;
     if (st == txKeepState_) return;
     txKeepState_ = st;
@@ -3344,6 +3345,8 @@ std::string App::command(const std::string& c, const std::map<std::string, std::
         return ok();
     }
     if (c == "halt") {
+        // an update stops transmitting first (ota.cpp, why=update): Enable TX as it was is what comes back after it
+        if (arg(a, "why") == "update") txKeepHoldUntil_ = clk::monoMs() + 10 * 60000;
         seq.halt();
         tuneReq_ = false;
         pskPending_.clear();
@@ -4114,6 +4117,7 @@ std::string App::command(const std::string& c, const std::map<std::string, std::
         return std::string("{\"ok\":true,\"restart\":") + jbool(wifiChanged) + (warn.empty() ? "" : ",\"warn\":" + jstr(warn)) + "}";
     }
     if (c == "reboot") {
+        txKeepHoldUntil_ = clk::monoMs() + 10 * 60000;            // Enable TX as it was comes back after the restart
         if (txState_ == ST_TX) haltReq_ = true;
         seq.txEnabled = false;
         rebootReq = true;

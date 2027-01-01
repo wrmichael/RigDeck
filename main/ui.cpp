@@ -4,6 +4,7 @@
 // through App::uiState/uiDecodes/uiSpectrum (read) and App::command (the same commands the web
 // page sends), so the screen and the web page can be used side by side.
 #include "stallwd.h"
+#include "dsi_guard.h"
 #include "ui.h"
 #include "app.h"
 #include "lvgl.h"
@@ -138,7 +139,8 @@ void buildTrainerScreen();                        // CW trainer (ui_trainer.inc)
 void refreshTrainer();
 void onOpenTrainer(lv_event_t*);
 void onOpenStyle(lv_event_t*);                       // ui_style.inc: the Display style screen
-void onOpenOrient(lv_event_t*);                      // ui_style.inc: Settings, Device, Orientation
+void onOpenOrient(lv_event_t*);
+void onPicRestart(lv_event_t*);                       // ui_style.inc: the picture slipped: start the feed again                      // ui_style.inc: Settings, Device, Orientation
 void radioPanelBuild(lv_obj_t* scr, int y);         // ui_style.inc: Radio page levels and meters
 void radioPanelRefresh(const App::UiState& s);
 lv_obj_t* spkButton(lv_obj_t* parent, int x, int y, int w, int h);   // speaker switch (radio audio on the board's speaker)
@@ -1913,6 +1915,7 @@ void buildSettingsScreen() {
         button(pg, Y(280, 0), Y(356, 592), TALL ? bw2 : 300, 52, LV_SYMBOL_SD_CARD " Format microSD card", onSdFormat, nullptr, 0x9a2a2a);
         button(pg, Y(600, 0), Y(356, 654), TALL ? bw2 : 250, 52, LV_SYMBOL_IMAGE " Display style", onOpenStyle, nullptr);   // themes, meters, knobs
         button(pg, 0, Y(580, 716), TALL ? bw2 : 250, 52, LV_SYMBOL_LOOP " Orientation", onOpenOrient, nullptr);   // which way the board stands
+        if (!TALL) button(pg, 270, 580, 290, 52, LV_SYMBOL_REFRESH " Restart the picture", onPicRestart, nullptr);   // upright: on the Orientation page
         auto swLabel = [&](lv_obj_t* l) { if (TALL) { lv_obj_set_width(l, pw - 86); lv_label_set_long_mode(l, LV_LABEL_LONG_MODE_WRAP); } };
         sConsole = lv_switch_create(pg);
         lv_obj_set_pos(sConsole, 0, Y(428, 792));

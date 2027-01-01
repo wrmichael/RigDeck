@@ -901,6 +901,9 @@ void onOrPick(lv_event_t* e) {
     orMark();
     confirm("Orientation", (std::string(kOrName[i]) + ": the picture turns after a restart.\nRestart now?").c_str(), "Restart", "reboot");
 }
+// The picture slipped (rolled up, wrapped round): start the screen's feed again from the top (dsi_guard.c), logged.
+// A tap lands where the button really is, whatever the picture shows.
+void onPicRestart(lv_event_t*) { dsi_guard_resync_by_hand("touch screen"); }
 void onCloseOrient(lv_event_t*) { lv_screen_load(scrSettings ? scrSettings : scrMain); }
 // The board as it stands: bezel, the screen with RigDeck on it (always upright: that is the point), and the two USB
 // cables leaving from one edge (side: 0 left, 1 right, 2 top, 3 bottom). x, y, w, h: the bezel.
@@ -949,6 +952,7 @@ void buildOrientScreen() {
     lv_obj_t* head = box(scrOrient, 0, 0, W, 64, PAN);
     button(head, 10, 8, 104, 48, LV_SYMBOL_LEFT " Back", onCloseOrient);
     label(head, 128, 18, f20, AMB, "Orientation");
+    if (TALL) button(head, W - 250, 8, 240, 48, LV_SYMBOL_REFRESH " Restart picture", onPicRestart, nullptr);
     if (!TALL) label(head, 300, 20, f16, DIM, "Which way the board stands: tap the picture that matches.");
     // four cards: in a row when wide, two by two when upright
     const int cols = TALL ? 2 : 4, gap = 12, cw = (W - 20 - gap * (cols - 1)) / cols, ch = TALL ? 400 : 430;

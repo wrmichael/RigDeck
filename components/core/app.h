@@ -580,6 +580,7 @@ private:
     void pwrTick(int64_t mono);
     void txKeepTick(int64_t mono);                  // Settings txKeep: Enable TX back on after a restart
     int txKeepState_ = -1;                          // Enable TX as last written to txon.txt
+    int64_t txKeepHoldUntil_ = 0;                   // a restart or update has begun: TX turned off for it is not remembered
     bool txKeepPending_ = false;
     int64_t txKeepUntil_ = 0;
     CwSynth cwSynth_;
