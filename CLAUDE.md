@@ -225,6 +225,10 @@ roadmap) and Claude Code on Wayne's PC (builds, flashing, crash lookups). Both p
   told the audio is 6 kHz). JTTY = DM_JTTY, web page only (components/core/jtty.*: the Pi's source grammar, tones and
   golden vectors; JttyRx listens +-100 Hz around jttyFreq_ (lowest tone) at 1/4-symbol steps; frames gated by
   fit + 2 x sync >= 40, tuned in test/t_jtty on 30 min of noise). Neither tried on the air yet. Not yet on any board.
+- **1.1.112-beta released as Beta 2027-01-01 (PC session, 9f6fb9c):** FT2/JTTY, X6200 CAT, multi-answer double call
+  fixed, stuck USB sound stops TX, txKeep (Enable TX after a restart; on at .53 .94 .68 .103), settings save errors
+  say why (.103's SPIFFS was full with an old worked_AC9HP.txt; begin() now moves/removes it). On .53 .94 .68 .103
+  (the 7B boards run 43d7b5f's build, the NANOs 4032119). The mobile unit: Wayne updates it himself.
 - **Open: .89 (x5105, 7B board, 1.1.110-beta) froze 2026-12-29 between 11:09:14 and about 11:10 UTC**, after 21 h:
   grey screen (Wayne), card log and network stopped, the stall detector did not restart it. Wayne unplugged it (13:20 UTC),
   so no crash record. Memory steady before it, no error lines. Its start after the unplug says "software restart (3)",
