@@ -459,6 +459,8 @@ static bool tryPort(uint8_t dev, const PortType& pt, uint8_t iface, const Probe*
             s_civIface = iface;
             s_civKind = pt.kind;
             s_civVid = pt.vid;
+            radio.usbPort = (uint32_t)pt.vid << 16 | pt.pid;
+            if (pr.proto == RP_CIV && radio.usbPort == 0x1A8655D2u) ESP_LOGI(TAG, "CI-V address %02Xh on a WCH CH342: Xiegu X6200", pr.addr);
             s_app->usbSerial = true;
             char b[48];
             snprintf(b, sizeof b, "%d,%u,%u,%u,%u", pr.proto, (unsigned)pr.addr, (unsigned)pr.baud, (unsigned)pt.vid, (unsigned)iface);

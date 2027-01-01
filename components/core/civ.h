@@ -53,6 +53,7 @@ int civWidthIdx(int hz, int mode);
 class Radio {
 public:
     std::atomic<int> proto{RP_CIV};
+    std::atomic<uint32_t> usbPort{0};   // VID << 16 | PID of the USB serial chip the CAT port is on (0: not known)
     void setProto(int p);                              // also forgets everything learned from the previous radio
     const char* modelName() const;
     std::string firmware() { std::lock_guard<std::mutex> lk(mtx_); return fw_; }

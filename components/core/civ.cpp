@@ -485,7 +485,10 @@ const char* Radio::modelName() const {
         case 23: return "TS-590SG";
         default: return "Kenwood";
         }
-    default: return civModelName(addr);
+    default:
+        // The Xiegu X6200 answers at the IC-705's CI-V address; its DEV port is a WCH CH342 (1A86:55D2), the IC-705's is Icom's own.
+        if (addr == 0xA4 && usbPort.load() == 0x1A8655D2u) return "X6200";
+        return civModelName(addr);
     }
 }
 
