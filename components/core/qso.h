@@ -87,6 +87,9 @@ public:
     std::string compose(int n) const;
 
     void callStation(const std::string& call, const std::string& grid, int snr, int parity);
+    // Manual with several at once: a station tapped while a contact is under way runs beside it (same slot, room
+    // left). False: not taken that way (the caller works it as the main contact, as before).
+    bool tapExtra(const ParsedMsg& p, int snr, int parity, bool reply);
     void respondTo(const ParsedMsg& p, int snr, int parity);       // a message addressed to us
     void startCq();
     void nextQso();                                                // the operator starts the next QSO (POTA mode)
@@ -108,6 +111,8 @@ public:
         int64_t qsoStart = 0;
     };
     int multiN = 1;                                                // 1 = off
+    bool cqRun = false;                                            // the main contact came from our CQ (Manual: callers taken several at once)
+    bool manualHold = false;                                       // Manual: the main contact ended, extras still running
     std::vector<Extra> extra;
     // Messages for this slot: the main one (if any) first, then the extras; slot[] = 0 main, else the offset slot (1..3).
     bool nextTxAll(int parity, std::vector<std::string>& texts, std::vector<int>& slots);
@@ -115,6 +120,8 @@ public:
     std::string composeExtra(const Extra& x) const;
 
 private:
+    bool inExtra_ = false;                                        // runExtra is running an extra's exchange
+    void manualDone();                                            // Manual: last extra done -> TX on stand-by
     struct Cand { const Decode* d; ParsedMsg p; };
     void swapIn(Extra& x);                                        // exchange x with the main contact's fields
     bool runExtra(Extra& x, const std::function<void()>& f);       // f on x's fields; false = x has ended

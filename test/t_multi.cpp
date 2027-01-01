@@ -176,6 +176,53 @@ int main() {
             CHECK(h.dxCall == "K1AAA" && h.extra.empty());
         }
 
+    // Manual, several at once (2027-01-01): after our own CQ, callers are taken several at once; TX goes on stand-by
+    // only when the last contact is done.
+    {
+        Sequencer m;
+        std::vector<QsoLog> ml;
+        m.myCall = "AC9HP"; m.myGrid = "EM69"; m.opMode = 0; m.cqParity = 0; m.maxRetries = 3; m.multiN = 3;
+        m.now = [] { return t; };
+        m.onLog = [&](const QsoLog& l) { ml.push_back(l); };
+        m.txEnabled = true;
+        m.startCq();
+        std::vector<std::string> mt; std::vector<int> ms;
+        CHECK(m.nextTxAll(0, mt, ms) && mt.size() == 1);
+        m.txDoneAll(ms);
+        m.onDecodes(dec({"AC9HP K1AAA FN42", "AC9HP K2BBB FN31", "AC9HP K3CCC FM29"}), 1);
+        CHECK(m.dxCall == "K1AAA" && m.extra.size() == 2);
+        CHECK(m.nextTxAll(0, mt, ms) && mt.size() == 3);
+        m.txDoneAll(ms);
+        // K1AAA finishes first; K2BBB and K3CCC are slower
+        m.onDecodes(dec({"AC9HP K1AAA R-10"}), 1);
+        CHECK(m.nextTxAll(0, mt, ms) && has(mt, "K1AAA AC9HP RR73"));
+        m.txDoneAll(ms);
+        CHECK(ml.size() == 1 && m.dxCall.empty() && m.extra.size() == 2 && m.txEnabled);   // TX on: two still going
+        m.onDecodes(dec({"AC9HP K4DDD EM73"}), 1);                                           // no new contact on its own
+        CHECK(m.dxCall.empty() && m.extra.size() == 2);
+        m.onDecodes(dec({"AC9HP K2BBB R-11", "AC9HP K3CCC R-12"}), 1);
+        CHECK(m.nextTxAll(0, mt, ms) && has(mt, "K2BBB AC9HP RR73") && has(mt, "K3CCC AC9HP RR73"));
+        m.txDoneAll(ms);
+        CHECK(ml.size() == 3 && m.extra.empty() && !m.txEnabled);                             // all done: stand-by
+
+        // A contact tapped in Manual (not from our CQ): callers are not taken on their own, but a station tapped
+        // while it runs is worked beside it.
+        m.txEnabled = true;
+        m.callStation("W1AW", "FN31", -3, 0);                      // their CQ in the even slot: we send odd
+        CHECK(m.txParity == 1 && !m.cqRun);
+        m.onDecodes(dec({"AC9HP K5EEE EM12"}), 0);                 // a caller while we call W1AW: not taken on its own
+        CHECK(m.dxCall == "W1AW" && m.extra.empty());
+        ParsedMsg p;
+        CHECK(parseMsg("CQ K6FFF CM97", p));
+        CHECK(m.tapExtra(p, -8, 0, false) && m.extra.size() == 1 && m.extra[0].dxCall == "K6FFF");
+        CHECK(m.dxCall == "W1AW");
+        ParsedMsg p2;
+        CHECK(parseMsg("CQ K7GGG DN40", p2));
+        CHECK(!m.tapExtra(p2, -9, 1, false));                      // other slot: not beside W1AW
+        m.opMode = 1;
+        CHECK(!m.tapExtra(p2, -9, 0, false));                      // only in Manual
+    }
+
     printf("t_multi: %d checks, %d failed\n", checks, fails);
     return fails ? 1 : 0;
 }

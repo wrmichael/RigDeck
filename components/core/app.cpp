@@ -3386,7 +3386,9 @@ std::string App::command(const std::string& c, const std::map<std::string, std::
             if (!parseMsg(sstr(d.text), p) || p.from.empty() || p.from == cfg.call) return err("Nothing to call in that message");
             syncSeq();
             if (seq.blocked(p.from)) return err(p.from + " is on your do-not-work list (Settings, Choosing stations)");
-            if (p.to == cfg.call && p.kind != K_OTHER && p.kind != K_CQ) seq.respondTo(p, d.snr, d.parity);
+            bool reply = p.to == cfg.call && p.kind != K_OTHER && p.kind != K_CQ;
+            if (seq.tapExtra(p, d.snr, d.parity, reply)) { status("Also working " + p.from); return ok(); }
+            if (reply) seq.respondTo(p, d.snr, d.parity);
             else seq.callStation(p.from, (p.kind == K_CQ || p.kind == K_GRID) ? p.grid : "", d.snr, d.parity);
             if (clk::valid()) seq.txEnabled = true;
             watchdogTripped_ = false;

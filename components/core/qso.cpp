@@ -105,6 +105,8 @@ void Sequencer::setOpMode(int m) {
 void Sequencer::startCq() {
     clearQso();
     waitNext = false;
+    cqRun = true;
+    manualHold = false;
     txMsg = 6;
     txParity = cqParity;
     retries = 0;
@@ -129,6 +131,7 @@ void Sequencer::nextQso() {
 
 void Sequencer::callStation(const std::string& call, const std::string& grid, int snr, int parity) {
     waitNext = false;
+    if (!inExtra_) { cqRun = false; manualHold = false; }
     dxCall = call;
     dxGrid = grid;
     rptSent = snr;
@@ -143,6 +146,7 @@ void Sequencer::callStation(const std::string& call, const std::string& grid, in
 
 void Sequencer::respondTo(const ParsedMsg& p, int snr, int parity) {
     waitNext = false;
+    if (!inExtra_) manualHold = false;
     bool same = (p.from == dxCall);
     if (!same) {
         dxCall = p.from;
@@ -211,7 +215,32 @@ void Sequencer::finish() {
     if (autoStop && (opMode == 1 || opMode == 2)) { txEnabled = false; return; }               // dead man's switch
     if (confirmEach && (opMode == 1 || opMode == 2) && txEnabled) { waitNext = true; return; }   // POTA mode
     if (opMode == 1 && txEnabled) { txMsg = 6; txParity = cqParity; }
-    else if (opMode == 0) txEnabled = false;                      // manual: one QSO, then stand by
+    else if (opMode == 0) {                                        // manual: one QSO, then stand by
+        if (inExtra_) return;                                      // (an extra ending: the main contact decides)
+        if (!extra.empty()) manualHold = true;                     // ... once the ones beside it are done too
+        else txEnabled = false;
+    }
+}
+
+// Manual, several at once: the main contact ended while extras ran on; the last one done puts TX on stand-by.
+void Sequencer::manualDone() {
+    if (manualHold && extra.empty() && dxCall.empty()) { manualHold = false; txEnabled = false; }
+}
+
+bool Sequencer::tapExtra(const ParsedMsg& p, int snr, int parity, bool reply) {
+    if (opMode != 0 || multiN < 2 || !txEnabled || autoStop) return false;
+    if (dxCall.empty() || txMsg < 1 || txMsg > 5 || p.from == dxCall) return false;   // nothing under way: as before
+    if (txParity != 1 - parity || (int)extra.size() >= multiN - 1) return false;
+    for (const auto& x : extra) if (x.dxCall == p.from || x.txParity != txParity) return false;
+    Extra x;
+    for (int s = 1; s <= 3; s++)
+        if (std::none_of(extra.begin(), extra.end(), [&](const Extra& e) { return e.slot == s; })) { x.slot = s; break; }
+    bool ok = runExtra(x, [&] {
+        if (reply) respondTo(p, snr, parity);
+        else callStation(p.from, (p.kind == K_CQ || p.kind == K_GRID) ? p.grid : "", snr, parity);
+    });
+    if (ok) extra.push_back(x);
+    return ok;
 }
 
 void Sequencer::txDone() {
@@ -302,7 +331,8 @@ void Sequencer::onDecodes(const std::vector<Decode>& list, int parity) {
         for (const auto& c : v) if (!best || better(c, *best)) best = &c;
         return best;
     };
-    bool multi = multiN > 1 && (opMode == 1 || opMode == 2) && txEnabled && !autoStop;
+    bool multi = multiN > 1 && txEnabled && !autoStop;
+    const bool takeNew = opMode != 0 || cqRun;                     // Manual: new callers only after our own CQ
     if (!multi) extra.clear();
     auto owned = [&](const std::string& c) {
         return std::any_of(extra.begin(), extra.end(), [&](const Extra& x) { return x.dxCall == c; });
@@ -310,7 +340,7 @@ void Sequencer::onDecodes(const std::vector<Decode>& list, int parity) {
     bool hunt = multi && opMode == 2;
     if (forMe) {
         respondTo(forMeP, forMe->snr, parity);
-        if (multi) feedExtras(callers, parity, "");
+        if (multi) feedExtras(callers, parity, "", takeNew);
         if (hunt) huntExtras(cqs, parity);
         return;
     }
@@ -321,18 +351,19 @@ void Sequencer::onDecodes(const std::vector<Decode>& list, int parity) {
         return;
     }
     bool freeToAnswer = dxCall.empty() || txMsg == 6 || txMsg == 0;
-    if (freeToAnswer && txEnabled) {
+    if (freeToAnswer && txEnabled && !manualHold) {             // (Manual, ended: no new contact on its own)
         std::vector<Cand> live;                                    // a 73 from someone we are not working needs no reply
         for (const auto& c : callers) if (c.p.kind != K_73 && !owned(c.p.from)) live.push_back(c);
         if (const Cand* c = pick(live)) {
             std::string took = c->p.from;
             respondTo(c->p, c->d->snr, parity);
-            if (multi) feedExtras(callers, parity, took);
+            if (multi) feedExtras(callers, parity, took, takeNew);
             if (hunt) huntExtras(cqs, parity);
             return;
         }
     }
-    if (multi) feedExtras(callers, parity, "");
+    if (multi) feedExtras(callers, parity, "", takeNew);
+    manualDone();
     if (opMode == 2 && txEnabled && dxCall.empty()) {
         std::vector<Cand> free;                                    // not one an extra contact is already calling
         for (const auto& c : cqs) if (!owned(c.p.from)) free.push_back(c);
@@ -376,7 +407,9 @@ void Sequencer::swapIn(Extra& x) {
 bool Sequencer::runExtra(Extra& x, const std::function<void()>& f) {
     bool en = txEnabled, wn = waitNext;                           // only the main contact changes these
     swapIn(x);
+    inExtra_ = true;
     f();
+    inExtra_ = false;
     bool alive = !dxCall.empty() && txMsg >= 1 && txMsg <= 5;     // finish() clears the call / goes back to CQ
     swapIn(x);
     txEnabled = en; waitNext = wn;
@@ -441,6 +474,7 @@ void Sequencer::txDoneAll(const std::vector<int>& slots) {
             break;
         }
     }
+    manualDone();
 }
 
 // --- do-not-work list, grid distance, answer priority ---
