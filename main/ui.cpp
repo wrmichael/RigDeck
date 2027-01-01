@@ -2956,7 +2956,9 @@ void refresh(lv_timer_t*) {
     if (lv_tick_get() < noteUntil && !noteText.empty()) { setText(lStatus, noteText); setTextColor(lStatus, AMB); }
     else if (s.rf) { setText(lStatus, "USB dropped while transmitting (RF?): TX off - touch Enable TX"); setTextColor(lStatus, AMB); }
     else if (s.wd) { setText(lStatus, "TX watchdog stopped auto TX - touch Enable TX"); setTextColor(lStatus, AMB); }
-    else if (s.civ && s.rmode >= 0 && (s.rmode != 1 || s.data != 1)) { setText(lStatus, "Radio is not in USB-D: tap a band button"); setTextColor(lStatus, AMB); }
+    // APRS runs on FM-D, everything else here on USB-D (a user's IC-7100 in APRS, on FM-D, was told "not in USB-D", 2027-01-01)
+    else if (s.civ && s.rmode >= 0 && s.mode == DM_APRS && (s.rmode != 5 || s.data != 1)) { setText(lStatus, "Radio is not in FM-D: tap APRS"); setTextColor(lStatus, AMB); }
+    else if (s.civ && s.rmode >= 0 && s.mode != DM_APRS && (s.rmode != 1 || s.data != 1)) { setText(lStatus, "Radio is not in USB-D: tap a band button"); setTextColor(lStatus, AMB); }
     else { setText(lStatus, s.status); setTextColor(lStatus, DIM); }
     {   // the status gives way to the TX / Next text on its left (they shared the line and were drawn over each other)
         lv_point_t sz;

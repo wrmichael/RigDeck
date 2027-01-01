@@ -2,6 +2,7 @@
 
 ## 1.1.115-beta
 - Web page, Settings, CW: **New set**, **Rename** and **Delete** for macro sets did nothing once the page had been open a moment (the page kept the settings only from its first update).
+- Touch screen, APRS: the status line no longer says "Radio is not in USB-D" when the radio is in FM-D, as APRS needs; it now warns when the radio is not in FM-D.
 
 ## 1.1.114-beta
 - Small changes to the FT8 / FT4 contact sequence.
