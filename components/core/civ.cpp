@@ -331,7 +331,11 @@ void Radio::poll() {
         if (q_.empty() && now - lastPoll_ >= (clkUntil_ ? 50 : 200) && isText()) {
             lastPoll_ = now;
             textPoll();
-        } else if (q_.empty() && now - lastPoll_ >= 200) {
+        } else if (q_.empty() && now - lastPoll_ >= (isX6200() ? 500 : 200)) {
+            // The X6200 stopped answering CAT for a minute under the 5-a-second polling (2027-01-01, a user's 7B
+            // board); the Pi version, asking for the frequency every 2 s, has not seen it. So the X6200 is asked
+            // every 0.5 s, for fewer things: frequency every 2 s, no break-in or supply voltage.
+            const bool gentle = isX6200();
             lastPoll_ = now;
             static const uint8_t rxPoll[][2] = {{0x03, 0xFF}, {0x15, 0x02}, {0x04, 0xFF}, {0x15, 0x02}, {0x1A, 0x06}, {0x1C, 0x00}, {0x16, 0x47}, {0x15, 0x15}};
             // ALC every 0.4 s while transmitting; Po, SWR and the PTT state every 1.6 s; COMP and Id every 3.2 s.
@@ -339,7 +343,8 @@ void Radio::poll() {
                                                 {0x15, 0x13}, {0x15, 0x11}, {0x15, 0x13}, {0x15, 0x12}, {0x15, 0x13}, {0x1C, 0x00}, {0x15, 0x13}, {0x15, 0x16}};
             // A radio that says it is transmitting for over 60 s while RigDeck is not keying it (radioSaysTx) is not
             // believed after that: no stuck TX display.
-            const uint8_t* p = pttWanted || pttState ? txPoll[pollStep_ % 16] : rxPoll[pollStep_ % 8];
+            static const uint8_t rxGentle[][2] = {{0x03, 0xFF}, {0x15, 0x02}, {0x04, 0xFF}, {0x1C, 0x00}, {0x03, 0xFF}, {0x15, 0x02}, {0x1A, 0x06}, {0x15, 0x02}};
+            const uint8_t* p = pttWanted || pttState ? txPoll[pollStep_ % 16] : gentle ? rxGentle[pollStep_ % 8] : rxPoll[pollStep_ % 8];
             meterPollCount(now);
             pollStep_++;
             std::vector<uint8_t> d;
@@ -487,7 +492,7 @@ const char* Radio::modelName() const {
         }
     default:
         // The Xiegu X6200 answers at the IC-705's CI-V address; its DEV port is a WCH CH342 (1A86:55D2), the IC-705's is Icom's own.
-        if (addr == 0xA4 && usbPort.load() == 0x1A8655D2u) return "X6200";
+        if (isX6200()) return "X6200";
         return civModelName(addr);
     }
 }

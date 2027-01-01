@@ -259,6 +259,28 @@ int main() {
         CHECK(r.gpsPos(la, lo, m) && fabs(la - 37.8718833) < 1e-5 && r.gpsState == 1);
     }
 
+    {   // ---------------- Xiegu X6200 (CI-V A4h on a WCH CH342): named apart from the IC-705, polled gently
+        int n705 = 0, n62 = 0, freq62 = 0, extra62 = 0;
+        for (int x = 0; x < 2; x++) {
+            Radio r;
+            std::vector<std::vector<uint8_t>> sent;
+            r.write = [&sent](const uint8_t* d, size_t n) { sent.emplace_back(d, d + n); return true; };
+            r.setProto(RP_CIV);
+            r.addr = 0xA4;
+            r.usbPort = x ? 0x1A8655D2u : 0x0C260036u;
+            CHECK(std::string(r.modelName()) == (x ? "X6200" : "IC-705"));
+            for (int i = 0; i < 1000; i++) { simMs += 10; r.poll(); }          // 10 s receiving
+            (x ? n62 : n705) = (int)sent.size();
+            if (x) for (auto& f : sent) {
+                if (f.size() >= 6 && f[4] == 0x03) freq62++;
+                if (f.size() >= 6 && ((f[4] == 0x16 && f[5] == 0x47) || (f[4] == 0x15 && f[5] == 0x15))) extra62++;
+            }
+        }
+        CHECK(n705 >= 45 && n62 <= 24 && n62 >= 16);
+        CHECK(freq62 >= 4 && extra62 == 0);
+        printf("    CI-V polls in 10 s receiving: IC-705 %d, X6200 %d (frequency %d)\n", n705, n62, freq62);
+    }
+
     {   // ---------------- CI-V filter width, CW pitch, RIT (web radio panel)
         CHECK(civWidthHz(0, 3) == 50 && civWidthHz(9, 3) == 500 && civWidthHz(10, 3) == 600 && civWidthHz(40, 3) == 3600 && civWidthHz(0, 2) == 200);
         CHECK(civWidthIdx(500, 3) == 9 && civWidthIdx(250, 3) == 4 && civWidthIdx(2400, 1) == 28 && civWidthIdx(9000, 1) == 40 && civWidthIdx(20, 3) == 0);

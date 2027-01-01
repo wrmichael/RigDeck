@@ -56,6 +56,7 @@ public:
     std::atomic<uint32_t> usbPort{0};   // VID << 16 | PID of the USB serial chip the CAT port is on (0: not known)
     void setProto(int p);                              // also forgets everything learned from the previous radio
     const char* modelName() const;
+    bool isX6200() const { return addr == 0xA4 && usbPort.load() == 0x1A8655D2u; }   // see modelName
     std::string firmware() { std::lock_guard<std::mutex> lk(mtx_); return fw_; }
     bool isText() const { int p = proto.load(); return p != RP_CIV && p != RP_NONE; }
     bool kenwoodish() const { int p = proto.load(); return p == RP_QMX || p == RP_KENWOOD; }

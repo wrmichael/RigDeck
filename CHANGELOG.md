@@ -3,6 +3,7 @@
 ## 1.1.114-beta
 - Small changes to the FT8 / FT4 contact sequence.
 - The Xiegu X6200 is shown as "X6200", not "IC-705" (it answers at the IC-705's CI-V address; RigDeck tells them apart by the radio's USB serial chip). Levels learnt for it as "IC-705" are learnt again.
+- The X6200 is asked over CAT every 0.5 s (other radios: every 0.2 s), the frequency every 2 s, without the break-in and supply voltage readings: a user's X6200 stopped answering for a minute under the faster polling.
 
 ## 1.1.113-beta
 - **Restart the picture** (touch screen: Settings, Device; upright, on the Orientation page; web page: Settings,
