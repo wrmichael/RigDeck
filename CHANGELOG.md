@@ -1,5 +1,8 @@
 # Changes
 
+## 1.1.115-beta
+- Web page, Settings, CW: **New set**, **Rename** and **Delete** for macro sets did nothing once the page had been open a moment (the page kept the settings only from its first update).
+
 ## 1.1.114-beta
 - Small changes to the FT8 / FT4 contact sequence.
 - The Xiegu X6200 is shown as "X6200", not "IC-705" (it answers at the IC-705's CI-V address; RigDeck tells them apart by the radio's USB serial chip). Levels learnt for it as "IC-705" are learnt again.

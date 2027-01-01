@@ -913,7 +913,7 @@ const BANDS={FT8:{"160":1.84,"80":3.573,"60":5.357,"40":7.074,"30":10.136,"20":1
  APRS:{"2":144.39},
  PSK31:{"80":3.58,"40":7.07,"30":10.142,"20":14.07,"17":18.1,"15":21.07,"12":24.92,"10":28.12}};
 let cfgMset=0, msetSyncing=false;   // the macro set the six macro boxes in Settings were loaded from
-let rigName="", S=null, since=0, pskSince=0, jtSince=0, cwdSince=0, cwdClrSeen=0, cfgLoaded=false, lastTx="", lastRtt=60, specSeq=-1, lastSlot=-1, busy=false;
+let rigName="", S=null, keepCfg=null, since=0, pskSince=0, jtSince=0, cwdSince=0, cwdClrSeen=0, cfgLoaded=false, lastTx="", lastRtt=60, specSeq=-1, lastSlot=-1, busy=false;
 
 async function cmd(c,args){
   if(demo) return {ok:true};
@@ -1210,7 +1210,7 @@ function render(){
   if(S.mset!==undefined)render.seenMset=S.mset;
   if(S.mset!==undefined&&cfgMset&&S.mset!==cfgMset&&(msetMoved||cfgMset===-1)&&!msetSyncing){
     msetSyncing=true;const quiet=cfgMset===-1;           // (after a refused save the board's message stays up)
-    freshCfg().then(c=>{if(!c.msetOn)return;S.cfg=c;msetPick(+c.msetOn);
+    freshCfg().then(c=>{if(!c.msetOn)return;S.cfg=keepCfg=c;msetPick(+c.msetOn);
       if(!quiet)banner(`Macro set "${esc((c["mset"+c.msetOn]||"").split("~")[0])}" was chosen on the device: the macro boxes in Settings now show that set.`);})
       .catch(()=>{}).finally(()=>{msetSyncing=false;});
   }
@@ -1261,6 +1261,9 @@ async function poll(){
       clearTimeout(to);
       if(r.status===503){pollWait=3000;busy=false;return;}   // the board is short of memory for a moment: ask later
       S=await r.json();
+      // The settings come with the first state only (cfg=1); later polls have none. Keep them, or the macro set
+      // buttons (New set, Rename, Delete), which read S.cfg, fail without a word (2027-01-01, .53 and a phone).
+      if(S.cfg)keepCfg=S.cfg;else if(keepCfg&&cfgLoaded)S.cfg=keepCfg;   // (not while a fresh copy is awaited after a Save)
       lastRtt=performance.now()-t0;
       pollWait=lastRtt>1000?Math.min(5000,Math.round(lastRtt*2)):0;
     }
