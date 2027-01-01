@@ -247,6 +247,23 @@ roadmap) and Claude Code on Wayne's PC (builds, flashing, crash lookups). Both p
 
 - **1.1.114-beta released as Beta 2027-01-01 (PC session, ad3f247):** Xiegu X6200 named by its USB chip (CH342 1A86:55D2 at CI-V A4h, Radio::isX6200) and polled gently (0.5 s, frequency every 2 s, no 16 47 / 15 15): a user's X6200 on a 7B board stopped answering CAT for 66 s under the 5-a-second polling (the Pi polls every 2 s). Not yet seen with a real X6200. Idea for later (Wayne ok'd waiting): Settings, Radio, CAT polling Normal / Gentle. Not yet on Wayne's boards.
 
+- **1.1.115-beta (2027-01-01, released):** web page kept settings between state polls (macro set New / Rename / Delete failed
+  silently: S.cfg lost when a poll came without cfg); touch status line checks FM-D, not USB-D, in APRS; flasher page links
+  the Pi image (tried on a Pi 400 only).
+- **1.1.116-beta (2027-01-01, released): APRS decoder** for Bruce's IC-7100 (hears packets under the noise that RigDeck
+  missed): seven slicers (the old de-emphasis one leaned the wrong way), per-tone AGC, 900-2600 Hz biquads, shaped window
+  (L=16), PLL 0.3 / 0.1 after a preamble, one-tone repair once per packet. Bench test/t_aprs_sens: 171 -> 276 of 560, 0
+  frames in 12 min of noise. Not yet seen on the air. Bruce's phone videos of his radio's speaker (both had packets, per
+  Bruce) decode with neither decoder: too quiet, 2200 Hz lost; not a fair test.
+- **1.1.117-beta (2027-01-01, released; on .53 .94 .68 .103):** Save last minute of audio (App::recKeep / audioSave, 60 s
+  at 12 kHz int16 in PSRAM, the decoder's input, SUB when APRS runs there; c=audsave; RigDeck/logs/rxaudio_*.wav, newest 20;
+  web APRS tab + Share w=audio;f=, touch APRS screen). Checked on .53 (file, download); touch button and phone Share not
+  tried. test/t_aprs_wav decodes a 48 kHz WAV (a 12 kHz one needs a change). Waiting on a recording from Bruce.
+- **Pi (RigDeck-Surface) 1.1.2 / 1.1.3 (2027-01-01, on .106 .112):** board page pops up only operator notes
+  (rigdeck_board.py operator_note); a tapped call during Auto hunt / Auto CQ goes back to it when the contact ends
+  (Wayne: yes). .112 was found in Manual with TX off: likely its 6-minute TX watchdog (.106 has 0); not proven.
+- Self-test of the Pi on this PC: two blocks skipped (real-timing Auto CQ, dupe assert); scratchpad st_mine.sh.
+
 ## Roadmap (not scheduled; build only when the need comes)
 - **RepeaterBook download for FM repeater mode (Wayne, 2026-12-23: "roadmap it. we can build later if the need
   comes").** Today repeaters come in by CHIRP CSV import only. RepeaterBook's API (since 2026-03-03) needs an
