@@ -204,6 +204,7 @@ bool Settings::set(const std::string& k, const std::string& v) {
     if (k == "asetOn") return toInt(v, 1, kAsets, asetOn);
     if (k == "ftMulti") return toInt(v, 0, 1, ftMulti);
     if (k == "ftMultiN") return toInt(v, 2, 4, ftMultiN);
+    if (k == "txKeep") return toInt(v, 0, 1, txKeep);
     if (k == "pwrMem") return toInt(v, 0, 1, pwrMem);
     if (k == "pwrBy") {
         if (v.size() > 1500 || v.find_first_of("\r\n=") != std::string::npos) return false;
@@ -362,7 +363,7 @@ std::string Settings::serialize(bool secrets) const {
     for (int i = 0; i < kMsets; i++) { snprintf(b, sizeof b, "mset%d", i + 1); S(b, mset[i]); }   // after the macros
     I("msetOn", msetOn);
     for (int i = 0; i < kAsets; i++) { snprintf(b, sizeof b, "aset%d", i + 1); S(b, aset[i]); }
-    I("asetOn", asetOn); I("ftMulti", ftMulti); I("ftMultiN", ftMultiN); I("pwrMem", pwrMem); S("pwrBy", pwrBy);
+    I("asetOn", asetOn); I("ftMulti", ftMulti); I("ftMultiN", ftMultiN); I("txKeep", txKeep); I("pwrMem", pwrMem); S("pwrBy", pwrBy);
     I("civAddr", civAddr); I("civBaud", civBaud); I("txFreq", txFreq); I("autoAlc", autoAlc); I("txLevel", txLevel); I("micLevel", micLevel); I("talkOn", talkOn); I("loginOn", loginOn);
     I("opMode", opMode); I("cqParity", cqParity); I("useRR73", useRR73); I("maxRetries", maxRetries);
     I("watchdogMin", watchdogMin); I("rfPower", rfPower); I("logProto", logProto); I("logPort", logPort);

@@ -128,6 +128,7 @@ struct Settings {
     // FT8 / FT4 in Auto CQ: answer several callers at once (experimental): each signal gets an equal share of the power
     int ftMulti = 0;                     // 1 = on
     int ftMultiN = 3;                    // how many at once, 2..4
+    int txKeep = 0;                      // 1 = Enable TX comes back on after a restart or update, if it was on
     // TX power, squelch and RF gain remembered per band and mode (FT8, FT4, APRS, CW, SSB ...):
     // "20m FT8:50;2m APRS:25;2m APRS/sq:0;40m CW/rf:80" (kept by RigDeck)
     int pwrMem = 0;                      // 1 = on: a change made by hand (here or on the radio) is noted, and set again

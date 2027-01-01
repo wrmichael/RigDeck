@@ -1,6 +1,9 @@
 # Changes
 
 ## 1.1.112-beta
+- **Setting: Enable TX after a restart** (web page, Settings, FT8 contacts; off by default). When on, a board that had
+  Enable TX on before a restart or an update turns it back on once the clock is set and the radio is connected
+  (within 10 min). Kept on the card in RigDeck/txon.txt; whatever turned TX off before the restart keeps it off.
 - **The radio's USB sound not answering: RigDeck stops transmitting, tries once to bring it back, then says so.**
   The Xiegu X6200's sound chip twice stopped answering (every request refused, for hours, until the board was
   switched off and on), and RigDeck kept keying the radio with no audio. Now, after about 5 s of the sound not

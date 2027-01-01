@@ -578,6 +578,10 @@ private:
     int pwrCand_[3] = {-1, -1, -1};
     std::string pwrKeyNow() const;               // "20m FT8", "2m APRS", "40m CW" ("" = not known)
     void pwrTick(int64_t mono);
+    void txKeepTick(int64_t mono);                  // Settings txKeep: Enable TX back on after a restart
+    int txKeepState_ = -1;                          // Enable TX as last written to txon.txt
+    bool txKeepPending_ = false;
+    int64_t txKeepUntil_ = 0;
     CwSynth cwSynth_;
     bool txCw_ = false;                               // the transmission in progress is Morse
     Psk31Tx pskTx_;

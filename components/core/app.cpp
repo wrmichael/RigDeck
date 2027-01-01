@@ -110,6 +110,12 @@ void App::begin(const std::string& dataDir, const std::string& logDir) {
     if (logOnSd_) mkdir(logDir_.c_str(), 0777);
     moveOldTextLogs();
     freshSettings = !cfg.load(dir_ + "/settings.txt");
+    {                                                              // Enable TX before the restart (Settings txKeep)
+        char b[4] = {0};
+        int fd = open((dir_ + "/txon.txt").c_str(), O_RDONLY);
+        if (fd >= 0) { if (read(fd, b, 1) != 1) b[0] = 0; close(fd); }
+        if (cfg.txKeep && b[0] == '1') { txKeepPending_ = true; txKeepUntil_ = clk::monoMs() + 10 * 60000; }
+    }
     if (secretsFn) secretsFn({cfg.apPass, cfg.staPass, cfg.staPass2, cfg.staPass3, cfg.staPass4, cfg.mailPass, cfg.qrzPass});   // blanked out of the console log
     cwDecFreq_ = cfg.cwDecFreq;
     alcLoad();
@@ -1174,6 +1180,34 @@ void App::stopRepeat(const char* why) {
     rptNext_ = 0;
 }
 
+// Settings txKeep: Enable TX is remembered on the card (txon.txt) each time it changes, and after a restart or an
+// update turned back on once the clock is set and the radio is connected (within 10 min, else left off). Anything
+// that turned it off for safety (USB link lost twice, TX watchdog, the operator) is remembered as off.
+void App::txKeepTick(int64_t mono) {
+    if (txKeepPending_) {
+        if (mono > txKeepUntil_) {
+            txKeepPending_ = false;
+            logLine("Enable TX not turned back on after the restart: clock or radio not ready within 10 min");
+        } else if (clk::valid() && usbSerial && usbAudio && validCall(cfg.call) && validGrid(cfg.grid)) {
+            txKeepPending_ = false;
+            if (cfg.txKeep && !seq.txEnabled) {
+                seq.txEnabled = true;
+                seq.waitNext = false;
+                syncSeq();
+                logLine("Enable TX turned back on after the restart (Settings: keep Enable TX on after a restart)");
+                status("Enable TX back on after the restart");
+            }
+        }
+        return;                                                    // the file keeps "on" until then
+    }
+    int st = seq.txEnabled ? 1 : 0;
+    if (st == txKeepState_) return;
+    txKeepState_ = st;
+    std::string p = dir_ + "/txon.txt";
+    int fd = open(p.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0644);
+    if (fd >= 0) { if (write(fd, st ? "1\n" : "0\n", 2) != 2) {} close(fd); }
+}
+
 void App::tick() {
     radio.poll();
     int64_t mono = clk::monoMs();
@@ -1195,6 +1229,7 @@ void App::tick() {
     }
     trackTick(mono);
     pwrTick(mono);
+    txKeepTick(mono);
     if (radio.pttUntrusted.load() != pttDoubtLogged_) {
         pttDoubtLogged_ = radio.pttUntrusted.load();
         if (pttDoubtLogged_) logLine(std::string("radio: ") + radio.modelName() + " has said it is transmitting for over 60 s while RigDeck "

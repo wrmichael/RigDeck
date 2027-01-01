@@ -315,6 +315,8 @@ footer{margin-top:56px;color:var(--dim);font-size:14px}
 <p>The DXCC entities come from AD1C's <b>cty.dat</b> (<a href="https://www.country-files.com/">country-files.com</a>). It is not part of RigDeck: with DX hours on, RigDeck downloads it to the microSD card (<code>RigDeck/cty.dat</code>) when it is on the home network, and gets a new copy when the one on the card is more than a week old. You can also copy the file onto the card yourself. Without the file DX hours says so and stays off, and Auto hunt works as usual. At start-up and when the file changes, RigDeck reads your log in the background (a few seconds for a big log); meanwhile, in a window, Auto hunt waits.</p>
 
 <h2 id="safety">Transmit safeguards</h2>
+<h3>Enable TX after a restart</h3>
+<p>RigDeck starts with Enable TX off after every restart or update. On the web page, Settings, FT8 contacts, <b>Enable TX after a restart</b> (off by default; it applies to every mode): set to "On again if it was on" and, if Enable TX was on before the restart, RigDeck turns it back on once the clock is set and the radio is connected (within 10 minutes; otherwise it stays off and says so in the log). Auto CQ or Auto hunt carry on as they were. If something turned TX off before the restart (you, the TX watchdog, the USB link lost twice), it stays off.</p>
 <h3>TX watchdog and the traffic light</h3>
 <p>The watchdog (Settings, Operating, default 6 minutes, 0 = off) turns transmit off when no operator has been present for that long. A touch on the screen, a click or a command counts as present, and so does the web page while it is open <b>and in view</b>. A hidden tab, minimised window or locked phone lets the watchdog count down.</p>
 <div class="lights">
