@@ -31,7 +31,8 @@ struct Repeater {
 };
 
 // The FM repeater bands, as bits.
-enum { RB_10M = 1, RB_6M = 2, RB_2M = 4, RB_125 = 8, RB_70CM = 16, RB_33CM = 32, RB_23CM = 64 };
+enum { RB_10M = 1, RB_6M = 2, RB_2M = 4, RB_125 = 8, RB_70CM = 16, RB_33CM = 32, RB_23CM = 64,
+       RB_MURS = 128, RB_FRS = 256 };     // MURS (151-155 MHz), FRS / GMRS (462-468 MHz): listening only (Part 95 radios)
 uint32_t rptBand(uint64_t hz);                   // 0 outside the bands above
 const char* rptBandName(uint64_t hz);            // "2 m" ...
 

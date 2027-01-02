@@ -14,12 +14,15 @@ uint32_t rptBand(uint64_t hz) {
     if (hz >= 420000000 && hz <= 450000000) return RB_70CM;
     if (hz >= 902000000 && hz <= 928000000) return RB_33CM;
     if (hz >= 1240000000ULL && hz <= 1300000000ULL) return RB_23CM;
+    if (hz >= 151000000 && hz <= 155000000) return RB_MURS;
+    if (hz >= 462000000 && hz <= 468000000) return RB_FRS;
     return 0;
 }
 const char* rptBandName(uint64_t hz) {
     switch (rptBand(hz)) {
     case RB_10M: return "10 m"; case RB_6M: return "6 m"; case RB_2M: return "2 m"; case RB_125: return "1.25 m";
     case RB_70CM: return "70 cm"; case RB_33CM: return "33 cm"; case RB_23CM: return "23 cm";
+    case RB_MURS: return "MURS"; case RB_FRS: return "FRS/GMRS";
     }
     return "";
 }
@@ -30,7 +33,7 @@ RadioFm radioFm(const std::string& m) {
     RadioFm r;
     auto set = [&](uint32_t rx, uint32_t tx) { r.known = true; r.rx = rx; r.tx = tx; };
     const uint32_t hf6 = RB_10M | RB_6M, vu = RB_2M | RB_70CM, all4 = hf6 | vu;
-    if (m == "IC-705" || m == "IC-7100") set(all4, all4);
+    if (m == "IC-705" || m == "IC-7100") set(all4 | RB_MURS | RB_FRS, all4);   // receive 0.03-199.999 and 400-470 MHz
     else if (m == "IC-9700" || m == "IC-905") set(vu | RB_23CM, vu | RB_23CM);
     else if (m == "IC-7300" || m == "IC-7610") set(hf6, hf6);
     else if (m == "FTX-1" || m == "FTX-1 optima" || m == "FT-991A") set(all4, all4);

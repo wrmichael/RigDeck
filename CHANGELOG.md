@@ -1,5 +1,8 @@
 # Changes
 
+## 1.1.119-beta
+- FM repeaters: MURS (151-155 MHz) and FRS / GMRS (462-468 MHz) channels in a CHIRP file are listed as receive only on radios that receive there (IC-705, IC-7100), instead of being hidden. Amateur radios are not certified for those services, so RigDeck does not transmit on them; give them Duplex "off" in the file.
+
 ## 1.1.118-beta
 - Touch screen: install updates without a browser. The "Update available" box has an Install button, and Settings, Device has Update firmware (latest Stable or latest Beta): the board downloads the release from the RigDeck site itself and installs it, with the same checks as a web page update (it stops transmitting, checks the whole image, and goes back to the old version if the new one does not start). Progress shows on the status line. Also a web command, otanet.
 - Touch screen: a decode wider than the list's message column is cut at the edge instead of wrapping onto a second line.
