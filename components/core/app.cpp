@@ -140,6 +140,24 @@ void App::begin(const std::string& dataDir, const std::string& logDir) {
                     (done ? (onCard ? "removed, the card has its own copy" : "moved to the card") : "could not be moved"));
         }
         if (total >= 200000) logLine("board memory holds " + std::to_string(total / 1000) + " kB of files: " + big);
+    } else if (DIR* dp = opendir(dir_.c_str())) {
+        // No card: the shared worked-before list is not kept (wlRefresh). A copy made without a card filled the car
+        // unit's memory (62,718 of 133,526 entries; settings not saved, the screen flickered at each save,
+        // 2027-01-02): remove it. It is only a copy: the master keeps the list.
+        std::vector<std::string> wlOld;
+        while (struct dirent* e = readdir(dp)) {
+            std::string n = e->d_name;
+            size_t sl = n.rfind('/');
+            if (sl != std::string::npos) n = n.substr(sl + 1);
+            if (n.rfind("worked_", 0) == 0) wlOld.push_back(n);
+        }
+        closedir(dp);
+        for (auto& n : wlOld) {
+            long sz = fileSize(dir_ + "/" + n);
+            bool done = remove((dir_ + "/" + n).c_str()) == 0;
+            logLine("board memory: " + n + " (" + std::to_string(sz / 1000) + " kB) " +
+                    (done ? "removed: the shared worked-before list needs a microSD card" : "could not be removed"));
+        }
     }
     {                                                              // Enable TX before the restart (Settings txKeep)
         char b[4] = {0};
@@ -4757,6 +4775,14 @@ void App::wlRefresh() {
     std::string call = upperTrim(cfg.call);
     bool want = cfg.wlRole > 0 && call.size() >= 3 && wlListed(call);
     if (want && wl_.isOpen() && wl_.call() == call && wlRoleOpen_ == cfg.wlRole) { wlOn_ = true; return; }
+    if (want && !logOnSd_) {                                       // the list (100k+ entries) does not fit the board's memory
+        if (wl_.isOpen()) { wl_.close(); dxDirty_ = true; }
+        wlOn_ = false;
+        std::string e = "the shared worked-before list needs a microSD card";
+        if (wlErr_ != e && logFn) logFn(("worked list: not kept: " + e).c_str());
+        wlErr_ = e;
+        return;
+    }
     if (!want) {
         if (wl_.isOpen()) { wl_.close(); dxDirty_ = true; }
         wlOn_ = false;

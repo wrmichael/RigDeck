@@ -119,9 +119,26 @@ int main() {
     // ---- two units: master (home) and copy (mobile), both AC9HP
     const char* dm = "test/out/wl_master";
     const char* dc = "test/out/wl_copy";
+    const char* dmc = "test/out/wl_master_card";               // the list lives on the card (the log folder)
+    const char* dcc = "test/out/wl_copy_card";
     mkdir("test/out", 0755); mkdir(dm, 0755); mkdir(dc, 0755); cleanDir(dm); cleanDir(dc);
+    mkdir(dmc, 0755); mkdir(dcc, 0755); cleanDir(dmc); cleanDir(dcc);
     {
-        App m; m.begin(dm);
+        // no card: the list is not kept in the board's memory, and a copy left there is removed (the car unit,
+        // 2027-01-02: 62,718 entries filled it, settings could not be saved)
+        const char* dn = "test/out/wl_nocard";
+        mkdir(dn, 0755); cleanDir(dn);
+        { FILE* f = fopen("test/out/wl_nocard/worked_AC9HP.txt", "w"); fputs("K1ABC,20m,FT8,20250101\n", f); fclose(f); }
+        App n; n.begin(dn);
+        struct stat st;
+        CHECK(stat("test/out/wl_nocard/worked_AC9HP.txt", &st) != 0);
+        CHECK(okr(n.command("set", {{"call", "AC9HP"}, {"grid", "EM69"}, {"wlRole", "2"}, {"wlMaster", "192.168.68.50"}, {"wlCalls", "AC9HP"}})));
+        std::string js = n.stateJson(0, 0, false, 0);
+        CHECK(js.find("\"on\":false") != std::string::npos && js.find("needs a microSD card") != std::string::npos);
+        CHECK(stat("test/out/wl_nocard/worked_AC9HP.txt", &st) != 0);
+    }
+    {
+        App m; m.begin(dm, dmc);
         CHECK(okr(m.command("set", {{"call", "AC9HP"}, {"grid", "EM69"}, {"wlRole", "1"}})));
         CHECK(m.wlAdd("AC9HP", "K1ABC,20m,FT8,20250101\n").compare(0, 3, "ERR") == 0);    // AC9HP not listed yet
         CHECK(okr(m.command("set", {{"wlCalls", "ac9hp, AC9HP/M"}})));
@@ -133,7 +150,7 @@ int main() {
         CHECK(m.wlAdd("AC9HP", "K1ABC,20m,FT8,20250101\n").compare(0, 6, "OK 0 3") == 0);   // again: nothing new
         CHECK(m.wlAdd("W9AIM", "K1ABC,20m,FT8,20250101\n").compare(0, 3, "ERR") == 0);
 
-        App c; c.begin(dc);
+        App c; c.begin(dc, dcc);
         CHECK(okr(c.command("set", {{"call", "AC9HP"}, {"grid", "EM69"}, {"wlRole", "2"}, {"wlMaster", "192.168.68.50"}, {"wlCalls", "AC9HP"}})));
         // first join: all of it, in pages
         int rounds = 1;
@@ -171,7 +188,7 @@ int main() {
         CHECK(c.uiWorked("ZL1BBB"));
 
         // a new list on the master (another epoch): the copy starts again from nothing
-        cleanDir(dm);
+        cleanDir(dmc);                                                // the list file is on the card
         CHECK(okr(m.command("set", {{"wlRole", "0"}})));
         CHECK(okr(m.command("set", {{"wlRole", "1"}})));
         CHECK(m.wlAdd("AC9HP", "PY1CCC,20m,FT8,20260101\n").compare(0, 6, "OK 1 1") == 0);

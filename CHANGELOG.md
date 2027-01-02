@@ -1,5 +1,8 @@
 # Changes
 
+## 1.1.120-beta
+- The shared worked-before list needs a microSD card. Without one, a copy went into the board's own memory and filled it (62,718 of 133,526 entries): settings could no longer be saved. Without a card the list is now not kept and the page says why ("the shared worked-before list needs a microSD card"); a copy already in the board's memory is removed at the next start. With a card, a copy left in the board's memory is moved to the card, as before.
+
 ## 1.1.119-beta
 - Touch screen meters: the SWR scale reads 1 to 4 in even steps, green below 2, amber from 2 to 3, red from 3. Every meter is green at rest and turns amber near danger and red for too much (before, a meter had a colour only while transmitting, and Po was drawn red); the audio level turns amber from -6 dB and red from -3 dB.
 - FM repeaters: MURS (151-155 MHz) and FRS / GMRS (462-468 MHz) channels in a CHIRP file are listed as receive only on radios that receive there (IC-705, IC-7100), instead of being hidden. Amateur radios are not certified for those services, so RigDeck does not transmit on them; give them Duplex "off" in the file.
