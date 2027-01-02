@@ -96,18 +96,20 @@ void meterVals(const App::UiState& s) {
 
 struct Scale { float at; const char* txt; };
 // Fraction of full scale, the ticks, where the red part starts (> 1: none) and the reading as text.
-// zone: the backlight colour by value (0 none, 1 green, 2 amber, 3 red), e.g. SWR under 2 green, 2-3 amber, over 3 red.
+// zone: the backlight colour by value (1 green, 2 amber, 3 red): every meter is green at rest and turns amber near
+// danger, red for too much (Wayne, 2027-01-02), e.g. SWR under 2 green, 2-3 amber, 3 and over red.
 struct Reading { float frac; const Scale* ticks; int nt; float red; char text[24]; bool tx; int zone; };
 int zoneBy(float v, float amber, float red) { return v >= red ? 3 : (v >= amber ? 2 : 1); }
 const Scale kSTicks[] = {{6.7f / 241, "1"}, {33.3f / 241, "3"}, {60.0f / 241, "5"}, {86.7f / 241, "7"}, {113.3f / 241, "9"}, {160.0f / 241, "+20"}, {200.0f / 241, "+40"}, {240.0f / 241, "+60"}};
 const Scale kPctTicks[] = {{0, "0"}, {0.25f, "25"}, {0.5f, "50"}, {0.75f, "75"}, {1, "100"}};
-const Scale kSwrTicks[] = {{0, "1"}, {0.4f, "1.5"}, {0.667f, "2"}, {1, "3"}};
+const Scale kSwrTicks[] = {{0, "1"}, {0.333f, "2"}, {0.667f, "3"}, {1, "4"}};   // 1 to 4, even steps (Wayne)
 const Scale kAudTicks[] = {{0, "-60"}, {0.333f, "-40"}, {0.667f, "-20"}, {0.95f, "-3"}};
-float swrFrac(float swr) { return std::min(1.0f, std::max(0.0f, (swr - 1) / (swr + 1) * 2)); }
+float swrFrac(float swr) { return std::min(1.0f, std::max(0.0f, (swr - 1) / 3)); }
 
 Reading reading(const MeterVals& v, int kind) {
     Reading r{};
     r.tx = v.tx;
+    r.zone = 1;                                         // green unless the value says otherwise
     if (kind == MK_SIG && v.tx) kind = MK_PO;
     switch (kind) {
     case MK_SIG:
@@ -122,12 +124,12 @@ Reading reading(const MeterVals& v, int kind) {
     case MK_SWR:
         r.frac = swrFrac(v.swr); r.ticks = kSwrTicks; r.nt = 4; r.red = 0.667f;
         snprintf(r.text, sizeof r.text, "SWR %.1f", v.swr);
-        if (v.tx) r.zone = zoneBy(v.swr, 2.0f, 3.0f);
+        r.zone = zoneBy(v.swr, 2.0f, 3.0f);
         break;
     case MK_ALC:
         r.frac = v.alc; r.ticks = kPctTicks; r.nt = 5; r.red = 0.75f;
         snprintf(r.text, sizeof r.text, "ALC %d%%", (int)(v.alc * 100 + 0.5f));
-        if (v.tx) r.zone = zoneBy(v.alc, 0.6f, 0.75f);
+        r.zone = zoneBy(v.alc, 0.6f, 0.75f);
         break;
     case MK_S:
         r.frac = v.s / 241.0f; r.ticks = kSTicks; r.nt = 8; r.red = 2;
@@ -137,12 +139,12 @@ Reading reading(const MeterVals& v, int kind) {
     case MK_COMP:                                       // the radio's COMP scale; over two thirds: compressing hard
         r.frac = v.comp; r.ticks = kPctTicks; r.nt = 5; r.red = 0.85f; r.tx = true;
         snprintf(r.text, sizeof r.text, "COMP %d%%", (int)(v.comp * 100 + 0.5f));
-        if (v.tx) r.zone = zoneBy(v.comp, 0.67f, 0.85f);
+        r.zone = zoneBy(v.comp, 0.67f, 0.85f);
         break;
     case MK_ID:
         r.frac = v.id; r.ticks = kPctTicks; r.nt = 5; r.red = 0.9f; r.tx = true;
         snprintf(r.text, sizeof r.text, "Id %d%%", (int)(v.id * 100 + 0.5f));
-        if (v.tx) r.zone = zoneBy(v.id, 0.75f, 0.9f);
+        r.zone = zoneBy(v.id, 0.75f, 0.9f);
         break;
     case MK_VD:
         r.frac = v.vd; r.ticks = kPctTicks; r.nt = 5; r.red = 2;
@@ -152,6 +154,7 @@ Reading reading(const MeterVals& v, int kind) {
         r.frac = v.aud; r.ticks = kAudTicks; r.nt = 4; r.red = 0.95f;
         if (v.lvlDb <= -99 && !gMvDemo) snprintf(r.text, sizeof r.text, "no audio");
         else snprintf(r.text, sizeof r.text, "%d dB", (int)(v.aud * 60 - 60));
+        r.zone = zoneBy(v.aud, 0.9f, 0.95f);            // -6 dB amber, -3 dB red: near clipping
         break;
     }
     r.frac = std::max(0.0f, std::min(1.0f, r.frac));
@@ -523,7 +526,7 @@ void barStripsUpdate() {
             Reading r = reading(gMv, kinds[i]);
             int v = (int)(r.frac * 100 + 0.5f);
             if (lv_bar_get_value(s.bar[i]) != v) lv_bar_set_value(s.bar[i], v, LV_ANIM_OFF);
-            uint32_t c = r.zone == 3 ? TXC : r.zone == 2 ? AMB : (i == 0 && r.tx ? TXC : RXC);
+            uint32_t c = r.zone == 3 ? TXC : r.zone == 2 ? AMB : RXC;   // green until near danger (Wayne)
             setBg(s.bar[i], c, LV_PART_INDICATOR);
             setText(s.val[i], r.text);
         }
