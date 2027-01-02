@@ -793,6 +793,8 @@ table.imp th{color:var(--dim);font-weight:500}
   <div class="setsub hide" data-st="dev">
     <h3>Update RigDeck</h3>
     <div id="piUpd" hidden><div class="row"><button type="button" id="piUpdGo">Update the Pi software</button><span id="piUpdMsg" class="hint"></span></div>
+    <div class="row"><label for="piCodec">Sound card volume %</label> <input id="piCodec" size="4" inputmode="numeric" placeholder="as is"> <button type="button" id="piCodecGo">Save</button><span id="piCodecMsg" class="hint"></span></div>
+    <p class="hint">The sound card's own output volume on the Pi (its ALSA mixer), set before the next transmission. Empty leaves it as it is. A SignaLink keys on the audio: too low and it never keys, too high and the radio's ALC is overdriven. Use with TX level (Settings, Radio) while watching the radio's power and ALC.</p>
     <p class="hint">This page is running on the Raspberry Pi version: it updates itself from GitHub (its own releases, not the board firmware below) and restarts if there is something new.</p></div>
     <div id="otaBoard">
     <div id="otaInfo" class="hint"></div>
@@ -2596,7 +2598,11 @@ async function piUpdate(){const m=$("piUpdMsg");m.textContent=" Checking ...";pi
   try{const j=await(await fetch("/api/update",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"})).json();
     m.textContent=" "+(j.message||j.error||"Done");}catch(e){m.textContent=" The Pi is restarting with the update: reload in a minute.";}}
 function piPage(){if(!S||!S.pi)return;
-  if(!piDone){piDone=true;$("otaBoard").hidden=true;$("piUpd").hidden=false;$("audSave").hidden=true;$("piUpdGo").onclick=piUpdate;}
+  if(!piDone){piDone=true;$("otaBoard").hidden=true;$("piUpd").hidden=false;$("audSave").hidden=true;$("piUpdGo").onclick=piUpdate;
+    if(S.cfg)$("piCodec").value=S.cfg.codecVol||"";
+    $("piCodecGo").onclick=async()=>{const v=$("piCodec").value.trim(),m=$("piCodecMsg");
+      if(v&&!(+v>=0&&+v<=100)){m.textContent=" 0 to 100, or empty";return;}
+      const j=await cmd("set",{codecVol:v});m.textContent=j&&j.ok?" Saved: used from the next transmission":" "+((j&&j.err)||"Not saved");};}
   // the Pi checks GitHub itself (S.piRel: a newer Pi version, "" none); the same box and header arrow as a board
   const v=S.piRel||"",box=$("updBox"),hu=$("hdrUpd");hu.hidden=!v||piBusy;
   $("piUpdMsg").textContent=piBusy?$("piUpdMsg").textContent:v?` Pi ${v} is available (you have ${S.piVer||"?"}).`:S.piVer?` Pi ${S.piVer}, the latest.`:"";
