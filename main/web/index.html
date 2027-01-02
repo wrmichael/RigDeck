@@ -792,6 +792,9 @@ table.imp th{color:var(--dim);font-weight:500}
   </div>
   <div class="setsub hide" data-st="dev">
     <h3>Update RigDeck</h3>
+    <div id="piUpd" hidden><div class="row"><button type="button" id="piUpdGo">Update the Pi software</button><span id="piUpdMsg" class="hint"></span></div>
+    <p class="hint">This page is running on the Raspberry Pi version: it updates itself from GitHub (its own releases, not the board firmware below) and restarts if there is something new.</p></div>
+    <div id="otaBoard">
     <div id="otaInfo" class="hint"></div>
     <div class="row"><button id="otaStable">Install latest Stable from the internet</button><button id="otaBeta">Install latest Beta</button></div>
     <div class="row"><input type="file" id="otaFile" accept=".bin"><button id="otaGo">Install this file</button></div>
@@ -802,6 +805,7 @@ table.imp th{color:var(--dim);font-weight:500}
     <div class="row"><button id="wcNet">Install latest from the internet</button></div>
     <div class="row"><input type="file" id="wcFile" accept=".bin"><button id="wcGo">Update Wi-Fi chip</button><span id="wcMsg" class="hint"></span></div>
     <p class="hint">Updates the firmware of the board's Wi-Fi chip with <b>rigdeck-wifi-chip.bin</b>. <b>Install latest from the internet</b> has this browser download it from the RigDeck site and send it to the board, so the browser must be online. Or download the file from the <a href="https://wrmichael.github.io/RigDeck/firmware/rigdeck-wifi-chip.bin" target="_blank" rel="noopener">RigDeck site</a> (or build it with build_wifi_chip.bat) and choose it. If this page opens only over the RigDeck hotspot (192.168.4.1), the browser may have no internet there: download the file first. Keep the board powered and allow about a minute. The chip keeps its old firmware unless the new one arrives complete, and RigDeck restarts when it is done.</p>
+    </div>
     <h3>Secure login</h3>
     <p class="hint" id="lgState"></p>
     <div class="row"><button id="lgSet" type="button">Turn on / new password</button><button id="lgOutAll" type="button">Log out everywhere</button><button id="lgOff" type="button" class="danger">Turn off</button></div>
@@ -2585,8 +2589,28 @@ function vOffer(run,st,be,betaOn){       // the same rule as the board's ver::of
   if(s&&!s.beta&&vCmp(s,r)>0)return {v:st,ch:"stable"};
   return null;
 }
+// On the Raspberry Pi version (S.pi, its copy of this page): the board firmware updates and the board-only tools are
+// hidden; the Pi updates its own software (POST /api/update on the Pi).
+let piDone=false,piBusy=false;
+async function piUpdate(){const m=$("piUpdMsg");m.textContent=" Checking ...";piBusy=true;
+  try{const j=await(await fetch("/api/update",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"})).json();
+    m.textContent=" "+(j.message||j.error||"Done");}catch(e){m.textContent=" The Pi is restarting with the update: reload in a minute.";}}
+function piPage(){if(!S||!S.pi)return;
+  if(!piDone){piDone=true;$("otaBoard").hidden=true;$("piUpd").hidden=false;$("audSave").hidden=true;$("piUpdGo").onclick=piUpdate;}
+  // the Pi checks GitHub itself (S.piRel: a newer Pi version, "" none); the same box and header arrow as a board
+  const v=S.piRel||"",box=$("updBox"),hu=$("hdrUpd");hu.hidden=!v||piBusy;
+  $("piUpdMsg").textContent=piBusy?$("piUpdMsg").textContent:v?` Pi ${v} is available (you have ${S.piVer||"?"}).`:S.piVer?` Pi ${S.piVer}, the latest.`:"";
+  if(v){hu.title=`Update available: RigDeck Pi ${v}; you have ${S.piVer}. Click to install.`;
+    hu.onclick=()=>{const nb=document.querySelector('nav button[data-tab="set"]');if(nb)nb.click();setSub("dev");};}
+  let seen="";try{seen=localStorage.getItem("rd_updSeen")||"";}catch(e){}
+  if(!v||v===seen||piBusy){box.hidden=true;return;}
+  $("updTxt").innerHTML=`<b>Update available: RigDeck Pi ${esc(v)}</b><br>You have ${esc(S.piVer||"?")}.`;
+  $("updGo").textContent="Install";$("updGo").onclick=()=>{box.hidden=true;const nb=document.querySelector('nav button[data-tab="set"]');if(nb)nb.click();setSub("dev");piUpdate();};
+  $("updLater").onclick=()=>{box.hidden=true;try{localStorage.setItem("rd_updSeen",v);}catch(e){}};
+  box.hidden=false;}
 async function updCheck(){
-  if(!S||!S.ver||demo)return;
+  piPage();
+  if(!S||!S.ver||demo||S.pi)return;
   const now=Date.now();
   if(now-updLast>24*3600e3&&!(S.rel&&(S.rel.stable||S.rel.beta))){
     updLast=now;
